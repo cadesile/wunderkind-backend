@@ -276,6 +276,7 @@ class UserLedgerRepository extends ServiceEntityRepository
         int $limit,
         ?\DateTimeImmutable $afterRecordedAt = null,
         ?string $afterId = null,
+        array $types = [],
     ): array {
         $qb = $this->createQueryBuilder('l')
             // JOIN-FETCHED so rendering `club` costs no extra query. Club is a to-one
@@ -290,6 +291,15 @@ class UserLedgerRepository extends ServiceEntityRepository
             ->addOrderBy('l.id', 'DESC')
             ->setMaxResults($limit + 1);
 
+        // $types is a list of UserLedgerEntryType; empty means "every type", which is every
+        // caller before the owner's bank breakdown needed one group's entries on their own.
+        // The filter narrows the LIST only — the cursor still walks the same (recordedAt, id)
+        // ordering, so paging a filtered list neither repeats nor skips a row.
+        if ($types !== []) {
+            $qb->andWhere('l.type IN (:types)')
+                ->setParameter('types', $types);
+        }
+
         if ($afterRecordedAt !== null && $afterId !== null) {
             // The row-wise comparison a keyset cursor needs. Spelled out rather than written as
             // a ROW() tuple because DQL has no tuple comparison: "strictly older, or the same
@@ -300,6 +310,69 @@ class UserLedgerRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * One row per entry type the user has, over their WHOLE ledger — what the owner's "what
+     * makes up my balance" breakdown is drawn from (GET /api/account/ledger/summary).
+     *
+     * An aggregate rather than something the client derives from findPageForUser(), because a
+     * page is not the ledger: summing 50 rows of a 300-row history gives subtotals that look
+     * right and do not add up to the balance printed above them.
+     *
+     * Credits and debits are split per type, not just netted, because two types carry either
+     * sign per row (REVERSAL, CUSTOM_INCOME — see the enum's sign-convention note). A net of
+     * zero there can be hiding a credit and a deduction, and the client's money-in / money-out
+     * totals need both halves. `debitsPence` stays SIGNED (zero or negative), like every other
+     * amount this table reports.
+     *
+     * Ordered by the enum's declaration order, not by SQL, so the response is stable between
+     * calls and does not reshuffle when an amount changes.
+     *
+     * @return list<array{type: UserLedgerEntryType, count: int, totalPence: int, creditsPence: int, debitsPence: int}>
+     */
+    public function summariseByTypeForUser(User $user): array
+    {
+        $rows = $this->createQueryBuilder('l')
+            ->select(
+                'l.type AS type',
+                'COUNT(l.id) AS entryCount',
+                'SUM(l.amountPence) AS totalPence',
+                'SUM(CASE WHEN l.amountPence > 0 THEN l.amountPence ELSE 0 END) AS creditsPence',
+                'SUM(CASE WHEN l.amountPence < 0 THEN l.amountPence ELSE 0 END) AS debitsPence',
+            )
+            ->where('l.user = :user')
+            ->setParameter('user', $user)
+            ->groupBy('l.type')
+            ->getQuery()
+            ->getArrayResult();
+
+        $summary = array_map(
+            static fn (array $row): array => [
+                // Doctrine hydrates an enum-typed scalar as the enum on current versions and as
+                // its backing string on older ones; accept either rather than pin the version.
+                'type'         => $row['type'] instanceof UserLedgerEntryType
+                    ? $row['type']
+                    : UserLedgerEntryType::from((string) $row['type']),
+                'count'        => (int) $row['entryCount'],
+                'totalPence'   => (int) $row['totalPence'],
+                'creditsPence' => (int) $row['creditsPence'],
+                'debitsPence'  => (int) $row['debitsPence'],
+            ],
+            $rows,
+        );
+
+        $order = array_flip(array_map(
+            static fn (UserLedgerEntryType $type): string => $type->value,
+            UserLedgerEntryType::cases(),
+        ));
+
+        usort(
+            $summary,
+            static fn (array $a, array $b): int => $order[$a['type']->value] <=> $order[$b['type']->value],
+        );
+
+        return $summary;
     }
 
     /** @return UserLedger[] */

@@ -6,6 +6,7 @@ namespace App\Controller\Api;
 
 use App\Entity\User;
 use App\Entity\UserLedger;
+use App\Enum\UserLedgerEntryType;
 use App\Repository\UserLedgerRepository;
 use App\Service\Location\EnrichmentQuotaService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -107,8 +108,30 @@ class AccountLedgerController extends AbstractController
             $afterId         = null;
         }
 
+        // `types=a,b` narrows the list to those entry types — what the bank breakdown uses to
+        // open one group. An unknown type is a 400 for the same reason a bad cursor is: a
+        // filter that is silently dropped returns the WHOLE ledger under a heading that claims
+        // to be one group of it. `balancePence` below is deliberately NOT narrowed.
+        $types = [];
+        $rawTypes = trim((string) $request->query->get('types', ''));
+
+        if ($rawTypes !== '') {
+            foreach (array_unique(array_map('trim', explode(',', $rawTypes))) as $value) {
+                $type = UserLedgerEntryType::tryFrom($value);
+
+                if ($type === null) {
+                    return $this->json([
+                        'error'   => 'invalid_type',
+                        'message' => sprintf('"%s" is not a ledger entry type.', mb_substr($value, 0, 40)),
+                    ], Response::HTTP_BAD_REQUEST);
+                }
+
+                $types[] = $type;
+            }
+        }
+
         // limit + 1 rows come back, so "there is another page" needs no COUNT query.
-        $rows    = $ledgerRepository->findPageForUser($user, $limit, $afterRecordedAt, $afterId);
+        $rows    = $ledgerRepository->findPageForUser($user, $limit, $afterRecordedAt, $afterId, $types);
         $hasMore = count($rows) > $limit;
         $page    = $hasMore ? array_slice($rows, 0, $limit) : $rows;
 
@@ -122,6 +145,56 @@ class AccountLedgerController extends AbstractController
             'nextCursor'   => $hasMore && $last !== null ? $this->encodeCursor($last) : null,
         ])
             // Per-user money: no shared cache, no browser cache, no revalidation window.
+            ->setPrivate()
+            ->setMaxAge(0);
+    }
+
+    /**
+     * `GET /api/account/ledger/summary` — what the balance is made up of, by entry type.
+     *
+     * ITS OWN ENDPOINT, NOT A FIELD ON `/ledger`. The hub reads `/ledger?limit=1` on every mount
+     * purely for the balance; hanging a whole-ledger GROUP BY on that response would run the
+     * aggregate for a caller that throws it away. The breakdown screen is the only reader.
+     *
+     * GROUPED BY TYPE AND NO FURTHER. The client folds types into its own display groups
+     * ("builds", "land & sales"), the same way it already localises a row on its type. Doing
+     * that grouping here would put a presentation decision in the API and make every regroup a
+     * backend release.
+     *
+     * `balancePence` is the chain head, exactly as on `/ledger`, and is NOT recomputed from the
+     * rows. The two agree because `balanceAfter = balanceBefore + amount` is a constructor
+     * invariant and every ledger opens at zero — but the headline is the stored figure, so if
+     * they ever did diverge this endpoint reports the same balance the rest of the app spends
+     * from rather than a second opinion.
+     */
+    #[Route('/ledger/summary', name: 'api_account_ledger_summary', methods: ['GET'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function ledgerSummary(UserLedgerRepository $ledgerRepository): JsonResponse
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+
+        $rows = $ledgerRepository->summariseByTypeForUser($user);
+
+        return $this->json([
+            'balancePence' => $ledgerRepository->getCurrentBalance($user),
+            'entryCount'   => array_sum(array_column($rows, 'count')),
+            'creditsPence' => array_sum(array_column($rows, 'creditsPence')),
+            // SIGNED, zero or negative — the same convention as `amountPence`.
+            'debitsPence'  => array_sum(array_column($rows, 'debitsPence')),
+            'byType'       => array_map(
+                static fn (array $row): array => [
+                    'type'         => $row['type']->value,
+                    'label'        => $row['type']->label(),
+                    'count'        => $row['count'],
+                    'totalPence'   => $row['totalPence'],
+                    'creditsPence' => $row['creditsPence'],
+                    'debitsPence'  => $row['debitsPence'],
+                ],
+                $rows,
+            ),
+        ])
+            // Per-user money, same as `/ledger`: never shared, never reused.
             ->setPrivate()
             ->setMaxAge(0);
     }

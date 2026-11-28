@@ -494,7 +494,8 @@ above as the sole source of truth — nothing to cross-check against.
 | `GET /api/locations` | `api_locations_list` | **`PUBLIC_ACCESS`** |
 | `GET /api/locations/facets` | `api_locations_facets` | **`PUBLIC_ACCESS`** |
 | `GET /api/locations/{id}` | `api_locations_detail` | **`PUBLIC_ACCESS`** |
-| `GET /api/account/ledger` | `api_account_ledger` | `IS_AUTHENTICATED_FULLY` |
+| `GET /api/account/ledger` | `api_account_ledger` | `IS_AUTHENTICATED_FULLY` — optional `types=a,b` narrows `entries` only (not `balancePence`); unknown type is `400 invalid_type` |
+| `GET /api/account/ledger/summary` | `api_account_ledger_summary` | `IS_AUTHENTICATED_FULLY` — whole-ledger totals per entry type (`byType[]`: `count`, `totalPence`, `creditsPence`, signed `debitsPence`); the client folds types into display groups. Separate from `/ledger` so the hub's `limit=1` balance read does not run the aggregate. `docs/api/user-ledger.md` |
 
 `^/api/locations` needed a **new `PUBLIC_ACCESS` `access_control` line**, placed with the other
 public read endpoints and ahead of the `^/api` catch-all. `/api/account/ledger` needed none —
