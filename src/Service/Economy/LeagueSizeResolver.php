@@ -101,6 +101,9 @@ final class LeagueSizeResolver
     /** @var array<string, int|null> country => its deepest existing tier */
     private array $bottomTierCache = [];
 
+    /** @var array<string, int|null> "BASELINE:row" => that league's authored TV pool */
+    private array $ladderPoolCache = [];
+
     /**
      * The number of clubs this league's table holds.
      *
@@ -206,7 +209,7 @@ final class LeagueSizeResolver
      */
     public function tvPoolPenceFor(League $league): ?int
     {
-        $pool = $league->getTvPoolPence();
+        $pool = $this->ladderTvPoolPence($league) ?? $league->getTvPoolPence();
         if ($pool === null) {
             return null;
         }
@@ -218,6 +221,41 @@ final class LeagueSizeResolver
         $factorBp = $this->scaleResolver->countryFactorBp($league->getCountry());
 
         return intdiv($pool * $factorBp, 10_000);
+    }
+
+    /**
+     * The authored (unscaled) TV pool of the ladder row this league reads, when its country's
+     * anchoring moves it off its own tier (Courtney, 2026-11-28) — else null.
+     *
+     * TV is the one money figure stored per league rather than resolved from a GameConfig
+     * table, so the ladder for it is the BASELINE COUNTRY's own leagues: an Italian tier 1
+     * reading row 3 takes England's tier-3 pool, and the country factor is applied after, in
+     * tvPoolPenceFor(), exactly as for its own pool. Null when the baseline has no league or
+     * no pool at that row, which falls back to this league's own pool.
+     */
+    private function ladderTvPoolPence(League $league): ?int
+    {
+        if ($this->scaleResolver === null || $league->getCountry() === '') {
+            return null;
+        }
+
+        $row = $this->scaleResolver->ladderRowFor($league->getCountry(), $league->getTier());
+        if ($row === $league->getTier()) {
+            return null;
+        }
+
+        $baseline = $this->scaleResolver->baselineCountryCode();
+        if ($baseline === null) {
+            return null;
+        }
+
+        $key = $baseline . ':' . $row;
+        if (!array_key_exists($key, $this->ladderPoolCache)) {
+            $this->ladderPoolCache[$key] = $this->leagueRepository
+                ->findByCountryAndTier($baseline, $row)?->getTvPoolPence();
+        }
+
+        return $this->ladderPoolCache[$key];
     }
 
     /**
@@ -248,6 +286,7 @@ final class LeagueSizeResolver
         if ($country === null) {
             $this->countCache      = [];
             $this->bottomTierCache = [];
+            $this->ladderPoolCache = [];
 
             return;
         }

@@ -219,12 +219,32 @@ final class EconomyConfigPublisher
         $code      = ($country !== null && trim($country) !== '') ? strtoupper(trim($country)) : null;
         $tierCount = $this->resolver->tierCountFor((string) $code);
 
+        $countryFactorBp = $code === null ? 10_000 : $this->resolver->countryFactorBp($code);
+        $npcBalances     = $config->getResolvedClientTuning()['npcStartingBalanceByTier'] ?? [];
+
         $tiers = [];
         for ($tier = 1; $tier <= $tierCount; $tier++) {
             $scale = $this->resolver->resolve((string) $code, $tier);
 
             $tiers[] = [
                 'tier'                => $tier,
+                // THE ECONOMY LADDER ROW THIS TIER READS (Courtney, 2026-11-28): the country's
+                // anchoring choice. Every money figure in this row was resolved at it; quality
+                // (ability bands, squad sizes) still keys off `tier`. Equal to `tier` under the
+                // default TOP anchoring.
+                'ladderRow'           => $scale->row,
+                // ── LADDERS THE APP USED TO WORK OUT ITSELF (stage 2, 2026-11-28) ──────────
+                //
+                // The device reacts to the backend's ladder and no longer indexes its own
+                // tables by tier where these are present. Older builds ignore them.
+                //
+                // An NPC club's opening balance for this division: the `npcStartingBalanceByTier`
+                // client-tuning ladder at the LADDER ROW, times the country factor. ALREADY
+                // COUNTRY-SCALED, so the app must not scale it again.
+                'npcStartingBalancePence' => self::npcStartingBalancePence($npcBalances, $scale->row, $countryFactorBp),
+                // Which commercial band keys `maxSponsorsByTier` / `maxInvestorsByTier` for an
+                // NPC here — the app's old tier buckets, applied to the ladder row.
+                'commercialBand'      => self::commercialBandForRow($scale->row),
                 'turnoverPence'       => $scale->turnoverPence,
                 'wageScaleMicroPence' => $scale->wageScaleMicroPence,
                 // So a client can tell "the operator has not authored this tier yet" from
@@ -279,6 +299,7 @@ final class EconomyConfigPublisher
             // only when something is wrong.
             'source'              => $code === null ? 'fallback' : 'country',
             'tierCount'           => $tierCount,
+            'ladderAnchoring'     => $this->resolver->ladderAnchoringFor((string) $code)->value,
             // THE COUNTRY'S OWN FACTOR, normalised against the baseline country (England =
             // 10000), for the money the app still prices from flat app-side ladders — NPC
             // starting balances and the like (owner, 2026-11-22: "everything economic scales").
@@ -300,5 +321,29 @@ final class EconomyConfigPublisher
             'wageScaleUnit'       => EconomyScaleResolver::WAGE_SCALE_UNIT,
             'tiers'               => $tiers,
         ];
+    }
+
+    /**
+     * `npcStartingBalanceByTier[row]` x country factor. Falls back the way the app always did
+     * (tier 4's figure, then £300,000) so an unauthored row cannot publish a zero balance.
+     *
+     * @param array<int|string, mixed> $ladder
+     */
+    public static function npcStartingBalancePence(array $ladder, int $row, int $countryFactorBp): int
+    {
+        $base = $ladder[(string) $row] ?? $ladder[$row] ?? $ladder['4'] ?? $ladder[4] ?? 30_000_000;
+
+        return intdiv(max(0, (int) $base) * $countryFactorBp, 10_000);
+    }
+
+    /** The app's `npcTierToCommercialRepString()` buckets, keyed by ladder row. */
+    public static function commercialBandForRow(int $row): string
+    {
+        return match (true) {
+            $row <= 2 => 'elite',
+            $row <= 4 => 'national',
+            $row <= 6 => 'regional',
+            default   => 'local',
+        };
     }
 }
