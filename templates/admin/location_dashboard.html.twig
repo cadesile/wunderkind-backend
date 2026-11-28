@@ -120,6 +120,51 @@
                 </div>
             </section>
 
+            {# ── economy ladder (Courtney, 2026-11-28) ───────────── #}
+            {% if profile %}
+                <section class="bmc-card" data-domain="club" id="country-economy">
+                    <div class="bmc-card__head">
+                        <i data-lucide="landmark"></i>
+                        <span class="bmc-card__title">ECONOMY</span>
+                        <span style="flex:1"></span>
+                        <span class="bmc-data">{{ profile.leagueTierCount }} tier(s) · factor {{ profile.economyFactorBp }} bp</span>
+                    </div>
+                    <form method="post" action="{{ path('admin', {routeName: 'admin_locations_save_economy'}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('locations_economy_' ~ selected) }}">
+                        <input type="hidden" name="country" value="{{ selected }}">
+                        <div class="bmc-card__body">
+                            <span class="bmc-data">
+                                Which of the eight economy rows this country's tiers read for money: wages, tickets,
+                                sponsors, prizes, TV, owner investment and NPC balances. Player quality keeps the real tier.
+                                <strong>Top</strong> reads rows 1..N (as today), <strong>Bottom</strong> ends at row 8,
+                                <strong>Stretch</strong> runs row 1 to row 8, <strong>Custom</strong> reads the rows typed below.
+                            </span>
+                            <div class="bmc-row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
+                                <label class="bmc-lbl">LADDER ANCHORING
+                                    <span class="bmc-select"><select name="ladderAnchoring" aria-label="ladder anchoring">
+                                        {% for a in ladderAnchorings %}
+                                            <option value="{{ a.value }}" {{ a == profile.economyLadderAnchoring ? 'selected' : '' }}>{{ a.label }}</option>
+                                        {% endfor %}
+                                    </select></span>
+                                </label>
+                                <label class="bmc-lbl">CUSTOM ROWS (tier 1 first)
+                                    <span class="bmc-num bmc-num--fill" style="min-width:180px">
+                                        <input name="ladderRows" placeholder="e.g. 1,3,4,6,7,8" aria-label="custom ladder rows"
+                                               value="{{ profile.economyLadderRows is not null ? profile.economyLadderRows|map(r => r ?? '')|join(',') : '' }}">
+                                    </span>
+                                </label>
+                            </div>
+                            <div class="bmc-row" style="gap:12px;flex-wrap:wrap">
+                                {% for t in 1..profile.leagueTierCount %}
+                                    <span class="bmc-data">T{{ t }} → row {{ profile.economyLadderRowFor(t) }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="bmc-card__band">
+                            <button type="submit" class="bmc-btn bmc-btn--yellow"><span>SAVE ECONOMY LADDER</span></button>
+                        </div>
+                    </form>
+                </section>
             {# ── currency (2026-11-28) ─────────────────────────────
                Display only: money stays £ underneath. The app converts with these
                fixed rates; edit them under Locations & land > Currencies. #}

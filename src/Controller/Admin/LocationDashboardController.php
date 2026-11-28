@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Enum\EconomyLadderAnchoring;
 use App\Entity\Location\Location;
 use App\Enum\Country;
 use App\Repository\CurrencyRepository;
@@ -84,6 +85,7 @@ class LocationDashboardController extends AbstractController
             'selected'     => $selected,
             'profile'      => $selected === null ? null : $this->countryProfileRepository->findByCode($selected),
             'verdict'      => $verdict,
+            'ladderAnchorings' => EconomyLadderAnchoring::cases(),
             'topTowns'     => $selected === null ? [] : $this->topTowns($selected),
             'minSellable'  => CountryReadinessService::MIN_SELLABLE_LOCATIONS,
             // The CONTENT card's state: each category's effective values and where they came
@@ -132,6 +134,52 @@ class LocationDashboardController extends AbstractController
      * operator with a page open from before a town failed enrichment would otherwise promote
      * a country that stopped being ready while they read it.
      */
+    /**
+     * Save this country's economy ladder anchoring (Courtney, 2026-11-28): which of the eight
+     * economy rows its tiers read for money. See EconomyLadderAnchoring. The same setting is
+     * editable on World > Economy's country table; both write the same two columns.
+     */
+    #[Route('/admin/locations/dashboard/economy', name: 'admin_locations_save_economy', methods: ['POST'])]
+    public function saveEconomy(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_economy_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile   = $this->countryProfileRepository->findByCode($code);
+        $anchoring = EconomyLadderAnchoring::tryFrom((string) $request->request->get('ladderAnchoring', ''));
+
+        if ($profile === null || $anchoring === null) {
+            $this->addFlash('danger', sprintf('Could not save the economy ladder for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen($code ?: null);
+        }
+
+        $profile->setEconomyLadderAnchoring($anchoring);
+        $typed = trim((string) $request->request->get('ladderRows', ''));
+        $profile->setEconomyLadderRows($typed === '' ? null : array_map('trim', explode(',', $typed)));
+        $this->em->flush();
+
+        $rows = [];
+        for ($t = 1; $t <= $profile->getLeagueTierCount(); $t++) {
+            $rows[] = $profile->economyLadderRowFor($t);
+        }
+        $this->addFlash('success', sprintf(
+            '%s economy ladder: %s. Tiers 1-%d read rows %s. Start a new game in %s to test it.',
+            $code,
+            $anchoring->label(),
+            $profile->getLeagueTierCount(),
+            implode(', ', $rows),
+            $code,
+        ));
+
+        return $this->backToScreen($code);
+    }
+
     #[Route('/admin/locations/dashboard/go-live', name: 'admin_locations_go_live', methods: ['POST'])]
     public function goLive(Request $request): Response
     {
