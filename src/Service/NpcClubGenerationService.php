@@ -177,12 +177,7 @@ class NpcClubGenerationService
         $tierCount  = $this->tierCountFor($country);
         $tier       = max(1, min($tierCount, $tier));
         $slugs      = $this->getActiveFacilitySlugs();
-        // Facility band by the country's ECONOMY LADDER ROW, not the raw tier. Facilities are
-        // money: their maintenance is flat by level, so an Italy tier 6 club reading row 8
-        // income must start with row 8 facilities, or upkeep alone outruns its turnover.
-        // See EconomyScaleResolver::ladderRowFor() (TOP anchoring = the tier, as before).
-        $facilityRow = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
-        $bandIndex  = $this->getBandIndexForTier($facilityRow);
+        $bandIndex  = $this->facilityBandIndexFor($country, $tier);
         $levelBand  = self::FACILITY_LEVELS[$bandIndex];
         $countryEnum = Country::tryFrom($country);
         $placeData  = $this->locationCatalogue->placesForGenerationOrPlaceholder($country);
@@ -466,6 +461,50 @@ class NpcClubGenerationService
     {
         $templates = $this->facilityTemplateRepo->findBy(['isActive' => true]);
         return array_map(fn(FacilityTemplate $t) => $t->getSlug(), $templates);
+    }
+
+    /**
+     * Facility band by the country's ECONOMY LADDER ROW, not the raw tier. Facilities are
+     * money: their maintenance is flat by level, so an Italy tier 6 club reading row 8 income
+     * must start with row 8 facilities, or upkeep alone outruns its turnover.
+     * See EconomyScaleResolver::ladderRowFor() (TOP anchoring = the tier, as before).
+     */
+    private function facilityBandIndexFor(string $country, int $tier): int
+    {
+        $row = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
+
+        return $this->getBandIndexForTier($row);
+    }
+
+    /**
+     * Re-roll the facilities of a country's EXISTING NPC clubs at their ladder row's band,
+     * keeping names, towns, plots and leagues. For a country whose economy ladder anchoring
+     * changed after its clubs were generated (app:npc-clubs:refresh-facilities).
+     *
+     * @return array<int, array{clubs:int, band:int}> per tier: clubs updated and band used
+     */
+    public function refreshFacilities(string $country, bool $dryRun = false): array
+    {
+        $country = strtoupper(trim($country));
+        $slugs   = $this->getActiveFacilitySlugs();
+        $out     = [];
+
+        foreach ($this->npcClubRepo->findBy(['country' => $country]) as $club) {
+            $tier      = (int) $club->getTier();
+            $bandIndex = $this->facilityBandIndexFor($country, $tier);
+            $out[$tier] ??= ['clubs' => 0, 'band' => $bandIndex];
+            $out[$tier]['clubs']++;
+            if (!$dryRun) {
+                $club->setFacilities($this->buildFacilities($slugs, self::FACILITY_LEVELS[$bandIndex], $bandIndex));
+            }
+        }
+
+        if (!$dryRun) {
+            $this->em->flush();
+        }
+        ksort($out);
+
+        return $out;
     }
 
     private function getBandIndexForTier(int $tier): int
