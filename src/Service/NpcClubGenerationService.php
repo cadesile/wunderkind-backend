@@ -477,25 +477,56 @@ class NpcClubGenerationService
     }
 
     /**
-     * Re-roll the facilities of a country's EXISTING NPC clubs at their ladder row's band,
-     * keeping names, towns, plots and leagues. For a country whose economy ladder anchoring
-     * changed after its clubs were generated (app:npc-clubs:refresh-facilities).
+     * Rebuild a country's EXISTING NPC clubs from the CURRENT economy config, keeping the clubs.
      *
-     * @return array<int, array{clubs:int, band:int}> per tier: clubs updated and band used
+     * Only two things on an NPC club row are money fixed at generation time, and both are read
+     * at the ladder row: facility levels (flat maintenance by level) and the stored balance.
+     * Everything else (name, town, plot, league place, kit, reputation, squad) is kept:
+     * reputation and squads are quality and follow the real tier. Wages, sponsors, tickets
+     * and the device-side starting balance are not stored here at all; they reach new saves
+     * through the published economy config. The world pack snapshots of these clubs are a
+     * separate rebuild (the caller's job), and claimed packs are never touched.
+     *
+     * The balance re-rolls at the club's town standing within its size band, the same roll
+     * generation made, so London stays richer than Poole.
+     *
+     * @return array<int, array{clubs:int, band:int, ladderRow:int, balanceBeforePence:int, balanceAfterPence:int}>
+     *         per tier; the balances are the tier's totals
      */
-    public function refreshFacilities(string $country, bool $dryRun = false): array
+    public function rebuildFromEconomy(string $country, bool $dryRun = false): array
     {
-        $country = strtoupper(trim($country));
-        $slugs   = $this->getActiveFacilitySlugs();
-        $out     = [];
+        $country   = strtoupper(trim($country));
+        $slugs     = $this->getActiveFacilitySlugs();
+        $standings = [];
+        foreach ($this->withBandStandings($this->classifyPlaces(
+            $this->locationCatalogue->placesForGenerationOrPlaceholder($country),
+        )) as $place) {
+            if (isset($place['id'])) {
+                $standings[(string) $place['id']] = (float) ($place['standing'] ?? 0.5);
+            }
+        }
 
+        $out = [];
         foreach ($this->npcClubRepo->findBy(['country' => $country]) as $club) {
-            $tier      = (int) $club->getTier();
+            $tier      = $club->getTier();
             $bandIndex = $this->facilityBandIndexFor($country, $tier);
-            $out[$tier] ??= ['clubs' => 0, 'band' => $bandIndex];
+            $out[$tier] ??= [
+                'clubs'              => 0,
+                'band'               => $bandIndex,
+                'ladderRow'          => $this->economyScaleResolver->ladderRowFor($country, $tier),
+                'balanceBeforePence' => 0,
+                'balanceAfterPence'  => 0,
+            ];
+            $standing = $standings[(string) $club->getLocation()?->getId()] ?? 0.5;
+            $balance  = $this->balanceForTier($tier, $club->getCitySize(), $standing, $country);
+
             $out[$tier]['clubs']++;
+            $out[$tier]['balanceBeforePence'] += $club->getBalance();
+            $out[$tier]['balanceAfterPence']  += $balance;
+
             if (!$dryRun) {
                 $club->setFacilities($this->buildFacilities($slugs, self::FACILITY_LEVELS[$bandIndex], $bandIndex));
+                $club->setBalance($balance);
             }
         }
 

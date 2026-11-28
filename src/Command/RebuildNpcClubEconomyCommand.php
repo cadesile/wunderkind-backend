@@ -15,20 +15,20 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Re-roll a country's existing NPC club facilities at its economy ladder row's band.
+ * Rebuild a country's NPC clubs from the current economy config, keeping the clubs.
+ * The CLI twin of the "Rebuild clubs from current economy" button on the Locations country
+ * panel. See NpcClubGenerationService::rebuildFromEconomy() for what moves and what stays.
  *
- * WHY NOT REGENERATE. Regenerating deletes the clubs, which loses their names, towns, seated
- * plots and league places. Only the facilities depend on the ladder, so only they move. Run
- * app:worldpack:warm for the country afterwards: unclaimed packs are snapshots of the clubs
- * and still carry the old facilities. Claimed packs (live saves) are never touched.
+ * Does not rebuild world packs: run app:worldpack:warm for the country afterwards (the admin
+ * button queues that itself). Claimed packs are never touched.
  */
 #[AsCommand(
-    name: 'app:npc-clubs:refresh-facilities',
-    description: 'Re-roll a country\'s NPC club facilities at its economy ladder row (keeps names, plots, leagues).',
+    name: 'app:npc-clubs:rebuild-economy',
+    description: 'Rebuild a country\'s NPC club facilities and balances from the current economy (keeps names, plots, leagues).',
 )]
-class RefreshNpcClubFacilitiesCommand extends Command
+class RebuildNpcClubEconomyCommand extends Command
 {
-    private const BAND_LABELS = ['tiers 1–2', 'tiers 3–4', 'tiers 5–6', 'tiers 7–8'];
+    public const BAND_LABELS = ['tiers 1–2 band', 'tiers 3–4 band', 'tiers 5–6 band', 'tiers 7–8 band'];
 
     public function __construct(private readonly NpcClubGenerationService $generation)
     {
@@ -39,7 +39,7 @@ class RefreshNpcClubFacilitiesCommand extends Command
     {
         $this
             ->addArgument('country', InputArgument::REQUIRED, 'ISO 3166-1 alpha-2 code (e.g. IT)')
-            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Report the band each tier would use and change nothing.');
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Report what each tier would get and change nothing.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -54,7 +54,7 @@ class RefreshNpcClubFacilitiesCommand extends Command
         }
 
         $dry  = (bool) $input->getOption('dry-run');
-        $rows = $this->generation->refreshFacilities($code, $dry);
+        $rows = $this->generation->rebuildFromEconomy($code, $dry);
 
         if ($rows === []) {
             $io->warning("{$code} has no NPC clubs.");
@@ -63,17 +63,21 @@ class RefreshNpcClubFacilitiesCommand extends Command
         }
 
         $io->table(
-            ['Tier', 'Clubs', 'Facility band'],
+            ['Tier', 'Row', 'Clubs', 'Facilities', 'Avg balance before (p)', 'Avg balance after (p)'],
             array_map(
-                static fn (int $tier, array $r) => [$tier, $r['clubs'], self::BAND_LABELS[$r['band']] ?? (string) $r['band']],
+                static fn (int $tier, array $r) => [
+                    $tier, $r['ladderRow'], $r['clubs'], self::BAND_LABELS[$r['band']] ?? (string) $r['band'],
+                    intdiv($r['balanceBeforePence'], max(1, $r['clubs'])),
+                    intdiv($r['balanceAfterPence'], max(1, $r['clubs'])),
+                ],
                 array_keys($rows),
                 $rows,
             ),
         );
         $total = array_sum(array_column($rows, 'clubs'));
         $dry
-            ? $io->note("Dry run: {$total} clubs would be refreshed.")
-            : $io->success("{$total} {$code} NPC clubs refreshed. Now run app:worldpack:warm {$code}.");
+            ? $io->note("Dry run: {$total} clubs would be rebuilt.")
+            : $io->success("{$total} {$code} NPC clubs rebuilt. Now run app:worldpack:warm {$code}.");
 
         return Command::SUCCESS;
     }
