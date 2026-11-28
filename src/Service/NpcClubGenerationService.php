@@ -490,7 +490,11 @@ class NpcClubGenerationService
      * The balance re-rolls at the club's town standing within its size band, the same roll
      * generation made, so London stays richer than Poole.
      *
-     * @return array<int, array{clubs:int, band:int, ladderRow:int, balanceBeforePence:int, balanceAfterPence:int}>
+     * Also a HOUSEKEEPING pass on kit and badge: a club whose home kit does not wear its badge's
+     * colours (generated before 2026-11-28) has its home kit re-coloured to the badge (fill =
+     * primary, trim = secondary). The badge never changes. Counted per tier as kitsFixed.
+     *
+     * @return array<int, array{clubs:int, band:int, ladderRow:int, balanceBeforePence:int, balanceAfterPence:int, kitsFixed:int}>
      *         per tier; the balances are the tier's totals
      */
     public function rebuildFromEconomy(string $country, bool $dryRun = false): array
@@ -516,6 +520,7 @@ class NpcClubGenerationService
                 'ladderRow'          => $this->economyScaleResolver->ladderRowFor($country, $tier),
                 'balanceBeforePence' => 0,
                 'balanceAfterPence'  => 0,
+                'kitsFixed'        => 0,
             ];
             $standing = $standings[(string) $club->getLocation()?->getId()] ?? 0.5;
             $balance  = $this->balanceForTier($tier, $club->getCitySize(), $standing, $country);
@@ -524,9 +529,17 @@ class NpcClubGenerationService
             $out[$tier]['balanceBeforePence'] += $club->getBalance();
             $out[$tier]['balanceAfterPence']  += $balance;
 
+            $fixedIdentity = $this->identityWithHomeKitLockedToBadge($club->getIdentity());
+            if ($fixedIdentity !== null) {
+                $out[$tier]['kitsFixed']++;
+            }
+
             if (!$dryRun) {
                 $club->setFacilities($this->buildFacilities($slugs, self::FACILITY_LEVELS[$bandIndex], $bandIndex));
                 $club->setBalance($balance);
+                if ($fixedIdentity !== null) {
+                    $club->setIdentity($fixedIdentity);
+                }
             }
         }
 
@@ -773,16 +786,7 @@ class NpcClubGenerationService
         $home = $this->randomKitVariant();
         $away = $this->randomKitVariant();
 
-        $kitColors = array_map(static fn (KitColor $c) => $c->value, KitColor::cases());
-        $pick      = static fn (array $arr) => $arr[array_rand($arr)];
-
-        $badgeFill = random_int(0, 1) === 1 ? $home['primary'] : $pick($kitColors);
-        do {
-            $badgeTrim = $pick($kitColors);
-        } while ($badgeTrim === $badgeFill);
-        do {
-            $badgeSymbol = $pick($kitColors);
-        } while ($badgeSymbol === $badgeFill);
+        $pick = static fn (array $arr) => $arr[array_rand($arr)];
 
         // badgeCentre excludes NONE (a blank badge isn't a useful default to
         // roll) and INITIALS (a generated club's initials are a mechanical
@@ -806,10 +810,61 @@ class NpcClubGenerationService
             'badgePattern' => $pick(array_map(static fn (BadgePattern $p) => $p->value, BadgePattern::cases())),
             'badgeCentre'  => $pick(array_map(static fn (BadgeCentre $c) => $c->value, $centreOptions)),
             'initials'     => $initials !== '' ? $initials : 'FC',
-            'badgeFill'    => $badgeFill,
-            'badgeTrim'    => $badgeTrim,
-            'badgeSymbol'  => $badgeSymbol,
+        ] + $this->badgeColoursForHomeKit($home);
+    }
+
+    /**
+     * THE HOME KIT AND THE BADGE SHARE THEIR COLOURS (Courtney, 2026-11-28): badge fill = home
+     * primary, badge trim = home secondary. Generation used to roll the badge independently of
+     * the kit, so a club with a red and green badge could play in blue and yellow. The symbol
+     * stays its own colour (anything but the fill), so the crest still reads.
+     *
+     * @param array{primary:string, secondary:string} $home
+     * @return array{badgeFill:string, badgeTrim:string, badgeSymbol:string}
+     */
+    private function badgeColoursForHomeKit(array $home): array
+    {
+        $kitColors = array_map(static fn (KitColor $c) => $c->value, KitColor::cases());
+        do {
+            $symbol = $kitColors[array_rand($kitColors)];
+        } while ($symbol === $home['primary']);
+
+        return [
+            'badgeFill'   => (string) $home['primary'],
+            'badgeTrim'   => (string) $home['secondary'],
+            'badgeSymbol' => $symbol,
         ];
+    }
+
+    /**
+     * An existing club whose home kit does not wear its badge's colours, corrected; null when
+     * it already matches or has no badge/kit to compare. THE BADGE WINS: it is the club's
+     * crest, so the home kit takes its fill as primary and its trim as secondary (Courtney,
+     * 2026-11-28). Kit style, shorts, socks, the away kit and the badge itself are untouched.
+     * A badge whose trim equals its fill keeps the kit's secondary, or gets a contrasting one.
+     * Used by rebuildFromEconomy().
+     */
+    public function identityWithHomeKitLockedToBadge(?array $identity): ?array
+    {
+        if ($identity === null || !isset($identity['home']['primary'], $identity['badgeFill'], $identity['badgeTrim'])) {
+            return null;
+        }
+        $primary   = (string) $identity['badgeFill'];
+        $secondary = (string) $identity['badgeTrim'];
+        if ($secondary === $primary) {
+            $current   = (string) ($identity['home']['secondary'] ?? '');
+            $kitColors = array_map(static fn (KitColor $c) => $c->value, KitColor::cases());
+            $secondary = $current !== '' && $current !== $primary
+                ? $current
+                : $this->pickContrastingKitColor($primary, $kitColors);
+        }
+        if ($identity['home']['primary'] === $primary && ($identity['home']['secondary'] ?? null) === $secondary) {
+            return null;
+        }
+        $identity['home']['primary']   = $primary;
+        $identity['home']['secondary'] = $secondary;
+
+        return $identity;
     }
 
     /** One kit variant (home or away): kit style + contrasting colors + shorts/socks. */
