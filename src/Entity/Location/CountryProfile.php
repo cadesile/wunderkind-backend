@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity\Location;
 
+use App\Enum\EconomyLadderAnchoring;
 use App\Entity\Concern\EditableJsonColumnTrait;
 use App\Enum\Location\CountryProfileStatus;
 use App\Enum\Location\DistanceUnit;
@@ -218,6 +219,21 @@ class CountryProfile
     #[ORM\Column(type: 'integer', options: ['default' => 10000])]
     private int $economyFactorBp = 10000;
 
+    /**
+     * Which economy ladder rows this country's tiers read (Courtney, 2026-11-28). See
+     * EconomyLadderAnchoring. Defaults to TOP, today's behaviour, so the migration is a no-op.
+     */
+    #[ORM\Column(type: 'string', length: 16, enumType: EconomyLadderAnchoring::class, options: ['default' => 'top'])]
+    private EconomyLadderAnchoring $economyLadderAnchoring = EconomyLadderAnchoring::TOP;
+
+    /**
+     * CUSTOM anchoring only: index t-1 is the ladder row (1-8) tier t reads; null keeps row t.
+     *
+     * @var list<int|null>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $economyLadderRows = null;
+
     /** Stamped when status first reaches LIVE. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $locationsLiveAt = null;
@@ -413,6 +429,42 @@ class CountryProfile
      * honest "almost nothing".
      */
     public function setEconomyFactorBp(int $bp): void { $this->economyFactorBp = max(1, $bp); }
+
+    public function getEconomyLadderAnchoring(): EconomyLadderAnchoring { return $this->economyLadderAnchoring; }
+    public function setEconomyLadderAnchoring(EconomyLadderAnchoring $a): void { $this->economyLadderAnchoring = $a; }
+
+    /** @return list<int|null>|null */
+    public function getEconomyLadderRows(): ?array { return $this->economyLadderRows; }
+
+    /**
+     * Normalised on write: eight slots, each a row 1-8 or null. An all-null list is stored as
+     * null so "nothing typed" has one representation.
+     *
+     * @param array<int|string, mixed>|null $rows
+     */
+    public function setEconomyLadderRows(?array $rows): void
+    {
+        if ($rows === null) {
+            $this->economyLadderRows = null;
+
+            return;
+        }
+
+        $out = [];
+        for ($i = 0; $i < EconomyLadderAnchoring::LADDER_ROWS; $i++) {
+            $v     = $rows[$i] ?? null;
+            $v     = is_numeric($v) ? (int) $v : null;
+            $out[] = ($v !== null && $v >= 1 && $v <= EconomyLadderAnchoring::LADDER_ROWS) ? $v : null;
+        }
+
+        $this->economyLadderRows = array_filter($out, static fn ($v) => $v !== null) === [] ? null : $out;
+    }
+
+    /** The ladder row tier $tier reads. The one rule; EconomyScaleResolver::ladderRowFor() calls it. */
+    public function economyLadderRowFor(int $tier): int
+    {
+        return $this->economyLadderAnchoring->rowFor($tier, $this->leagueTierCount, $this->economyLadderRows);
+    }
 
     public function getLocationsLiveAt(): ?\DateTimeImmutable { return $this->locationsLiveAt; }
     public function setLocationsLiveAt(?\DateTimeImmutable $at): void { $this->locationsLiveAt = $at; }

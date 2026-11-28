@@ -94,6 +94,12 @@ final class EconomyScaleResolver
 
     private ?int $baselineFactorBp = null;
 
+    /** Memoised baselineCountryCode(); false = not looked up yet. */
+    private string|null|false $baselineCode = false;
+
+    /** @var array<string, int> "CODE:tier" => ladder row */
+    private array $rowCache = [];
+
     public function __construct(
         private readonly GameConfigRepository     $gameConfigRepository,
         private readonly StarterConfigRepository  $starterConfigRepository,
@@ -123,6 +129,56 @@ final class EconomyScaleResolver
             ->findByCode($key)?->getLeagueTierCount() ?? self::MAX_TIERS;
     }
 
+    /**
+     * The economy ladder row (1-8) a country's tier reads for MONEY (Courtney, 2026-11-28).
+     *
+     * THE ONE PLACE the anchoring rule is applied. Every money table indexed by tier
+     * (turnover, tier factors, ticket and sponsor ratios, prize and pot ratios, owner
+     * investment curve, NPC starting balance, TV) must look its row up here, never by the
+     * raw tier, or the ladders in one division disagree (the reason the 6 Nov stretch was
+     * removed). Quality tables (ability bands, squad sizes, reputation) keep the real tier.
+     *
+     * TOP anchoring, the default, returns the tier itself, clamped to the country's depth.
+     */
+    public function ladderRowFor(string $country, int $tier): int
+    {
+        $code = strtoupper(trim($country));
+        $key  = $code . ':' . $tier;
+
+        if (isset($this->rowCache[$key])) {
+            return $this->rowCache[$key];
+        }
+
+        $profile = $code === '' ? null : $this->countryProfileRepository->findByCode($code);
+        $row     = $profile !== null
+            ? $profile->economyLadderRowFor($tier)
+            : max(1, min(self::MAX_TIERS, $tier));
+
+        return $this->rowCache[$key] = $row;
+    }
+
+    /** The country's anchoring choice; TOP for an unknown country. */
+    public function ladderAnchoringFor(string $country): \App\Enum\EconomyLadderAnchoring
+    {
+        $code = strtoupper(trim($country));
+
+        return ($code === '' ? null : $this->countryProfileRepository->findByCode($code)?->getEconomyLadderAnchoring())
+            ?? \App\Enum\EconomyLadderAnchoring::TOP;
+    }
+
+    /** True when any tier of this country reads a row other than its own. */
+    public function isLadderShifted(string $country): bool
+    {
+        $n = $this->tierCountFor($country);
+        for ($t = 1; $t <= $n; $t++) {
+            if ($this->ladderRowFor($country, $t) !== $t) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** The full breakdown for one (country, tier). */
     public function resolve(string $country, int $tier): EconomyScale
     {
@@ -141,20 +197,27 @@ final class EconomyScaleResolver
         // a wage of zero rather than as an error, so it resolves to the bottom division it has.
         $effectiveTier = max(1, min(min($tierCount, self::MAX_TIERS), $tier));
 
+        // MONEY READS THE LADDER ROW, QUALITY READS THE TIER. The row is the country's anchoring
+        // choice (ladderRowFor); the squad the wage scale is spread across below is still this
+        // tier's real ability band, so a bottom-anchored top flight keeps its top-flight
+        // players on the row's money.
+        $row = $this->ladderRowFor($code, $effectiveTier);
+
         $countryFactorBp = $this->countryFactorBp($code);
-        $tierFactorBp    = $config->getEconomyTierFactorsBp()[$effectiveTier - 1] ?? self::BP;
+        $tierFactorBp    = $config->getEconomyTierFactorsBp()[$row - 1] ?? self::BP;
 
         // intdiv, not /: the product of two basis-point factors is basis points squared, and
         // this is the one place it comes back down. Floors rather than rounds, which is the
         // conservative direction for a figure that becomes a wage bill.
         $combinedBp = intdiv($countryFactorBp * $tierFactorBp, self::BP);
 
-        $baselineTurnover = $config->getEconomyBaselineTurnoverPence()[$effectiveTier - 1] ?? 0;
+        $baselineTurnover = $config->getEconomyBaselineTurnoverPence()[$row - 1] ?? 0;
         $turnoverPence    = intdiv($baselineTurnover * $countryFactorBp, self::BP);
 
         $scale = new EconomyScale(
             country:               $code,
             tier:                  $effectiveTier,
+            row:                   $row,
             countryFactorBp:       $countryFactorBp,
             tierFactorBp:          $tierFactorBp,
             combinedFactorBp:      $combinedBp,
@@ -258,7 +321,7 @@ final class EconomyScaleResolver
      */
     public function seasonInvestmentTierSharePpm(string $country, int $tier): int
     {
-        $row    = $this->resolve($country, $tier)->tier - 1;
+        $row    = $this->resolve($country, $tier)->row - 1;
         $custom = $this->gameConfigRepository->getConfig()->getEconomySeasonInvestmentTierSharePpm()[$row] ?? null;
 
         if ($custom !== null) {
@@ -271,7 +334,7 @@ final class EconomyScaleResolver
     /** True when this tier's share comes from the owner investment curve rather than turnover. */
     public function seasonInvestmentTierShareIsCustom(string $country, int $tier): bool
     {
-        $row = $this->resolve($country, $tier)->tier - 1;
+        $row = $this->resolve($country, $tier)->row - 1;
 
         return ($this->gameConfigRepository->getConfig()->getEconomySeasonInvestmentTierSharePpm()[$row] ?? null) !== null;
     }
@@ -709,8 +772,11 @@ final class EconomyScaleResolver
      */
     public function baselineCountryCode(): ?string
     {
-        $code = $this->countryProfileRepository->findEconomyBaseline()?->getCode();
+        if ($this->baselineCode === false) {
+            $code               = $this->countryProfileRepository->findEconomyBaseline()?->getCode();
+            $this->baselineCode = $code !== null && trim($code) !== '' ? strtoupper(trim($code)) : null;
+        }
 
-        return $code !== null && trim($code) !== '' ? strtoupper(trim($code)) : null;
+        return $this->baselineCode;
     }
 }
