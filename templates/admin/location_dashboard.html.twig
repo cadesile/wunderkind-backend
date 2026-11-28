@@ -162,8 +162,54 @@
                         </div>
                         <div class="bmc-card__band">
                             <button type="submit" class="bmc-btn bmc-btn--yellow"><span>SAVE ECONOMY LADDER</span></button>
+                            <a class="bmc-btn bmc-btn--teal" href="{{ path('admin', {routeName: 'admin_locations_dashboard', routeParams: {country: selected, rebuildPreview: 1}}) }}#country-economy-rebuild"><span>REBUILD CLUBS FROM CURRENT ECONOMY…</span></a>
                         </div>
                     </form>
+
+                    {# ── rebuild from current economy: preview + confirm (2026-11-28) ──
+                       A dry run of NpcClubGenerationService::rebuildFromEconomy(), shown only
+                       when asked for. The POST below is the only way to apply it. #}
+                    {% if rebuildPreview is not null %}
+                        <div class="bmc-card__body" id="country-economy-rebuild" style="border-top:1px solid var(--bmc-line, #333)">
+                            <span class="bmc-card__title">REBUILD CLUBS FROM CURRENT ECONOMY: PREVIEW</span>
+                            <span class="bmc-data">
+                                <strong>Refreshes:</strong> NPC club facility levels and stored balances, at each tier's economy row,
+                                then regenerates this country's <em>unclaimed</em> world packs.
+                                <strong>Keeps:</strong> names, towns, plots, league places, kits, reputation and squads.
+                                <strong>Never touches:</strong> claimed world packs, so no live save changes.
+                                Wages, tickets, sponsors and the device's starting balance already follow the published economy and need no rebuild.
+                            </span>
+                            {% if rebuildPreview is empty %}
+                                <span class="bmc-data">{{ selected }} has no NPC clubs, so there is nothing to rebuild.</span>
+                            {% else %}
+                                <table class="bmc-table" style="width:100%">
+                                    <thead><tr><th>TIER</th><th>ROW</th><th>CLUBS</th><th>FACILITIES</th><th>AVG BALANCE NOW</th><th>AVG BALANCE AFTER (≈)</th></tr></thead>
+                                    <tbody>
+                                    {% for tier, r in rebuildPreview %}
+                                        <tr>
+                                            <td>T{{ tier }}</td>
+                                            <td>{{ r.ladderRow }}</td>
+                                            <td>{{ r.clubs }}</td>
+                                            <td>{{ rebuildBandLabels[r.band] ?? r.band }}</td>
+                                            <td>£{{ ((r.balanceBeforePence / max(1, r.clubs)) / 100)|number_format(0) }}</td>
+                                            <td>£{{ ((r.balanceAfterPence / max(1, r.clubs)) / 100)|number_format(0) }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                                <form method="post" action="{{ path('admin', {routeName: 'admin_locations_rebuild_economy'}) }}" class="bmc-row" style="gap:12px;align-items:center;flex-wrap:wrap">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('locations_rebuild_economy_' ~ selected) }}">
+                                    <input type="hidden" name="country" value="{{ selected }}">
+                                    <label class="bmc-lbl" style="flex-direction:row;gap:8px;align-items:center">
+                                        <input type="checkbox" name="confirm" value="yes" required>
+                                        Rebuild {{ selected }}'s NPC clubs and regenerate its unclaimed world packs
+                                    </label>
+                                    <button type="submit" class="bmc-btn bmc-btn--red"><span>CONFIRM REBUILD</span></button>
+                                    <a class="bmc-btn" href="{{ path('admin', {routeName: 'admin_locations_dashboard', routeParams: {country: selected}}) }}#country-economy"><span>CANCEL</span></a>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% endif %}
                 </section>
             {% endif %}
 

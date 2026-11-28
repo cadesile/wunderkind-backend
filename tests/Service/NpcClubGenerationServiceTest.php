@@ -21,10 +21,12 @@ class NpcClubGenerationServiceTest extends TestCase
     private function makeService(
         array $slugs = ['training_pitch', 'north_stand', 'physio_clinic'],
         ?\App\Repository\Location\CountryProfileRepository $profiles = null,
+        array $existingClubs = [],
     ): NpcClubGenerationService {
         $em       = $this->createStub(EntityManagerInterface::class);
         $repo     = $this->createStub(FacilityTemplateRepository::class);
         $clubRepo = $this->createStub(NpcClubRepository::class);
+        $clubRepo->method('findBy')->willReturn($existingClubs);
 
         $templates = array_map(function (string $slug) {
             $t = $this->createStub(FacilityTemplate::class);
@@ -197,6 +199,42 @@ class NpcClubGenerationServiceTest extends TestCase
             $training = $club->getFacilities()['training_pitch'];
             $this->assertGreaterThanOrEqual(5, $training);
             $this->assertLessThanOrEqual(6, $training);
+        }
+    }
+
+    /**
+     * Rebuild from the current economy: an existing Italy club generated under TOP anchoring
+     * (tier 6 band) is moved to the row 8 band once Italy is bottom-anchored, and keeps its name.
+     */
+    public function testRebuildFromEconomyMovesFacilitiesAndKeepsTheClub(): void
+    {
+        $profile = new \App\Entity\Location\CountryProfile('IT', 'Italy');
+        $profile->setLeagueTierCount(6);
+        $repo = $this->createStub(\App\Repository\Location\CountryProfileRepository::class);
+        $repo->method('findByCode')->willReturnCallback(
+            static fn (string $code) => strtoupper($code) === 'IT' ? $profile : null,
+        );
+
+        $clubs = $this->makeService(['training_pitch', 'north_stand'], $repo)->generateClubs(5, 6, 'IT');
+        foreach ($clubs as $club) {
+            $club->setFacilities(['training_pitch' => 4, 'north_stand' => 3]);
+        }
+        $names = array_map(static fn (NpcClub $c) => $c->getName(), $clubs);
+
+        $profile->setEconomyLadderAnchoring(\App\Enum\EconomyLadderAnchoring::BOTTOM);
+        $service = $this->makeService(['training_pitch', 'north_stand'], $repo, $clubs);
+
+        $dry = $service->rebuildFromEconomy('IT', dryRun: true);
+        $this->assertSame(5, $dry[6]['clubs']);
+        $this->assertSame(8, $dry[6]['ladderRow']);
+        $this->assertSame(3, $dry[6]['band']);
+        $this->assertSame(4, $clubs[0]->getFacilities()['training_pitch'], 'a dry run changes nothing');
+
+        $service->rebuildFromEconomy('IT');
+        foreach ($clubs as $i => $club) {
+            $this->assertLessThanOrEqual(2, $club->getFacilities()['training_pitch']);
+            $this->assertLessThanOrEqual(1, $club->getFacilities()['north_stand']);
+            $this->assertSame($names[$i], $club->getName());
         }
     }
 
