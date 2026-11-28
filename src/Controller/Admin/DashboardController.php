@@ -2156,6 +2156,7 @@ class DashboardController extends AbstractDashboardController
             MenuItem::linkTo(LocationCrudController::class, 'Towns'),
             MenuItem::linkTo(LandPlotCrudController::class, 'Land plots'),
             MenuItem::linkTo(CountryProfileCrudController::class, 'Countries'),
+            MenuItem::linkTo(CurrencyCrudController::class, 'Currencies'),
             MenuItem::linkToRoute('Enrichment', null, 'admin_location_enrichment'),
             MenuItem::linkToRoute('Configuration', null, 'admin_location_config'),
         ]);

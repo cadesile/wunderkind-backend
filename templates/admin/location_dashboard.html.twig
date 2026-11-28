@@ -165,6 +165,49 @@
                         </div>
                     </form>
                 </section>
+            {# ── currency (2026-11-28) ─────────────────────────────
+               Display only: money stays £ underneath. The app converts with these
+               fixed rates; edit them under Locations & land > Currencies. #}
+            {% if profile %}
+            <section class="bmc-card" data-domain="club" id="country-currency">
+                <form method="post" action="{{ path('admin', {routeName: 'admin_locations_save_currency'}) }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('locations_currency_' ~ selected) }}">
+                    <input type="hidden" name="country" value="{{ selected }}">
+
+                    <div class="bmc-card__head">
+                        <i data-lucide="coins"></i>
+                        <span class="bmc-card__title">CURRENCY</span>
+                        <span class="bmc-card__meta">
+                            {% if countryCurrency %}
+                                {{ countryCurrency.code }} · {{ countryCurrency.symbol }} · £1 = {{ _self.rateText(countryCurrency) }}
+                            {% elseif profile.currencyCode %}
+                                {{ profile.currencyCode }} · not in Currencies, players see £
+                            {% else %}
+                                not set, players see £
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    <div class="bmc-card__body">
+                        <p class="bmc-bodytext">
+                            The currency players in {{ profile.name }} see. Every value stays in £ underneath;
+                            the app multiplies by the rate only when it shows a number. New saves start in this
+                            currency and players can change it in Settings.
+                        </p>
+                        <div class="bmc-row" style="gap:8px;align-items:center;flex-wrap:wrap">
+                            <select name="currency" style="min-width:320px" aria-label="Currency">
+                                {% for c in currencies %}
+                                    <option value="{{ c.code }}" {{ profile.currencyCode == c.code ? 'selected' : '' }}>
+                                        {{ c.code }} · {{ c.name }} · {{ c.symbol }} · £1 = {{ _self.rateText(c) }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="bmc-btn bmc-btn--teal"><span>SAVE CURRENCY</span></button>
+                            <a class="bmc-btn" href="{{ ea_url().setController('App\\Controller\\Admin\\CurrencyCrudController').setAction('index').generateUrl() }}"><span>EDIT RATES</span></a>
+                        </div>
+                    </div>
+                </form>
+            </section>
             {% endif %}
 
             {# ── readiness ──────────────────────────────────────── #}
@@ -597,3 +640,10 @@
 })();
 </script>
 {% endblock %}
+
+{# £1 in a currency, e.g. "€1.15" or "13.40 kr". Mirrors CurrencyRepository::rateText(). #}
+{% macro rateText(c) %}
+    {%- set rate = c.code == 'GBP' ? 1 : c.perGbp + 0 -%}
+    {%- set num = rate >= 100 ? rate|number_format(0, '.', ',') : rate|number_format(2, '.', ',') -%}
+    {{- c.symbolPosition == 'suffix' ? num ~ ' ' ~ c.symbol : c.symbol ~ num -}}
+{% endmacro %}
