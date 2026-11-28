@@ -2845,7 +2845,7 @@ class GameConfig
 
     /**
      * Starting facility level range per tier band, per facility slug.
-     * 4 bands (index 0–3): band 0 = tiers 1–2, band 1 = tiers 3–4, band 2 = tiers 5–6, band 3 = tiers 7–8.
+     * 4 bands (index 0–3): band 0 = tiers 1–2, band 1 = tiers 3–4, band 2 = tiers 5–6, band 3 = tiers 7–8. Bands are read by the country's economy ladder row (EconomyScaleResolver::ladderRowFor), which is the tier under TOP anchoring.
      * Each band is a map of slug → {min: int, max: int}.
      * Empty array (default) = fall back to the hardcoded FACILITY_LEVELS constants in NpcClubGenerationService.
      *
