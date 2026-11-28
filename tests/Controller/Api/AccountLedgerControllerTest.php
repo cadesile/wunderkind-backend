@@ -247,6 +247,162 @@ class AccountLedgerControllerTest extends WebTestCase
         $this->assertNotSame((string) $userA->getId(), (string) $userB->getId());
     }
 
+    public function testTypesFilterNarrowsTheListButNotTheBalance(): void
+    {
+        [$user, $club] = $this->seedUserWithClub();
+
+        $ledger = self::getContainer()->get(UserLedgerService::class);
+        $ledger->append($user, null, UserLedgerEntryType::STARTING_GRANT, 500_000, 'test', $this->refPrefix . '-grant');
+        $ledger->append($user, $club, UserLedgerEntryType::FACILITY_STADIUM, -90_000, 'test', $this->refPrefix . '-stadium');
+        $ledger->append($user, null, UserLedgerEntryType::LAND_PURCHASE, -120_000, 'test', $this->refPrefix . '-land');
+        $ledger->append($user, $club, UserLedgerEntryType::FACILITY_TRAINING, -45_000, 'test', $this->refPrefix . '-training');
+
+        $data = $this->get('/api/account/ledger?types=facility_stadium,facility_training');
+
+        $this->assertSame(
+            ['facility_training', 'facility_stadium'],
+            array_column($data['entries'], 'type'),
+            'only the requested types, still newest first',
+        );
+        $this->assertSame(245_000, $data['balancePence'], 'the balance is the account, not the filtered rows');
+        $this->assertNull($data['nextCursor']);
+    }
+
+    public function testTypesFilterPagesWithoutRepeatingOrSkipping(): void
+    {
+        [$user] = $this->seedUserWithClub();
+
+        $ledger = self::getContainer()->get(UserLedgerService::class);
+        $ledger->append($user, null, UserLedgerEntryType::STARTING_GRANT, 500_000, 'test', $this->refPrefix . '-grant');
+
+        foreach ([1, 2, 3] as $i) {
+            $ledger->append($user, null, UserLedgerEntryType::LAND_PURCHASE, -1_000 * $i, 'test', $this->refPrefix . '-land-' . $i);
+            // An unrequested type between each, so a cursor that ignored the filter would show.
+            $ledger->append($user, null, UserLedgerEntryType::QUIZ_BONUS, 10, 'test', $this->refPrefix . '-quiz-' . $i);
+        }
+
+        $first = $this->get('/api/account/ledger?types=land_purchase&limit=2');
+        $this->assertSame([-3_000, -2_000], array_column($first['entries'], 'amountPence'));
+        $this->assertNotNull($first['nextCursor']);
+
+        $second = $this->get('/api/account/ledger?types=land_purchase&limit=2&cursor=' . $first['nextCursor']);
+        $this->assertSame([-1_000], array_column($second['entries'], 'amountPence'));
+        $this->assertNull($second['nextCursor']);
+    }
+
+    public function testAnUnknownTypeIsA400NotTheWholeLedger(): void
+    {
+        $this->seedUserWithClub();
+
+        $client = $this->authenticatedClient();
+        $client->request('GET', '/api/account/ledger?types=land_purchase,not_a_type');
+
+        $this->assertResponseStatusCodeSame(400);
+        $this->assertSame('invalid_type', json_decode($client->getResponse()->getContent(), true)['error']);
+    }
+
+    public function testSummaryIsRejectedUnauthenticated(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/api/account/ledger/summary');
+
+        $this->assertResponseStatusCodeSame(401);
+    }
+
+    public function testSummaryGroupsByTypeAndAddsUpToTheBalance(): void
+    {
+        [$user, $club] = $this->seedUserWithClub();
+
+        $ledger = self::getContainer()->get(UserLedgerService::class);
+        $ledger->append($user, null, UserLedgerEntryType::STARTING_GRANT, 500_000, 'test', $this->refPrefix . '-grant');
+        $ledger->append($user, null, UserLedgerEntryType::LAND_PURCHASE, -120_000, 'test', $this->refPrefix . '-land-1');
+        $ledger->append($user, $club, UserLedgerEntryType::LAND_PURCHASE, -60_000, 'test', $this->refPrefix . '-land-2');
+        $ledger->append($user, $club, UserLedgerEntryType::DIVIDEND_DRAW, 32_000, 'test', $this->refPrefix . '-draw');
+
+        $data = $this->get('/api/account/ledger/summary');
+
+        $this->assertSame(352_000, $data['balancePence']);
+        $this->assertSame(4, $data['entryCount']);
+        $this->assertSame(532_000, $data['creditsPence']);
+        $this->assertSame(-180_000, $data['debitsPence'], 'debits stay signed, like amountPence');
+
+        // Enum declaration order, so the response does not reshuffle between calls.
+        $this->assertSame(
+            ['dividend_draw', 'starting_grant', 'land_purchase'],
+            array_column($data['byType'], 'type'),
+        );
+
+        $land = $data['byType'][2];
+        $this->assertSame('Land purchase', $land['label']);
+        $this->assertSame(2, $land['count'], 'both purchases, with and without a club');
+        $this->assertSame(-180_000, $land['totalPence']);
+        $this->assertSame(0, $land['creditsPence']);
+        $this->assertSame(-180_000, $land['debitsPence']);
+
+        // THE POINT OF THE ENDPOINT: the subtotals are the balance. A breakdown that does not
+        // add up to the figure printed above it is worse than no breakdown.
+        $this->assertSame($data['balancePence'], array_sum(array_column($data['byType'], 'totalPence')));
+        $this->assertSame($data['balancePence'], $data['creditsPence'] + $data['debitsPence']);
+    }
+
+    public function testSummarySplitsATypeThatCarriesEitherSign(): void
+    {
+        [$user] = $this->seedUserWithClub();
+
+        $ledger = self::getContainer()->get(UserLedgerService::class);
+        $ledger->append($user, null, UserLedgerEntryType::CUSTOM_INCOME, 10_000, 'test', $this->refPrefix . '-adj-up');
+        $ledger->append($user, null, UserLedgerEntryType::CUSTOM_INCOME, -4_000, 'test', $this->refPrefix . '-adj-down');
+
+        $data = $this->get('/api/account/ledger/summary');
+
+        $this->assertCount(1, $data['byType']);
+        $this->assertSame(6_000, $data['byType'][0]['totalPence']);
+        $this->assertSame(10_000, $data['byType'][0]['creditsPence'], 'a net would hide the credit');
+        $this->assertSame(-4_000, $data['byType'][0]['debitsPence'], 'and the deduction');
+    }
+
+    public function testSummaryOfAnEmptyLedgerIsZeroesNotAnError(): void
+    {
+        $this->seedUserWithClub();
+
+        $data = $this->get('/api/account/ledger/summary');
+
+        $this->assertSame(0, $data['balancePence']);
+        $this->assertSame(0, $data['entryCount']);
+        $this->assertSame(0, $data['creditsPence']);
+        $this->assertSame(0, $data['debitsPence']);
+        $this->assertSame([], $data['byType']);
+    }
+
+    public function testSummaryNeverIncludesAnotherAccountsEntries(): void
+    {
+        [$userA] = $this->seedUserWithClub();
+
+        self::getContainer()->get(UserLedgerService::class)
+            ->append($userA, null, UserLedgerEntryType::STARTING_GRANT, 77_000, 'test', $this->refPrefix . '-grant-a');
+
+        // A second account, which becomes the authenticated one.
+        $this->seedUserWithClub();
+
+        $data = $this->get('/api/account/ledger/summary');
+
+        $this->assertSame(0, $data['entryCount']);
+        $this->assertSame([], $data['byType']);
+    }
+
+    public function testSummaryIsPrivateAndUncacheable(): void
+    {
+        $this->seedUserWithClub();
+
+        $client = $this->authenticatedClient();
+        $client->request('GET', '/api/account/ledger/summary');
+
+        $cacheControl = (string) $client->getResponse()->headers->get('Cache-Control');
+
+        $this->assertStringContainsString('private', $cacheControl);
+        $this->assertStringNotContainsString('public', $cacheControl);
+    }
+
     /**
      * A fresh client per request, because loginUser() authenticates exactly ONE request against
      * this stateless JWT firewall — the same constraint AdminMessageControllerTest documents.
