@@ -293,7 +293,9 @@ final class LeaguePayoutResolver
             return null;
         }
 
-        $ratio = $ratioPpm[$tier - 1] ?? self::PPM;
+        // The country's economy ladder row, not the raw tier (EconomyScaleResolver::ladderRowFor).
+        $row   = $country === '' ? $tier : $this->scaleResolver->ladderRowFor($country, $tier);
+        $ratio = $ratioPpm[$row - 1] ?? self::PPM;
 
         // NULL/0 IN, NULL OUT, BEFORE ANY ARITHMETIC. The same guarantee `TicketPriceResolver`
         // carries for its zero: it is what keeps "unauthored" readable through a country factor

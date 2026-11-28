@@ -74,14 +74,17 @@ final class TicketPriceResolver
             return 0;
         }
 
-        $override = $config->getEconomyTicketPricePerTierPence()[$tier - 1] ?? 0;
+        // The country's economy ladder row, not the raw tier (EconomyScaleResolver::ladderRowFor).
+        $row = $country === '' ? $tier : $this->scaleResolver->ladderRowFor($country, $tier);
+
+        $override = $config->getEconomyTicketPricePerTierPence()[$row - 1] ?? 0;
 
         if ($override > 0) {
             $basePence = $override;
             $ratioBp   = self::BP;
         } else {
             $basePence = $config->getEconomyTicketPriceTier1Pence();
-            $ratioBp   = $config->getEconomyTicketPriceTierRatioBp()[$tier - 1] ?? self::BP;
+            $ratioBp   = $config->getEconomyTicketPriceTierRatioBp()[$row - 1] ?? self::BP;
         }
 
         // 0 IN, 0 OUT, BEFORE ANY ARITHMETIC. Not an optimisation: it is the one guarantee

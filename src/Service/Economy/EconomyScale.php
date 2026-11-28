@@ -21,6 +21,11 @@ final readonly class EconomyScale
     public function __construct(
         public string $country,
         public int $tier,
+        /**
+         * The economy ladder row (1-8) this tier reads for money, per the country's anchoring
+         * (EconomyLadderAnchoring). Equal to `tier` under the default TOP anchoring.
+         */
+        public int $row,
         /** This country's factor, already normalised against the baseline country's own. */
         public int $countryFactorBp,
         /** This tier's factor, raw row lookup. */

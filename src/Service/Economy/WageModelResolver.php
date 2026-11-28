@@ -434,6 +434,21 @@ final class WageModelResolver
         // table is what keeps the two from drifting apart when the turnover table is re-authored.
         $topAverage = $this->averageFirstTeamWagePence($country, 1, 50, $config);
 
+        // THE ANCHOR IS LADDER ROW 1, NOT THIS COUNTRY'S TIER 1 (Courtney, 2026-11-28). With a
+        // shifted ladder a short country's tier 1 reads a lower row, and dividing by its own
+        // tier-1 average would hand that row the full row-1 scholarship. Under the turnover
+        // model a squad's wages are linear in turnover, so the row-1 average for the same squad
+        // is this one x turnover[row 1] / turnover[this row].
+        $topRow = $this->scaleResolver->ladderRowFor($country, 1);
+        if ($topAverage !== null && $topRow !== 1) {
+            $turnovers = $config->getEconomyBaselineTurnoverPence();
+            $rowOne    = (int) ($turnovers[0] ?? 0);
+            $rowTop    = (int) ($turnovers[$topRow - 1] ?? 0);
+            $topAverage = ($rowOne > 0 && $rowTop > 0)
+                ? intdiv($topAverage * $rowOne, $rowTop)
+                : $topAverage;
+        }
+
         if ($topAverage === null || $topAverage <= 0) {
             // Tier 1 unauthored while a lower tier is not. Nothing to anchor against, so the
             // flat figure and its cap stand rather than guessing a ladder from one rung.
