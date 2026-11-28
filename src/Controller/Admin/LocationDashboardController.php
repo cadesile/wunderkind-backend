@@ -246,9 +246,10 @@ class LocationDashboardController extends AbstractController
         }
 
         $this->addFlash('success', sprintf(
-            '%s: %d NPC clubs rebuilt from the current economy (facilities + balances, clubs kept). %s',
+            '%s: %d NPC clubs rebuilt from the current economy (facilities + balances, clubs kept); %d home kit(s) re-coloured to match the badge. %s',
             $code,
             $clubs,
+            array_sum(array_column($rows, 'kitsFixed')),
             $packs,
         ));
 
