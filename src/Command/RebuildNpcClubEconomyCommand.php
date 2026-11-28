@@ -24,7 +24,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'app:npc-clubs:rebuild-economy',
-    description: 'Rebuild a country\'s NPC club facilities and balances from the current economy (keeps names, plots, leagues).',
+    description: 'Rebuild a country\'s NPC club facilities and balances from the current economy, and match home kits to badges (keeps names, plots, leagues).',
 )]
 class RebuildNpcClubEconomyCommand extends Command
 {
@@ -63,12 +63,13 @@ class RebuildNpcClubEconomyCommand extends Command
         }
 
         $io->table(
-            ['Tier', 'Row', 'Clubs', 'Facilities', 'Avg balance before (p)', 'Avg balance after (p)'],
+            ['Tier', 'Row', 'Clubs', 'Facilities', 'Avg balance before (p)', 'Avg balance after (p)', 'Home kits re-coloured to badge'],
             array_map(
                 static fn (int $tier, array $r) => [
                     $tier, $r['ladderRow'], $r['clubs'], self::BAND_LABELS[$r['band']] ?? (string) $r['band'],
                     intdiv($r['balanceBeforePence'], max(1, $r['clubs'])),
                     intdiv($r['balanceAfterPence'], max(1, $r['clubs'])),
+                    $r['kitsFixed'],
                 ],
                 array_keys($rows),
                 $rows,

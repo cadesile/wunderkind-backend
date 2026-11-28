@@ -238,6 +238,32 @@ class NpcClubGenerationServiceTest extends TestCase
         }
     }
 
+    /** An old club in blue/yellow with a red/green badge: the rebuild re-colours the home kit to the badge. */
+    public function testRebuildRecoloursAHomeKitToItsBadge(): void
+    {
+        $club     = $this->makeService()->generateClubs(1, 3, 'ES')[0];
+        $identity = $club->getIdentity();
+        $identity['home']['primary']   = 'BLUE';
+        $identity['home']['secondary'] = 'YELLOW';
+        $identity['badgeFill']         = 'RED';
+        $identity['badgeTrim']         = 'GREEN';
+        $club->setIdentity($identity);
+        $away = $identity['away'];
+
+        $service = $this->makeService(existingClubs: [$club]);
+        $this->assertSame(1, $service->rebuildFromEconomy('ES', dryRun: true)[3]['kitsFixed']);
+        $this->assertSame('BLUE', $club->getIdentity()['home']['primary'], 'a dry run changes nothing');
+
+        $service->rebuildFromEconomy('ES');
+        $this->assertSame('RED', $club->getIdentity()['home']['primary']);
+        $this->assertSame('GREEN', $club->getIdentity()['home']['secondary']);
+        $this->assertSame('RED', $club->getPrimaryColor());
+        $this->assertSame('RED', $club->getIdentity()['badgeFill'], 'the badge never changes');
+        $this->assertSame($away, $club->getIdentity()['away']);
+
+        $this->assertSame(0, $service->rebuildFromEconomy('ES', dryRun: true)[3]['kitsFixed'], 'matching kits are left alone');
+    }
+
     public function testNameIsNonEmpty(): void
     {
         $service = $this->makeService();
@@ -277,6 +303,9 @@ class NpcClubGenerationServiceTest extends TestCase
             $this->assertNotSame('initials', $identity['badgeCentre'], 'the generator should never roll an initials-only badge centre');
             $this->assertNotSame($identity['badgeFill'], $identity['badgeTrim']);
             $this->assertNotSame($identity['badgeFill'], $identity['badgeSymbol']);
+            // The home kit wears the badge (Courtney, 2026-11-28).
+            $this->assertSame($identity['badgeFill'], $identity['home']['primary']);
+            $this->assertSame($identity['badgeTrim'], $identity['home']['secondary']);
             $this->assertNotSame('', trim($identity['initials']));
             $this->assertLessThanOrEqual(3, strlen($identity['initials']));
         }

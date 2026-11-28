@@ -173,9 +173,10 @@
                         <div class="bmc-card__body" id="country-economy-rebuild" style="border-top:1px solid var(--bmc-line, #333)">
                             <span class="bmc-card__title">REBUILD CLUBS FROM CURRENT ECONOMY: PREVIEW</span>
                             <span class="bmc-data">
-                                <strong>Refreshes:</strong> NPC club facility levels and stored balances, at each tier's economy row,
+                                <strong>Refreshes:</strong> NPC club facility levels and stored balances, at each tier's economy row;
+                                re-colours any home kit that does not wear its badge's colours (badge fill = kit primary, trim = secondary);
                                 then regenerates this country's <em>unclaimed</em> world packs.
-                                <strong>Keeps:</strong> names, towns, plots, league places, kits, reputation and squads.
+                                <strong>Keeps:</strong> names, towns, plots, league places, badges, away kits, reputation and squads.
                                 <strong>Never touches:</strong> claimed world packs, so no live save changes.
                                 Wages, tickets, sponsors and the device's starting balance already follow the published economy and need no rebuild.
                             </span>
@@ -183,7 +184,7 @@
                                 <span class="bmc-data">{{ selected }} has no NPC clubs, so there is nothing to rebuild.</span>
                             {% else %}
                                 <table class="bmc-table" style="width:100%">
-                                    <thead><tr><th>TIER</th><th>ROW</th><th>CLUBS</th><th>FACILITIES</th><th>AVG BALANCE NOW</th><th>AVG BALANCE AFTER (≈)</th></tr></thead>
+                                    <thead><tr><th>TIER</th><th>ROW</th><th>CLUBS</th><th>FACILITIES</th><th>AVG BALANCE NOW</th><th>AVG BALANCE AFTER (≈)</th><th>KITS TO MATCH BADGE</th></tr></thead>
                                     <tbody>
                                     {% for tier, r in rebuildPreview %}
                                         <tr>
@@ -193,6 +194,7 @@
                                             <td>{{ rebuildBandLabels[r.band] ?? r.band }}</td>
                                             <td>£{{ ((r.balanceBeforePence / max(1, r.clubs)) / 100)|number_format(0) }}</td>
                                             <td>£{{ ((r.balanceAfterPence / max(1, r.clubs)) / 100)|number_format(0) }}</td>
+                                            <td>{{ r.kitsFixed }}</td>
                                         </tr>
                                     {% endfor %}
                                     </tbody>
