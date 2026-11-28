@@ -177,12 +177,7 @@ class NpcClubGenerationService
         $tierCount  = $this->tierCountFor($country);
         $tier       = max(1, min($tierCount, $tier));
         $slugs      = $this->getActiveFacilitySlugs();
-        // Facility band by the country's ECONOMY LADDER ROW, not the raw tier. Facilities are
-        // money: their maintenance is flat by level, so an Italy tier 6 club reading row 8
-        // income must start with row 8 facilities, or upkeep alone outruns its turnover.
-        // See EconomyScaleResolver::ladderRowFor() (TOP anchoring = the tier, as before).
-        $facilityRow = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
-        $bandIndex  = $this->getBandIndexForTier($facilityRow);
+        $bandIndex  = $this->facilityBandIndexFor($country, $tier);
         $levelBand  = self::FACILITY_LEVELS[$bandIndex];
         $countryEnum = Country::tryFrom($country);
         $placeData  = $this->locationCatalogue->placesForGenerationOrPlaceholder($country);
@@ -466,6 +461,81 @@ class NpcClubGenerationService
     {
         $templates = $this->facilityTemplateRepo->findBy(['isActive' => true]);
         return array_map(fn(FacilityTemplate $t) => $t->getSlug(), $templates);
+    }
+
+    /**
+     * Facility band by the country's ECONOMY LADDER ROW, not the raw tier. Facilities are
+     * money: their maintenance is flat by level, so an Italy tier 6 club reading row 8 income
+     * must start with row 8 facilities, or upkeep alone outruns its turnover.
+     * See EconomyScaleResolver::ladderRowFor() (TOP anchoring = the tier, as before).
+     */
+    private function facilityBandIndexFor(string $country, int $tier): int
+    {
+        $row = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
+
+        return $this->getBandIndexForTier($row);
+    }
+
+    /**
+     * Rebuild a country's EXISTING NPC clubs from the CURRENT economy config, keeping the clubs.
+     *
+     * Only two things on an NPC club row are money fixed at generation time, and both are read
+     * at the ladder row: facility levels (flat maintenance by level) and the stored balance.
+     * Everything else (name, town, plot, league place, kit, reputation, squad) is kept:
+     * reputation and squads are quality and follow the real tier. Wages, sponsors, tickets
+     * and the device-side starting balance are not stored here at all; they reach new saves
+     * through the published economy config. The world pack snapshots of these clubs are a
+     * separate rebuild (the caller's job), and claimed packs are never touched.
+     *
+     * The balance re-rolls at the club's town standing within its size band, the same roll
+     * generation made, so London stays richer than Poole.
+     *
+     * @return array<int, array{clubs:int, band:int, ladderRow:int, balanceBeforePence:int, balanceAfterPence:int}>
+     *         per tier; the balances are the tier's totals
+     */
+    public function rebuildFromEconomy(string $country, bool $dryRun = false): array
+    {
+        $country   = strtoupper(trim($country));
+        $slugs     = $this->getActiveFacilitySlugs();
+        $standings = [];
+        foreach ($this->withBandStandings($this->classifyPlaces(
+            $this->locationCatalogue->placesForGenerationOrPlaceholder($country),
+        )) as $place) {
+            if (isset($place['id'])) {
+                $standings[(string) $place['id']] = (float) ($place['standing'] ?? 0.5);
+            }
+        }
+
+        $out = [];
+        foreach ($this->npcClubRepo->findBy(['country' => $country]) as $club) {
+            $tier      = $club->getTier();
+            $bandIndex = $this->facilityBandIndexFor($country, $tier);
+            $out[$tier] ??= [
+                'clubs'              => 0,
+                'band'               => $bandIndex,
+                'ladderRow'          => $this->economyScaleResolver->ladderRowFor($country, $tier),
+                'balanceBeforePence' => 0,
+                'balanceAfterPence'  => 0,
+            ];
+            $standing = $standings[(string) $club->getLocation()?->getId()] ?? 0.5;
+            $balance  = $this->balanceForTier($tier, $club->getCitySize(), $standing, $country);
+
+            $out[$tier]['clubs']++;
+            $out[$tier]['balanceBeforePence'] += $club->getBalance();
+            $out[$tier]['balanceAfterPence']  += $balance;
+
+            if (!$dryRun) {
+                $club->setFacilities($this->buildFacilities($slugs, self::FACILITY_LEVELS[$bandIndex], $bandIndex));
+                $club->setBalance($balance);
+            }
+        }
+
+        if (!$dryRun) {
+            $this->em->flush();
+        }
+        ksort($out);
+
+        return $out;
     }
 
     private function getBandIndexForTier(int $tier): int

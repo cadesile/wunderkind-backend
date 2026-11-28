@@ -64,6 +64,9 @@ class LocationDashboardController extends AbstractController
         private readonly NamePoolProvider $namePoolProvider,
         private readonly EntityManagerInterface $em,
         private readonly CurrencyRepository $currencyRepository,
+        private readonly \App\Service\NpcClubGenerationService $npcClubGeneration,
+        private readonly \App\Service\WorldPack\WorldPackGenerationOrchestrator $worldPackOrchestrator,
+        private readonly \App\Repository\LeagueRepository $leagueRepository,
     ) {}
 
     #[Route('/admin/locations/dashboard', name: 'admin_locations_dashboard', methods: ['GET'])]
@@ -79,6 +82,14 @@ class LocationDashboardController extends AbstractController
         // precedent not to copy onto a page that lists every country there is.
         $verdict = $selected === null ? null : $this->readinessService->evaluate($selected);
 
+        // The rebuild's CONFIRM STEP: a dry run, computed only when the operator asked for the
+        // preview (it walks every club in the country), never on a plain page load.
+        $wantsPreview = $request->query->get('rebuildPreview')
+            ?? ($request->query->all('routeParams')['rebuildPreview'] ?? null);
+        $rebuildPreview = $selected !== null && $wantsPreview !== null
+            ? $this->npcClubGeneration->rebuildFromEconomy($selected, dryRun: true)
+            : null;
+
         return $this->render('admin/location_dashboard.html.twig', [
             'countries'    => $countries,
             'plots'        => $plots,
@@ -86,6 +97,8 @@ class LocationDashboardController extends AbstractController
             'profile'      => $selected === null ? null : $this->countryProfileRepository->findByCode($selected),
             'verdict'      => $verdict,
             'ladderAnchorings' => EconomyLadderAnchoring::cases(),
+            'rebuildPreview'   => $rebuildPreview,
+            'rebuildBandLabels' => \App\Command\RebuildNpcClubEconomyCommand::BAND_LABELS,
             'topTowns'     => $selected === null ? [] : $this->topTowns($selected),
             'minSellable'  => CountryReadinessService::MIN_SELLABLE_LOCATIONS,
             // The CONTENT card's state: each category's effective values and where they came
@@ -172,6 +185,71 @@ class LocationDashboardController extends AbstractController
             $profile->getLeagueTierCount(),
             implode(', ', $rows),
             $code,
+        ));
+
+        return $this->backToScreen($code);
+    }
+
+    /**
+     * Rebuild this country's NPC clubs from the CURRENT economy config, keeping the clubs
+     * (Courtney, 2026-11-28). Facilities and stored balances re-roll at the ladder row; names,
+     * towns, plots, league places, kits, reputation and squads stay. Then the unclaimed world
+     * packs are regenerated (queued) so new saves see it. Claimed packs are never touched.
+     * See NpcClubGenerationService::rebuildFromEconomy(). Reached only from the preview's
+     * confirm button, which shows the dry run first.
+     */
+    #[Route('/admin/locations/dashboard/economy-rebuild', name: 'admin_locations_rebuild_economy', methods: ['POST'])]
+    public function rebuildEconomy(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_rebuild_economy_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        if ($this->countryProfileRepository->findByCode($code) === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        if ($request->request->get('confirm') !== 'yes') {
+            $this->addFlash('warning', 'Tick the confirmation box to rebuild.');
+
+            return $this->backToScreen($code);
+        }
+
+        $rows  = $this->npcClubGeneration->rebuildFromEconomy($code);
+        $clubs = array_sum(array_column($rows, 'clubs'));
+
+        if ($clubs === 0) {
+            $this->addFlash('warning', sprintf('%s has no NPC clubs to rebuild.', $code));
+
+            return $this->backToScreen($code);
+        }
+
+        $packs = 'World packs: no leagues found, nothing to rebuild.';
+        $tiers = array_map(static fn ($l) => $l->getTier(), $this->leagueRepository->findByCountry($code));
+        if ($tiers !== []) {
+            try {
+                $result = $this->worldPackOrchestrator->startRun($code, $tiers);
+                $packs  = sprintf(
+                    'Unclaimed world packs are regenerating (%d set(s) queued, claimed packs kept); follow it on World packs.',
+                    count($result['sets']),
+                );
+            } catch (\App\Service\WorldPack\WorldPackGenerationAlreadyRunningException) {
+                $packs = 'A world pack run is already in progress for this country, so packs were NOT rebuilt: '
+                    . 'use Regenerate on World packs once it finishes.';
+            }
+        }
+
+        $this->addFlash('success', sprintf(
+            '%s: %d NPC clubs rebuilt from the current economy (facilities + balances, clubs kept). %s',
+            $code,
+            $clubs,
+            $packs,
         ));
 
         return $this->backToScreen($code);
