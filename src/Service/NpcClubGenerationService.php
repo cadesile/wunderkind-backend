@@ -177,7 +177,12 @@ class NpcClubGenerationService
         $tierCount  = $this->tierCountFor($country);
         $tier       = max(1, min($tierCount, $tier));
         $slugs      = $this->getActiveFacilitySlugs();
-        $bandIndex  = $this->getBandIndexForTier($tier);
+        // Facility band by the country's ECONOMY LADDER ROW, not the raw tier. Facilities are
+        // money: their maintenance is flat by level, so an Italy tier 6 club reading row 8
+        // income must start with row 8 facilities, or upkeep alone outruns its turnover.
+        // See EconomyScaleResolver::ladderRowFor() (TOP anchoring = the tier, as before).
+        $facilityRow = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
+        $bandIndex  = $this->getBandIndexForTier($facilityRow);
         $levelBand  = self::FACILITY_LEVELS[$bandIndex];
         $countryEnum = Country::tryFrom($country);
         $placeData  = $this->locationCatalogue->placesForGenerationOrPlaceholder($country);

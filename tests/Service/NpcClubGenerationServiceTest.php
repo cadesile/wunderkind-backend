@@ -18,8 +18,10 @@ use App\Tests\Support\ReferenceSquadDoubles;
 
 class NpcClubGenerationServiceTest extends TestCase
 {
-    private function makeService(array $slugs = ['training_pitch', 'north_stand', 'physio_clinic']): NpcClubGenerationService
-    {
+    private function makeService(
+        array $slugs = ['training_pitch', 'north_stand', 'physio_clinic'],
+        ?\App\Repository\Location\CountryProfileRepository $profiles = null,
+    ): NpcClubGenerationService {
         $em       = $this->createStub(EntityManagerInterface::class);
         $repo     = $this->createStub(FacilityTemplateRepository::class);
         $clubRepo = $this->createStub(NpcClubRepository::class);
@@ -50,7 +52,7 @@ class NpcClubGenerationServiceTest extends TestCase
             new \App\Service\Economy\EconomyScaleResolver(
                 $gameConfigRepo,
                 $this->createStub(\App\Repository\StarterConfigRepository::class),
-                $this->createStub(\App\Repository\Location\CountryProfileRepository::class),
+                $profiles ?? $this->createStub(\App\Repository\Location\CountryProfileRepository::class),
                 ReferenceSquadDoubles::poolConfigRepository(),
                 ReferenceSquadDoubles::playerGeneration(),
             ),
@@ -166,6 +168,36 @@ class NpcClubGenerationServiceTest extends TestCase
         $this->assertArrayHasKey('training_pitch', $facs);
         $this->assertArrayHasKey('north_stand', $facs);
         $this->assertArrayHasKey('physio_clinic', $facs);
+    }
+
+    /**
+     * Facilities are money (flat maintenance by level), so their band follows the country's
+     * economy ladder row. A bottom-anchored 6-tier country's tier 6 reads row 8, and must
+     * start with the tier 7–8 band (training 1–2, stands 0–1), not the tier 5–6 one.
+     */
+    public function testFacilityBandFollowsTheEconomyLadderRow(): void
+    {
+        $profile = new \App\Entity\Location\CountryProfile('IT', 'Italy');
+        $profile->setLeagueTierCount(6);
+        $profile->setEconomyLadderAnchoring(\App\Enum\EconomyLadderAnchoring::BOTTOM);
+        $repo = $this->createStub(\App\Repository\Location\CountryProfileRepository::class);
+        $repo->method('findByCode')->willReturnCallback(
+            static fn (string $code) => strtoupper($code) === 'IT' ? $profile : null,
+        );
+
+        $service = $this->makeService(['training_pitch', 'north_stand'], $repo);
+        foreach ($service->generateClubs(10, 6, 'IT') as $club) {
+            $facs = $club->getFacilities();
+            $this->assertLessThanOrEqual(2, $facs['training_pitch']);
+            $this->assertLessThanOrEqual(1, $facs['north_stand']);
+        }
+
+        // Tier 1 reads row 3: the tier 3–4 band (training 5–6), not tiers 1–2 (7–9).
+        foreach ($service->generateClubs(10, 1, 'IT') as $club) {
+            $training = $club->getFacilities()['training_pitch'];
+            $this->assertGreaterThanOrEqual(5, $training);
+            $this->assertLessThanOrEqual(6, $training);
+        }
     }
 
     public function testNameIsNonEmpty(): void
