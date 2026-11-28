@@ -28,6 +28,8 @@ class GameConfigController extends AbstractController
         private readonly NarrativeTranslationService $translationService,
         private readonly \App\Service\Economy\EconomyConfigPublisher $economyConfigPublisher,
         private readonly \App\Repository\PersonalAssistantRepository $personalAssistantRepository,
+        private readonly \App\Repository\CurrencyRepository $currencyRepository,
+        private readonly \App\Repository\Location\CountryProfileRepository $countryProfileRepository,
     ) {}
 
     /**
@@ -409,6 +411,12 @@ class GameConfigController extends AbstractController
                 static fn ($pa) => $pa->toConfigArray(),
                 $this->personalAssistantRepository->findActiveOrdered(),
             ),
+
+            // Display currencies (Courtney, 2026-11-28). DISPLAY ONLY: every value above and
+            // everywhere else stays GBP pence. The app multiplies by `perGbp` only when it
+            // draws a number. Enabled rows only, GBP always among them. Bundled into the app's
+            // offline defaults at build, like the rest of this response.
+            ...$this->currencyBlock(),
         ]);
 
         // See the action's docblock: one key varies per account, so this must never be
@@ -416,5 +424,36 @@ class GameConfigController extends AbstractController
         $response->setPrivate();
 
         return $response;
+    }
+
+    /**
+     * `currencies`: enabled Currency rows, picker order.
+     * `countryCurrencies`: country code => currency code, only for countries whose code points
+     * at an enabled currency. A country missing here renders in GBP on the device.
+     *
+     * @return array{currencies: list<array<string, mixed>>, countryCurrencies: object}
+     */
+    private function currencyBlock(): array
+    {
+        $currencies = $this->currencyRepository->findEnabled();
+        $enabled    = [];
+        foreach ($currencies as $c) {
+            $enabled[$c->getCode()] = true;
+        }
+
+        $map = [];
+        foreach ($this->countryProfileRepository->findAll() as $profile) {
+            $code = $profile->getCurrencyCode();
+            if ($code !== null && isset($enabled[strtoupper($code)])) {
+                $map[$profile->getCode()] = strtoupper($code);
+            }
+        }
+        ksort($map);
+
+        return [
+            'currencies'        => array_map(static fn ($c) => $c->toConfigArray(), $currencies),
+            // (object) so an empty map serialises as {} rather than [].
+            'countryCurrencies' => (object) $map,
+        ];
     }
 }

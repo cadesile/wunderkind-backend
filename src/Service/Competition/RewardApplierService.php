@@ -96,6 +96,10 @@ class RewardApplierService
             'competitionId' => $competitionId,
             'roundIndex'    => $roundIndex,
             'roundLabel'    => $roundLabel,
+            // Raw prize, so the app can rebuild the sentence in the player's display currency
+            // instead of showing the £ baked into subject/body (currencies, 2026-11-28).
+            'amountPence'   => $amount,
+            'roundName'     => $roundName,
         ]);
         $message->setRelatedEntityType('EntrantRewardClaim');
         $message->setRelatedEntityId((string) $claimId);

@@ -7,6 +7,7 @@ namespace App\Controller\Admin;
 use App\Enum\EconomyLadderAnchoring;
 use App\Entity\Location\Location;
 use App\Enum\Country;
+use App\Repository\CurrencyRepository;
 use App\Repository\Location\CountryProfileRepository;
 use App\Repository\Location\LocationConfigRepository;
 use App\Repository\Location\LocationRepository;
@@ -62,6 +63,7 @@ class LocationDashboardController extends AbstractController
         private readonly NamePoolService $namePools,
         private readonly NamePoolProvider $namePoolProvider,
         private readonly EntityManagerInterface $em,
+        private readonly CurrencyRepository $currencyRepository,
     ) {}
 
     #[Route('/admin/locations/dashboard', name: 'admin_locations_dashboard', methods: ['GET'])]
@@ -110,6 +112,13 @@ class LocationDashboardController extends AbstractController
                 'generic'     => \App\Service\CountryContent\NamingContentValidator::SUGGESTED_GENERIC,
                 'formats'     => \App\Service\CountryContent\NamingContentValidator::SUGGESTED_FORMATS,
             ],
+            // The CURRENCY card: every enabled currency for the picker, and the row this
+            // country currently points at (null when its code is unset or not in the table).
+            'currencies'      => $this->currencyRepository->findEnabled(),
+            'countryCurrency' => ($p = $selected === null ? null : $this->countryProfileRepository->findByCode($selected)) !== null
+                && $p->getCurrencyCode() !== null
+                    ? $this->currencyRepository->findByCode($p->getCurrencyCode())
+                    : null,
             'bmcGroup'     => 'Locations & land',
             'bmcTitle'     => 'Locations',
         ]);
@@ -242,6 +251,54 @@ class LocationDashboardController extends AbstractController
                 $staffSeeded            => sprintf('Seeded the staff ability band for %s; it already had a player band.', $code),
                 default                 => sprintf('%s already has player and staff ability bands — nothing was changed.', $code),
             },
+        );
+
+        return $this->backToScreen($code);
+    }
+
+    /**
+     * Pick the currency a country's players see (Courtney, 2026-11-28).
+     *
+     * DISPLAY ONLY: money stays GBP pence. The app reads the country -> currency map from
+     * GET /api/game-config `countryCurrencies`, seeds a new save's currency from its club's
+     * country, and converts at draw time with the rates in `currencies`.
+     *
+     * Only an ENABLED Currency row is accepted. CSRF is per country, as goLive()'s is.
+     */
+    #[Route('/admin/locations/dashboard/currency', name: 'admin_locations_save_currency', methods: ['POST'])]
+    public function saveCurrency(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_currency_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile = $this->countryProfileRepository->findByCode($code);
+        if ($profile === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        $currency = $this->currencyRepository->findByCode((string) $request->request->get('currency', ''));
+        if ($currency === null || !$currency->isEnabled()) {
+            $this->addFlash('danger', 'Pick an enabled currency.');
+
+            return $this->backToScreen($code);
+        }
+
+        $before = $profile->getCurrencyCode();
+        $profile->setCurrencyCode($currency->getCode());
+        $this->em->flush();
+
+        $this->addFlash(
+            $before === $currency->getCode() ? 'info' : 'success',
+            $before === $currency->getCode()
+                ? sprintf('%s already uses %s.', $profile->getName(), $currency->getCode())
+                : sprintf('%s now shows money in %s (%s). Players see it on their next config fetch; new saves start in it.', $profile->getName(), $currency->getName(), CurrencyRepository::label($currency)),
         );
 
         return $this->backToScreen($code);
