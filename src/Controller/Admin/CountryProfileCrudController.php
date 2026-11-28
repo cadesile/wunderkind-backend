@@ -8,6 +8,7 @@ use App\Entity\Location\CountryProfile;
 use App\Enum\Country;
 use App\Enum\Location\CountryProfileStatus;
 use App\Enum\Location\DistanceUnit;
+use App\Repository\CurrencyRepository;
 use App\Service\Location\CountryGoLiveService;
 use App\Service\Location\CountryReadinessService;
 use Doctrine\DBAL\Connection;
@@ -44,6 +45,7 @@ class CountryProfileCrudController extends AbstractCrudController
         private readonly CountryReadinessService $readinessService,
         private readonly CountryGoLiveService    $goLiveService,
         private readonly Connection              $connection,
+        private readonly CurrencyRepository      $currencyRepository,
     ) {}
 
     public static function getEntityFqcn(): string
@@ -129,7 +131,19 @@ class CountryProfileCrudController extends AbstractCrudController
         yield TextField::new('defaultTimezone', 'Timezone')
             ->hideOnIndex()
             ->setHelp('IANA zone, e.g. Europe/London.');
-        yield TextField::new('currencyCode', 'Currency')->hideOnIndex()->setHelp('ISO 4217, e.g. GBP.');
+        // A pick from the Currency table (Courtney, 2026-11-28), labelled with its symbol and
+        // its rate against £. A code already on the row that is not an enabled currency (set by
+        // enrichment before the table existed) stays selectable so saving never blanks it.
+        $currencyChoices = $this->currencyRepository->choices();
+        $current = $this->getContext()?->getEntity()?->getInstance();
+        if ($current instanceof CountryProfile && $current->getCurrencyCode() !== null
+            && !\in_array($current->getCurrencyCode(), $currencyChoices, true)) {
+            $currencyChoices[$current->getCurrencyCode() . ' · not in Currencies (shown in £)'] = $current->getCurrencyCode();
+        }
+        yield ChoiceField::new('currencyCode', 'Currency')
+            ->setChoices($currencyChoices)
+            ->hideOnIndex()
+            ->setHelp('The currency players in this country see. Money stays in £ underneath; edit rates under Locations &amp; land &gt; Currencies.');
         yield TextField::new('landPriceCurrencyCode', 'Land price currency')
             ->hideOnIndex()
             ->setHelp('What land valuations were quoted in before conversion to pence. May differ from the currency above.');
