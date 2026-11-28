@@ -13,6 +13,7 @@ use App\Repository\GameConfigRepository;
 use App\Repository\InflationRateHistoryRepository;
 use App\Repository\LeagueRepository;
 use App\Repository\Location\CountryProfileRepository;
+use App\Enum\EconomyLadderAnchoring;
 use App\Service\Economy\EconomyScaleResolver;
 use App\Service\Economy\LeaguePayoutResolver;
 use App\Service\Economy\LeagueSizeResolver;
@@ -96,6 +97,7 @@ class EconomyAdminController extends AbstractController
             'countryLabels'   => Country::labelMap(),
             'baseline'        => $this->countryProfileRepository->findEconomyBaseline(),
             'wageModels'      => EconomyWageModel::cases(),
+            'ladderAnchorings' => EconomyLadderAnchoring::cases(),
             'history'         => $this->inflationHistoryRepository->findRecent(20),
             'previewCountry'  => $previewCountry,
             'preview'         => $this->buildPreview($previewCountry, $config),
@@ -363,7 +365,44 @@ class EconomyAdminController extends AbstractController
 
             $this->countryProfileRepository->findByCode((string) $code)?->setEconomyFactorBp((int) $bp);
         }
+
+        // LADDER ANCHORING (Courtney, 2026-11-28): which economy rows each country's tiers
+        // read. No world pack needs rebuilding: packs carry no money (WorldPackSnapshotBuilder),
+        // so a new game picks the new ladder up from the published config. A save already
+        // running keeps the league money it was initialised with until its next config read.
+        $anchorings = $request->request->all('ladderAnchoring');
+        $rowsInput  = $request->request->all('ladderRows');
+        $repriced   = [];
+        foreach ($anchorings as $code => $value) {
+            $profile   = $this->countryProfileRepository->findByCode((string) $code);
+            $anchoring = EconomyLadderAnchoring::tryFrom((string) $value);
+            if ($profile === null || $anchoring === null) {
+                continue;
+            }
+
+            $before = [];
+            for ($t = 1; $t <= $profile->getLeagueTierCount(); $t++) {
+                $before[] = $profile->economyLadderRowFor($t);
+            }
+
+            $profile->setEconomyLadderAnchoring($anchoring);
+            $typed = trim((string) ($rowsInput[$code] ?? ''));
+            $profile->setEconomyLadderRows($typed === '' ? null : array_map('trim', explode(',', $typed)));
+
+            $after = [];
+            for ($t = 1; $t <= $profile->getLeagueTierCount(); $t++) {
+                $after[] = $profile->economyLadderRowFor($t);
+            }
+
+            if ($before !== $after) {
+                $repriced[$profile->getCode()] = $after;
+            }
+        }
         $this->em->flush();
+
+        foreach ($repriced as $code => $rows) {
+            $this->addFlash('info', sprintf('%s tiers now read economy rows %s.', $code, implode(', ', $rows)));
+        }
 
         $baseline = trim((string) $request->request->get('baselineCountry', ''));
         if ($baseline !== '') {
@@ -474,6 +513,7 @@ class EconomyAdminController extends AbstractController
         for ($tier = 1, $n = $this->scaleResolver->tierCountFor($country); $tier <= $n; $tier++) {
             $rows[] = [
                 'tier'             => $tier,
+                'ladderRow'        => $this->scaleResolver->ladderRowFor($country, $tier),
                 'sharePpm'         => $this->scaleResolver->seasonInvestmentTierSharePpm($country, $tier),
                 'turnoverSharePpm' => $this->scaleResolver->seasonInvestmentTurnoverSharePpm($country, $tier),
                 'isCustom'         => $this->scaleResolver->seasonInvestmentTierShareIsCustom($country, $tier),
@@ -504,6 +544,7 @@ class EconomyAdminController extends AbstractController
 
             $rows[] = [
                 'tier'            => $tier,
+                'ladderRow'       => $scale->row,
                 'countryFactorBp' => $scale->countryFactorBp,
                 'tierFactorBp'    => $scale->tierFactorBp,
                 'combinedBp'      => $scale->combinedFactorBp,
@@ -591,10 +632,15 @@ class EconomyAdminController extends AbstractController
         $warnings = [];
 
         for ($tier = 1; $tier <= $tierCount; $tier++) {
+            // The economy ladder row this tier reads (country anchoring); the tables below are
+            // indexed by it, not by the tier.
+            $ladderRow = $this->scaleResolver->ladderRowFor($country, $tier);
+
             $row = [
                 'tier'         => $tier,
-                'sponsorRatioBp' => $sponsorRatio[$tier - 1] ?? 10000,
-                'ticketRatioBp'  => $ticketRatio[$tier - 1] ?? 10000,
+                'ladderRow'    => $ladderRow,
+                'sponsorRatioBp' => $sponsorRatio[$ladderRow - 1] ?? 10000,
+                'ticketRatioBp'  => $ticketRatio[$ladderRow - 1] ?? 10000,
                 'sizes'        => [],
                 'ticketPence'  => $this->ticketPrices->priceFor($tier, $country, $config),
             ];
@@ -607,9 +653,9 @@ class EconomyAdminController extends AbstractController
                     'max'    => $max,
                     // The resolution order, named. 'flat' and 'ratio' can produce the same
                     // figure, which is exactly why the label is not derived from the figure.
-                    'source' => isset($explicit[(string) $tier][$size->value])
+                    'source' => isset($explicit[(string) $ladderRow][$size->value])
                         ? 'override'
-                        : (($sponsorRatio[$tier - 1] ?? 10000) !== 10000 ? 'ratio' : 'flat'),
+                        : (($sponsorRatio[$ladderRow - 1] ?? 10000) !== 10000 ? 'ratio' : 'flat'),
                 ];
 
                 if ($max <= 0) {
@@ -621,7 +667,7 @@ class EconomyAdminController extends AbstractController
                 }
             }
 
-            $row['ticketSource'] = ($explicitTicket[$tier - 1] ?? 0) > 0
+            $row['ticketSource'] = ($explicitTicket[$ladderRow - 1] ?? 0) > 0
                 ? 'override'
                 : ($ticketBase > 0 ? 'ratio' : 'unauthored');
 
@@ -715,6 +761,7 @@ class EconomyAdminController extends AbstractController
 
         for ($tier = 1; $tier <= $tierCount; $tier++) {
             $league = $this->leagueRepository->findOneBy(['country' => $country, 'tier' => $tier]);
+            $ladderRow = $this->scaleResolver->ladderRowFor($country, $tier);
 
             $prize = $league !== null
                 ? $this->leaguePayouts->prizeFor($league, $config)
@@ -733,12 +780,14 @@ class EconomyAdminController extends AbstractController
             $tvPool        = $league !== null ? ($this->leagueSizeResolver->tvPoolPenceFor($league) ?? 0) : 0;
             $positionTotal = $pot !== null ? intdiv($pot * $taperSumPpm, 1000000) : 0;
             $leagueTotal   = $tvPool + $positionTotal + ($prize ?? 0);
-            $leagueTurnover = ($turnover[$tier - 1] ?? 0) * $clubs;
+            // The ladder row's baseline turnover (unscaled, as before).
+            $leagueTurnover = $this->scaleResolver->resolve($country, $tier)->baselineTurnoverPence * $clubs;
 
             $rows[] = [
                 'tier'            => $tier,
-                'prizeRatioPpm'   => $prizeRatio[$tier - 1] ?? GameConfig::TIER_RATIO_PPM_PARITY,
-                'potRatioPpm'     => $potRatio[$tier - 1] ?? GameConfig::TIER_RATIO_PPM_PARITY,
+                'ladderRow'       => $ladderRow,
+                'prizeRatioPpm'   => $prizeRatio[$ladderRow - 1] ?? GameConfig::TIER_RATIO_PPM_PARITY,
+                'potRatioPpm'     => $potRatio[$ladderRow - 1] ?? GameConfig::TIER_RATIO_PPM_PARITY,
                 'prizePence'      => $prize,
                 'potPence'        => $pot,
                 // THE RESOLUTION ORDER, NAMED, and not derived from the figure — an override
@@ -762,8 +811,8 @@ class EconomyAdminController extends AbstractController
                 'shareOfTurnoverPct' => $leagueTurnover > 0
                     ? round($leagueTotal / $leagueTurnover * 100, 1)
                     : null,
-                'championSharePct' => ($turnover[$tier - 1] ?? 0) > 0 && $prize !== null && $pot !== null
-                    ? round(($prize + $pot) / $turnover[$tier - 1] * 100, 1)
+                'championSharePct' => ($clubTurnover = $this->scaleResolver->resolve($country, $tier)->baselineTurnoverPence) > 0 && $prize !== null && $pot !== null
+                    ? round(($prize + $pot) / $clubTurnover * 100, 1)
                     : null,
             ];
         }

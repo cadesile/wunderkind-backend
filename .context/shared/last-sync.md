@@ -16,6 +16,16 @@
 > `wunderkind-docs/context-archive/backend-shared-last-sync-history.md` on 2026-11-23. Keep roughly
 > the last few passes here; add new passes directly below this note, newest first.
 
+## 2026-11-28 — Account ledger: a per-type summary and a `types` filter (backend `development`)
+
+For the app's Owner Bank screen. New `GET /api/account/ledger/summary` (whole-ledger totals per
+entry type: count, net, credits, signed debits) and an optional `types=a,b` filter on
+`GET /api/account/ledger` that narrows `entries` but not `balancePence`; an unknown type is a
+`400 invalid_type`. `04_interfaces/output/routes.md` (both rows) and `docs/api/user-ledger.md`
+updated. Verified with `AccountLedgerControllerTest` and `UserLedgerEntryTypeTest` only (28 tests,
+green); the full suite was not run. The Commit bullet above is not moved: this pass did not review
+the commits since `af87ee0`.
+
 ## 2026-11-23 — Review of the owner's suite fixes (`c66a310`, backend `development`)
 
 **Documentation only.** The owner ran the full suite (3,399 tests, green) and fixed six failures in

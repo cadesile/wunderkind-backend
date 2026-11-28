@@ -111,6 +111,7 @@ exists before a club does). Never cached: `Cache-Control: private, max-age=0`.
 |---|---|---|
 | `limit` | `50` | Clamped to 1–200. |
 | `cursor` | — | Opaque keyset cursor from a previous response's `nextCursor`. A malformed one is a `400 invalid_cursor`, never a silent restart from the top. |
+| `types` | — | Comma-separated entry types (`types=facility_stadium,facility_training`). Narrows `entries` only: `balancePence` stays the whole account's, so with a filter it no longer equals `entries[0].balanceAfterPence`. An unknown type is a `400 invalid_type`, never a silently unfiltered list. Added 2026-11-28. |
 
 ### Response
 
@@ -171,6 +172,44 @@ Three reasons the read shape is spelled this way, so nobody "harmonises" the two
   historical server timestamp even for backfilled rows, so this is a true chronology.
 - **Pagination is keyset, not offset.** A ledger grows at the head, so an offset window shifts
   under a client that is paging through it.
+
+## What the balance is made up of — `GET /api/account/ledger/summary`
+
+Added 2026-11-28 for the owner's bank breakdown screen. Same auth and caching as `/ledger`
+(fully authenticated, `Cache-Control: private, max-age=0`). No parameters.
+
+```json
+{
+  "balancePence": 75000000,
+  "entryCount": 11,
+  "creditsPence": 575000000,
+  "debitsPence": -500000000,
+  "byType": [
+    {
+      "type": "land_purchase",
+      "label": "Land purchase",
+      "count": 2,
+      "totalPence": -180000000,
+      "creditsPence": 0,
+      "debitsPence": -180000000
+    }
+  ]
+}
+```
+
+- **It covers the whole ledger, not a page.** That is the reason it exists: subtotals summed
+  from a page of `/ledger` look right and do not add up to the balance.
+- **`byType` holds only types the account has entries for**, in the enum's declaration order.
+  An empty ledger is `"byType": []` with zeroes, not an error.
+- **`debitsPence` is signed** (zero or negative), like `amountPence`. So
+  `creditsPence + debitsPence == balancePence`, and the `byType[].totalPence` values sum to
+  `balancePence` too.
+- **Credits and debits are split per type** because `reversal` and `custom_income` carry
+  either sign per row; a net alone would hide one half.
+- **Grouping types for display is the client's job.** The API groups by type and no further,
+  for the same reason the client localises a row on its `type`.
+- **It is a separate endpoint on purpose.** `/ledger?limit=1` is read on every hub mount just
+  for the balance and must not pay for this aggregate.
 
 ## Error responses
 

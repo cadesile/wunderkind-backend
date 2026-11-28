@@ -87,7 +87,13 @@ final class SponsorBandResolver
         // answer for the division; multiplying it by a ratio would mean authoring a tier by
         // hand silently moved it the moment a ratio was retuned, and there would be no reading
         // of the two tables that told you which figure you were going to get.
-        $perTier = $config->getEconomySponsorBandsPerTierPence()[(string) $tier][$size->value] ?? null;
+        // A real division reads its country's economy ladder row (EconomyScaleResolver::
+        // ladderRowFor); tier 0 stays "no tier".
+        $row = ($tier >= 1 && $tier <= 8 && $country !== '')
+            ? $this->scaleResolver->ladderRowFor($country, $tier)
+            : $tier;
+
+        $perTier = $config->getEconomySponsorBandsPerTierPence()[(string) $row][$size->value] ?? null;
 
         if ($perTier !== null) {
             [$min, $max] = $perTier;
@@ -103,8 +109,8 @@ final class SponsorBandResolver
             // no league in hand, and the published country-level `sponsorBandsPence` block
             // relies on that resolving to the unscaled flat band — so the ratio table is read
             // only for a real division.
-            $ratioBp = ($tier >= 1 && $tier <= 8)
-                ? ($config->getEconomySponsorTierRatioBp()[$tier - 1] ?? self::BP)
+            $ratioBp = ($row >= 1 && $row <= 8)
+                ? ($config->getEconomySponsorTierRatioBp()[$row - 1] ?? self::BP)
                 : self::BP;
         }
 

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Enum\EconomyLadderAnchoring;
 use App\Entity\Location\Location;
 use App\Enum\Country;
+use App\Repository\CurrencyRepository;
 use App\Repository\Location\CountryProfileRepository;
 use App\Repository\Location\LocationConfigRepository;
 use App\Repository\Location\LocationRepository;
@@ -61,6 +63,7 @@ class LocationDashboardController extends AbstractController
         private readonly NamePoolService $namePools,
         private readonly NamePoolProvider $namePoolProvider,
         private readonly EntityManagerInterface $em,
+        private readonly CurrencyRepository $currencyRepository,
     ) {}
 
     #[Route('/admin/locations/dashboard', name: 'admin_locations_dashboard', methods: ['GET'])]
@@ -82,6 +85,7 @@ class LocationDashboardController extends AbstractController
             'selected'     => $selected,
             'profile'      => $selected === null ? null : $this->countryProfileRepository->findByCode($selected),
             'verdict'      => $verdict,
+            'ladderAnchorings' => EconomyLadderAnchoring::cases(),
             'topTowns'     => $selected === null ? [] : $this->topTowns($selected),
             'minSellable'  => CountryReadinessService::MIN_SELLABLE_LOCATIONS,
             // The CONTENT card's state: each category's effective values and where they came
@@ -105,6 +109,13 @@ class LocationDashboardController extends AbstractController
                 'generic'     => \App\Service\CountryContent\NamingContentValidator::SUGGESTED_GENERIC,
                 'formats'     => \App\Service\CountryContent\NamingContentValidator::SUGGESTED_FORMATS,
             ],
+            // The CURRENCY card: every enabled currency for the picker, and the row this
+            // country currently points at (null when its code is unset or not in the table).
+            'currencies'      => $this->currencyRepository->findEnabled(),
+            'countryCurrency' => ($p = $selected === null ? null : $this->countryProfileRepository->findByCode($selected)) !== null
+                && $p->getCurrencyCode() !== null
+                    ? $this->currencyRepository->findByCode($p->getCurrencyCode())
+                    : null,
             'bmcGroup'     => 'Locations & land',
             'bmcTitle'     => 'Locations',
         ]);
@@ -120,6 +131,52 @@ class LocationDashboardController extends AbstractController
      * operator with a page open from before a town failed enrichment would otherwise promote
      * a country that stopped being ready while they read it.
      */
+    /**
+     * Save this country's economy ladder anchoring (Courtney, 2026-11-28): which of the eight
+     * economy rows its tiers read for money. See EconomyLadderAnchoring. The same setting is
+     * editable on World > Economy's country table; both write the same two columns.
+     */
+    #[Route('/admin/locations/dashboard/economy', name: 'admin_locations_save_economy', methods: ['POST'])]
+    public function saveEconomy(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_economy_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile   = $this->countryProfileRepository->findByCode($code);
+        $anchoring = EconomyLadderAnchoring::tryFrom((string) $request->request->get('ladderAnchoring', ''));
+
+        if ($profile === null || $anchoring === null) {
+            $this->addFlash('danger', sprintf('Could not save the economy ladder for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen($code ?: null);
+        }
+
+        $profile->setEconomyLadderAnchoring($anchoring);
+        $typed = trim((string) $request->request->get('ladderRows', ''));
+        $profile->setEconomyLadderRows($typed === '' ? null : array_map('trim', explode(',', $typed)));
+        $this->em->flush();
+
+        $rows = [];
+        for ($t = 1; $t <= $profile->getLeagueTierCount(); $t++) {
+            $rows[] = $profile->economyLadderRowFor($t);
+        }
+        $this->addFlash('success', sprintf(
+            '%s economy ladder: %s. Tiers 1-%d read rows %s. Start a new game in %s to test it.',
+            $code,
+            $anchoring->label(),
+            $profile->getLeagueTierCount(),
+            implode(', ', $rows),
+            $code,
+        ));
+
+        return $this->backToScreen($code);
+    }
+
     #[Route('/admin/locations/dashboard/go-live', name: 'admin_locations_go_live', methods: ['POST'])]
     public function goLive(Request $request): Response
     {
@@ -191,6 +248,54 @@ class LocationDashboardController extends AbstractController
                 $staffSeeded            => sprintf('Seeded the staff ability band for %s; it already had a player band.', $code),
                 default                 => sprintf('%s already has player and staff ability bands — nothing was changed.', $code),
             },
+        );
+
+        return $this->backToScreen($code);
+    }
+
+    /**
+     * Pick the currency a country's players see (Courtney, 2026-11-28).
+     *
+     * DISPLAY ONLY: money stays GBP pence. The app reads the country -> currency map from
+     * GET /api/game-config `countryCurrencies`, seeds a new save's currency from its club's
+     * country, and converts at draw time with the rates in `currencies`.
+     *
+     * Only an ENABLED Currency row is accepted. CSRF is per country, as goLive()'s is.
+     */
+    #[Route('/admin/locations/dashboard/currency', name: 'admin_locations_save_currency', methods: ['POST'])]
+    public function saveCurrency(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_currency_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile = $this->countryProfileRepository->findByCode($code);
+        if ($profile === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        $currency = $this->currencyRepository->findByCode((string) $request->request->get('currency', ''));
+        if ($currency === null || !$currency->isEnabled()) {
+            $this->addFlash('danger', 'Pick an enabled currency.');
+
+            return $this->backToScreen($code);
+        }
+
+        $before = $profile->getCurrencyCode();
+        $profile->setCurrencyCode($currency->getCode());
+        $this->em->flush();
+
+        $this->addFlash(
+            $before === $currency->getCode() ? 'info' : 'success',
+            $before === $currency->getCode()
+                ? sprintf('%s already uses %s.', $profile->getName(), $currency->getCode())
+                : sprintf('%s now shows money in %s (%s). Players see it on their next config fetch; new saves start in it.', $profile->getName(), $currency->getName(), CurrencyRepository::label($currency)),
         );
 
         return $this->backToScreen($code);

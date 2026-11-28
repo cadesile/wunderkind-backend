@@ -666,7 +666,9 @@ class NpcClubGenerationService
         float $standing = 0.5,
         string $country = '',
     ): int {
-        $range = $this->gameConfigRepository->getConfig()->getNpcClubBalanceRangeForTier($tier);
+        // The country's economy ladder row, not the raw tier (EconomyScaleResolver::ladderRowFor).
+        $row   = $country !== '' ? $this->economyScaleResolver->ladderRowFor($country, $tier) : $tier;
+        $range = $this->gameConfigRepository->getConfig()->getNpcClubBalanceRangeForTier($row);
         $min   = max(0, (int) $range['min']);
         $max   = max($min, (int) $range['max']);
 
