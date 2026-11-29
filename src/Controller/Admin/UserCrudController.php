@@ -14,6 +14,11 @@ use App\Admin\FacetCounter;
 use App\Filter\Admin\AccountTypeFilter;
 use App\Filter\Admin\ActivityFilter;
 use App\Filter\Admin\ClubsOwnedFilter;
+use App\Filter\Admin\SyncCountFilter;
+use Doctrine\ORM\QueryBuilder;
+use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use App\Entity\Club;
 use App\Repository\Club\ClubSaleRepository;
 use App\Repository\ClubRepository;
@@ -262,6 +267,49 @@ class UserCrudController extends AbstractCrudController
             ->formatValue(fn ($v, User $u) => $u->isVerified()
                 ? ['text' => '✓', 'tone' => 'positive']
                 : ['text' => '—', 'tone' => 'dim']);
+
+        // Unmapped: the value is a count, read per row (25 indexed COUNTs a page).
+        // Sortable through createIndexQueryBuilder() below, since EasyAdmin itself
+        // only sorts by mapped properties and silently drops sort[syncs].
+        yield IntegerField::new(SyncCountFilter::PROPERTY, 'Syncs')
+            ->setTemplatePath('admin/field/bmc_cell.html.twig')
+            ->setSortable(true)
+            ->setTextAlign('right')
+            ->formatValue(function ($v, User $u): array {
+                $n = $this->syncCountFor($u);
+
+                return ['text' => number_format($n), 'tone' => 0 === $n ? 'dim' : null];
+            });
+    }
+
+    private function syncCountFor(User $user): int
+    {
+        return (int) $this->em->createQuery(
+            'SELECT COUNT(s.id) FROM App\Entity\SyncRecord s JOIN s.club c WHERE c.user = :user'
+        )->setParameter('user', $user)->getSingleScalarResult();
+    }
+
+    /**
+     * Adds the one sort EasyAdmin cannot do: by sync count ("most active first").
+     *
+     * EasyAdmin validates sort[...] against mapped properties and drops anything
+     * else, so sort[syncs] reaches here unapplied; the count goes in as a HIDDEN
+     * select (entities still come back alone) and replaces the default name order.
+     * Every other caller of this method (facet counts, batch "all matching") resets
+     * or replaces the select and order, so the extra column never leaks into them.
+     */
+    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
+    {
+        $qb  = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
+        $dir = strtoupper((string) ($searchDto->getCustomSort()[SyncCountFilter::PROPERTY] ?? ''));
+
+        if ('ASC' === $dir || 'DESC' === $dir) {
+            $qb->addSelect(\sprintf('(%s) AS HIDDEN bmc_sync_sort', SyncCountFilter::countSubquery($qb, 'entity', 'bmc_sync_sort_q')))
+                ->orderBy('bmc_sync_sort', $dir)
+                ->addOrderBy('entity.name', 'ASC');
+        }
+
+        return $qb;
     }
 
     /** Email, or a readable stand-in for the machine-generated ones. */
@@ -472,6 +520,7 @@ class UserCrudController extends AbstractCrudController
             ->add(AccountTypeFilter::new())
             ->add(BooleanFilter::new('isVerified', 'Verified'))
             ->add(ClubsOwnedFilter::new())
+            ->add(SyncCountFilter::new())
             ->add(ActivityFilter::new('lastLoginAt', 'Last login', [
                 'Active' => ActivityFilter::ACTIVE,
                 'Lapsed' => ActivityFilter::DORMANT,
@@ -498,7 +547,7 @@ class UserCrudController extends AbstractCrudController
             'lastLoginAt' => [ActivityFilter::ACTIVE => '≤ 7d', ActivityFilter::DORMANT => '> 7d'],
             'email'       => [AccountTypeFilter::GUEST => 'device-bound', AccountTypeFilter::SPOOF => 'admin-made'],
         ]);
-        $responseParameters->set('bmcWidths', ['clubs.count' => 160, 'email' => 112, 'isVerified' => 96]);
+        $responseParameters->set('bmcWidths', ['clubs.count' => 160, 'email' => 112, 'isVerified' => 96, SyncCountFilter::PROPERTY => 96]);
 
         $responseParameters->set('bmcFacets', $this->facets->count(
             $this,
@@ -509,6 +558,7 @@ class UserCrudController extends AbstractCrudController
                 'email'        => AccountTypeFilter::countExpression(),
                 'isVerified'   => 'entity.isVerified',
                 'id'           => ClubsOwnedFilter::countExpression($qb),
+                SyncCountFilter::PROPERTY => SyncCountFilter::countExpression($qb),
                 'lastLoginAt'  => ActivityFilter::countExpression('entity.lastLoginAt'),
             ],
             ['bmc_activity_cutoff' => new \DateTimeImmutable('-' . ActivityFilter::CUTOFF_DAYS . ' days')],
