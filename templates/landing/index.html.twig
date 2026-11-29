@@ -4,8 +4,9 @@
    Section order follows design/Main.dc.html (the landing redesign spec, published
    at https://claude.ai/artifact/HY4WFVivm8fxEjbnwaEqg5), top to bottom:
 
-     header → #top → #telemetry → #pillars → #spotlight → #role → #journey
-     → #plot-map (added 2026-11-27, owned plots world map) → #facilities → #dressing-room → #leagues → #scouting → no-pay-to-win band
+     header → #top → #telemetry → #plot-map (added 2026-11-27, owned plots world map;
+     moved up under the telemetry 2026-11-29) → #pillars → #spotlight → #role → #journey
+     → #facilities → #dressing-room → #leagues → #scouting → no-pay-to-win band
      → #owner-spotlight → #testers → final CTA → footer
 
    Two sections used to be nested children and are now top level, which is the
@@ -41,11 +42,11 @@
     {% include 'landing/sections/_nav.html.twig' %}
     {% include 'landing/sections/_hero.html.twig' %}
     {% include 'landing/sections/_telemetry.html.twig' %}
+    {% include 'landing/sections/_plot_map.html.twig' %}
     {% include 'landing/sections/_pillars.html.twig' %}
     {% include 'landing/sections/_spotlight.html.twig' %}
     {% include 'landing/sections/_role.html.twig' %}
     {% include 'landing/sections/_journey.html.twig' %}
-    {% include 'landing/sections/_plot_map.html.twig' %}
     {% include 'landing/sections/_facilities.html.twig' %}
     {% include 'landing/sections/_dressing_room.html.twig' %}
     {% include 'landing/sections/_leagues.html.twig' %}

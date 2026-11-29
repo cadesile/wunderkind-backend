@@ -12,6 +12,7 @@ use App\Service\Competition\CupResultsBoardService;
 use App\Service\Competition\CupTelemetryService;
 use App\Service\Leaderboard\PeriodAwardsBoardService;
 use App\Service\LiveTelemetryService;
+use App\Service\Location\LiveCountriesMapService;
 use App\Service\Location\OwnedPlotsMapService;
 use App\Service\OwnerSpotlightService;
 use App\Service\WorldOverviewService;
@@ -48,6 +49,7 @@ class LandingController extends AbstractController
         private readonly CupResultsBoardService $cupResultsBoardService,
         private readonly CupTelemetryService $cupTelemetryService,
         private readonly OwnedPlotsMapService $ownedPlotsMapService,
+        private readonly LiveCountriesMapService $liveCountriesMapService,
     ) {}
 
     #[Route('/', name: 'landing_home', methods: ['GET'])]
@@ -92,6 +94,8 @@ class LandingController extends AbstractController
             // Towns with an owned plot, their owners and clubs, for the #plot-map world map.
             // Live query behind a 10-minute cache, the ownerSpotlight pattern.
             'plotMap' => $this->ownedPlotsMapService->getMap(),
+            // LIVE countries (flags + their cells on the same pixel map), lit up under the dots.
+            'liveCountries' => $this->liveCountriesMapService->getMap(),
         ]);
     }
 
