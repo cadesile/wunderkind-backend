@@ -268,10 +268,10 @@ class UserCrudController extends AbstractCrudController
                 ? ['text' => '✓', 'tone' => 'positive']
                 : ['text' => '—', 'tone' => 'dim']);
 
-        // Unmapped: the value is a count, read per row (25 indexed COUNTs a page).
+        // Unmapped: weeks synced across the user's clubs, read per row (25 small SUMs a page).
         // Sortable through createIndexQueryBuilder() below, since EasyAdmin itself
         // only sorts by mapped properties and silently drops sort[syncs].
-        yield IntegerField::new(SyncCountFilter::PROPERTY, 'Syncs')
+        yield IntegerField::new(SyncCountFilter::PROPERTY, 'Weeks synced')
             ->setTemplatePath('admin/field/bmc_cell.html.twig')
             ->setSortable(true)
             ->setTextAlign('right')
@@ -285,7 +285,7 @@ class UserCrudController extends AbstractCrudController
     private function syncCountFor(User $user): int
     {
         return (int) $this->em->createQuery(
-            'SELECT COUNT(s.id) FROM App\Entity\SyncRecord s JOIN s.club c WHERE c.user = :user'
+            'SELECT COALESCE(SUM(c.lastSyncedWeek), 0) FROM App\Entity\Club c WHERE c.user = :user'
         )->setParameter('user', $user)->getSingleScalarResult();
     }
 

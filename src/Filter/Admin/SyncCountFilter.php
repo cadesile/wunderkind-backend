@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filter\Admin;
 
-use App\Entity\SyncRecord;
+use App\Entity\Club;
 use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Contracts\Filter\FilterInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
@@ -15,18 +15,19 @@ use EasyCorp\Bundle\EasyAdminBundle\Form\Filter\Type\ChoiceFilterType;
 use Symfony\Contracts\Translation\TranslatableInterface;
 
 /**
- * Users by how many syncs their clubs have sent (Courtney, 2026-11-29: "target the
- * most active users").
+ * Users by how far they have played (Courtney, 2026-11-29: "target the most active users").
  *
- * A sync record is one upload from a club's device, so the count across every club a
- * user owns is the closest thing the server has to "how much has this person played".
- * Clubs that were deleted or sold took their sync records with them, so this counts
- * play on the clubs the user owns now.
+ * The measure is the sum of Club::$lastSyncedWeek across every club the user owns: the
+ * game week each club's most recent valid sync reached. It used to count sync_record rows,
+ * but the go-live import deliberately carried no sync history into prod, so every account
+ * read as "None" (774 of 774) while its clubs showed Week 49. lastSyncedWeek lives on the
+ * club row, which was imported, and only advances through a sync, so it is the activity
+ * signal prod actually has. Clubs that were sold or deleted no longer count.
  *
  * Buckets rather than a range, the same shape as ClubsOwnedFilter, so the rail can
- * show a count beside each one. The property name "syncs" is unmapped on purpose:
- * EasyAdmin passes custom filters an unresolved property through (EntityRepository
- * "needed to support custom filters that use unmapped property names").
+ * show a count beside each one. The property name "syncs" is unmapped on purpose
+ * (and kept so existing filter links still work): EasyAdmin passes custom filters an
+ * unresolved property through.
  */
 final class SyncCountFilter implements FilterInterface
 {
@@ -45,7 +46,7 @@ final class SyncCountFilter implements FilterInterface
 
     public static function new(
         string $propertyName = self::PROPERTY,
-        TranslatableInterface|string|false|null $label = 'Syncs',
+        TranslatableInterface|string|false|null $label = 'Weeks synced',
     ): self {
         $choices = [];
         foreach (self::BUCKETS as $value => [$name]) {
@@ -114,14 +115,13 @@ final class SyncCountFilter implements FilterInterface
         return \sprintf("CASE %s ELSE '%s' END", implode(' ', $whens), $last);
     }
 
-    /** DQL for the number of sync records across every club the user owns. */
+    /** DQL for the weeks synced: the sum of lastSyncedWeek across every club the user owns. */
     public static function countSubquery(QueryBuilder $queryBuilder, string $alias, string $subAlias): string
     {
         return $queryBuilder->getEntityManager()->createQueryBuilder()
-            ->select(\sprintf('COUNT(%s.id)', $subAlias))
-            ->from(SyncRecord::class, $subAlias)
-            ->join($subAlias . '.club', $subAlias . '_c')
-            ->where(\sprintf('%s_c.user = %s', $subAlias, $alias))
+            ->select(\sprintf('COALESCE(SUM(%s.lastSyncedWeek), 0)', $subAlias))
+            ->from(Club::class, $subAlias)
+            ->where(\sprintf('%s.user = %s', $subAlias, $alias))
             ->getDQL();
     }
 }
