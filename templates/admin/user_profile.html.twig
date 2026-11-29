@@ -91,6 +91,14 @@
                     <span class="fw-semibold">Clubs</span>
                     <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{{ clubs|length }}</span>
                 </div>
+                {# Sell all (ClubSaleAdminController::sellAll). Opens #clubSellAllModal, rendered in
+                   body_javascript below; offered while at least one club has no live sale. #}
+                {% set unsold = clubs|filter(c => (sales[c.id ~ ''] ?? null) is null) %}
+                {% if unsold|length > 0 %}
+                    <a href="#" class="btn btn-sm btn-outline-danger" data-club-sell-all-trigger="1">
+                        <i class="fa fa-sack-dollar me-1" aria-hidden="true"></i> Sell all
+                    </a>
+                {% endif %}
             </div>
             <div class="card-body p-0">
                 {% if clubs is empty %}
@@ -180,6 +188,15 @@
                                                    aria-label="Sell {{ club.name }}">
                                                     <i class="fa fa-sack-dollar me-1" aria-hidden="true"></i> Sell
                                                 </a>
+                                                <a href="#"
+                                                   class="btn btn-sm btn-danger"
+                                                   data-club-delete-trigger="1"
+                                                   data-action="{{ path('admin_user_club_delete', {id: club.id}) }}"
+                                                   data-token="{{ csrf_token('user_club_delete_' ~ club.id) }}"
+                                                   data-club-name="{{ club.name }}"
+                                                   aria-label="Delete {{ club.name }}">
+                                                    <i class="fa fa-trash me-1" aria-hidden="true"></i> Delete
+                                                </a>
                                             {% endif %}
                                             <a href="{{ clubUrl }}"
                                                class="btn btn-sm btn-outline-secondary"
@@ -223,4 +240,6 @@
     {{ parent() }}
     {# One overlay for the whole table, opened by any [data-club-sale-trigger] in it. #}
     {% include 'admin/_club_sale_dialog.html.twig' %}
+    {# Sell all + per-row Delete overlays, opened by [data-club-sell-all-trigger] / [data-club-delete-trigger]. #}
+    {% include 'admin/_user_clubs_bulk_dialogs.html.twig' %}
 {% endblock %}

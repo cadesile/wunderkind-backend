@@ -264,4 +264,120 @@ class ClubSaleAdminTest extends WebTestCase
 
         return (string) $payload['csrfToken'];
     }
+
+    public function testSellAllQueuesOneSalePerTickedClubAtItsEditedFigure(): void
+    {
+        $client = static::createClient();
+        $this->loginAsAdmin($client);
+
+        $first  = $this->club();
+        $second = $this->clubFor($first->getUser(), 'Second Town FC');
+        $third  = $this->clubFor($first->getUser(), 'Left Alone FC');
+
+        $crawler = $client->request('GET', '/admin/user/' . $first->getUser()->getId());
+        $token   = $crawler->filter('#clubSellAllForm input[name="_token"]')->attr('value');
+
+        $client->request('POST', '/admin/users/' . $first->getUser()->getId() . '/sell-all', [
+            '_token' => $token,
+            'clubs'  => [
+                (string) $first->getId()  => ['include' => '1', 'amount' => '1,000.50'],
+                (string) $second->getId() => ['include' => '1', 'amount' => '0'],
+                // Unticked: must be left alone even with an amount present.
+                (string) $third->getId()  => ['amount' => '999'],
+            ],
+        ]);
+
+        self::assertResponseRedirects();
+
+        $em   = self::getContainer()->get(EntityManagerInterface::class);
+        $repo = $em->getRepository(ClubSale::class);
+
+        $a = $repo->findOneBy(['clubId' => (string) $first->getId()]);
+        $b = $repo->findOneBy(['clubId' => (string) $second->getId()]);
+        $this->cleanup[] = $a;
+        $this->cleanup[] = $b;
+
+        self::assertSame(100_050, $a?->getAgreedPence());
+        self::assertSame(0, $b?->getAgreedPence());
+        self::assertNull($repo->findOneBy(['clubId' => (string) $third->getId()]));
+
+        /** @var InMemoryTransport $transport */
+        $transport = self::getContainer()->get('messenger.transport.clubsale');
+        self::assertCount(2, $transport->getSent());
+    }
+
+    public function testSellAllWithOneUnreadableFigureQueuesNothing(): void
+    {
+        $client = static::createClient();
+        $this->loginAsAdmin($client);
+
+        $first  = $this->club();
+        $second = $this->clubFor($first->getUser(), 'Second Town FC');
+
+        $crawler = $client->request('GET', '/admin/user/' . $first->getUser()->getId());
+        $token   = $crawler->filter('#clubSellAllForm input[name="_token"]')->attr('value');
+
+        $client->request('POST', '/admin/users/' . $first->getUser()->getId() . '/sell-all', [
+            '_token' => $token,
+            'clubs'  => [
+                (string) $first->getId()  => ['include' => '1', 'amount' => '500'],
+                (string) $second->getId() => ['include' => '1', 'amount' => 'lots'],
+            ],
+        ]);
+
+        self::assertResponseRedirects();
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertNull($em->getRepository(ClubSale::class)->findOneBy(['clubId' => (string) $first->getId()]));
+    }
+
+    public function testDeleteNeedsTheTypedNameThenRemovesTheClubAndKeepsTheAccount(): void
+    {
+        $client = static::createClient();
+        $this->loginAsAdmin($client);
+
+        $club   = $this->club();
+        $clubId = (string) $club->getId();
+        $userId = $club->getUser()->getId();
+
+        $crawler = $client->request('GET', '/admin/user/' . $userId);
+        $token   = $crawler->filter('[data-club-delete-trigger]')->attr('data-token');
+
+        $client->request('POST', '/admin/clubs/' . $clubId . '/delete-from-user', [
+            '_token'      => $token,
+            'confirmName' => 'quote town fc',
+        ]);
+
+        self::assertResponseRedirects();
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->clear();
+        self::assertNotNull($em->find(Club::class, $clubId), 'a name that does not match exactly deletes nothing');
+
+        $client->request('POST', '/admin/clubs/' . $clubId . '/delete-from-user', [
+            '_token'      => $token,
+            'confirmName' => 'Quote Town FC',
+        ]);
+
+        self::assertResponseRedirects();
+
+        $em->clear();
+        self::assertNull($em->find(Club::class, $clubId));
+        self::assertNotNull($em->find(User::class, $userId), 'the account survives');
+    }
+
+    private function clubFor(User $user, string $name): Club
+    {
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+
+        $club = new Club($name, $user);
+        $club->setBalance(100_000);
+        $club->setReputation(100);
+        $em->persist($club);
+        // Unshift so tearDown removes the clubs before their user.
+        array_splice($this->cleanup, 1, 0, [$club]);
+        $em->flush();
+
+        return $club;
+    }
 }

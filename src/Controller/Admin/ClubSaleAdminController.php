@@ -7,8 +7,10 @@ namespace App\Controller\Admin;
 use App\Entity\Admin;
 use App\Entity\Club;
 use App\Entity\Club\ClubSale;
+use App\Entity\User;
 use App\Message\Club\SellClubMessage;
 use App\Repository\Club\ClubSaleRepository;
+use App\Repository\ClubRepository;
 use App\Service\Admin\MoneyInput;
 use App\Service\Club\ClubSaleValuationService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -51,6 +53,7 @@ class ClubSaleAdminController extends AbstractController
         private readonly MessageBusInterface       $bus,
         private readonly CsrfTokenManagerInterface $csrf,
         private readonly AdminUrlGenerator         $adminUrlGenerator,
+        private readonly ClubRepository            $clubRepository,
     ) {}
 
     /**
@@ -129,12 +132,10 @@ class ClubSaleAdminController extends AbstractController
             return $backToUser;
         }
 
-        // Recomputed here, never taken from the form. The breakdown the operator looked at was
-        // produced by a separate request and the figure they typed is the only part of it we
-        // accept; re-deriving the working means the stored audit is the model's own output and
-        // not something a crafted POST could put there.
-        $breakdown = $this->valuation->breakdown($club);
-        $agreed    = MoneyInput::toPence($request->request->getString('agreedAmount'));
+        // The figure the operator typed is the only part of the form we accept; the working is
+        // recomputed in recordSale(), so the stored audit is the model's own output and not
+        // something a crafted POST could put there.
+        $agreed = MoneyInput::toPence($request->request->getString('agreedAmount'));
 
         if ($agreed === null) {
             // MoneyInput returns null for blank AND for unparseable, and both mean the same
@@ -154,21 +155,7 @@ class ClubSaleAdminController extends AbstractController
             return $backToUser;
         }
 
-        $admin = $this->getUser();
-
-        $sale = new ClubSale(
-            $user,
-            (string) $club->getId(),
-            $club->getName(),
-            (int) $breakdown['estimatePence'],
-            $agreed,
-            $breakdown,
-            $request->request->getString('ledgerNote') ?: null,
-            $admin instanceof Admin ? (string) $admin->getId() : null,
-            $admin instanceof Admin ? $admin->getEmail() : null,
-        );
-
-        $this->em->persist($sale);
+        $sale = $this->recordSale($club, $agreed, $request->request->getString('ledgerNote') ?: null);
         $this->em->flush();
 
         $this->bus->dispatch(new SellClubMessage((string) $sale->getId()));
@@ -180,5 +167,145 @@ class ClubSaleAdminController extends AbstractController
         ));
 
         return $backToUser;
+    }
+
+    /**
+     * Sell every club on an account in one authorisation, each at its own operator-set figure.
+     *
+     * THE SAME WORK ORDER AS sell(), ONE PER CLUB. Each included club gets its own `club_sale`
+     * row and its own SellClubMessage, so the worker, the ledger entry ("Club sale — name",
+     * idempotent on the sale id) and the scrub are exactly the per-row path's. Nothing is paid or
+     * deleted inside this request.
+     *
+     * ALL OR NOTHING ON THE FIGURES. Every included amount is parsed before any row is written,
+     * so one mistyped figure queues nothing rather than half the account. Clubs that already have
+     * a live sale are skipped (and named in the flash) rather than failing the whole batch: the
+     * page may simply be stale.
+     *
+     * Only clubs this account owns are considered. The form is keyed by club id, and a crafted
+     * POST naming somebody else's club is ignored because the loop runs over the owner's clubs,
+     * not over the submitted keys.
+     */
+    #[Route('/admin/users/{id}/sell-all', name: 'admin_user_sell_all_clubs', methods: ['POST'])]
+    public function sellAll(Request $request, User $user): Response
+    {
+        $backToUser = $this->redirect(
+            $this->adminUrlGenerator
+                ->setController(UserCrudController::class)
+                ->setAction(Action::DETAIL)
+                ->setEntityId($user->getId())
+                ->generateUrl(),
+        );
+
+        if (!$this->isCsrfTokenValid('sell_all_clubs_' . $user->getId(), (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token — nothing was sold and nobody was paid.');
+
+            return $backToUser;
+        }
+
+        /** @var array<string, array{include?: string, amount?: string}> $submitted */
+        $submitted = $request->request->all('clubs');
+
+        $clubs = $this->clubRepository->findAllByUser($user);
+        $live  = $this->saleRepository->findLiveForClubs(
+            array_map(static fn (Club $c): string => (string) $c->getId(), $clubs),
+        );
+
+        $toSell  = [];
+        $skipped = [];
+        $errors  = [];
+
+        foreach ($clubs as $club) {
+            $id  = (string) $club->getId();
+            $row = $submitted[$id] ?? null;
+
+            if (!is_array($row) || empty($row['include'])) {
+                continue;
+            }
+
+            if (isset($live[$id])) {
+                $skipped[] = $club->getName();
+                continue;
+            }
+
+            $agreed = MoneyInput::toPence(is_string($row['amount'] ?? null) ? $row['amount'] : null);
+
+            if ($agreed === null) {
+                $errors[] = sprintf('could not read the amount for %s', $club->getName());
+                continue;
+            }
+
+            if ($agreed < 0) {
+                $errors[] = sprintf('the amount for %s is negative', $club->getName());
+                continue;
+            }
+
+            $toSell[] = [$club, $agreed];
+        }
+
+        if ($errors !== []) {
+            $this->addFlash('danger', 'Nothing was queued: ' . implode('; ', $errors) . '.');
+
+            return $backToUser;
+        }
+
+        if ($toSell === []) {
+            $this->addFlash('warning', $skipped === []
+                ? 'No clubs were ticked — nothing was queued.'
+                : sprintf('Nothing was queued: %s already have a sale.', implode(', ', $skipped)));
+
+            return $backToUser;
+        }
+
+        $sales = [];
+        $total = 0;
+
+        foreach ($toSell as [$club, $agreed]) {
+            $sales[] = $this->recordSale($club, $agreed, null);
+            $total  += $agreed;
+        }
+
+        // One flush for every row, so the batch is durable as a whole before any message goes.
+        $this->em->flush();
+
+        foreach ($sales as $sale) {
+            $this->bus->dispatch(new SellClubMessage((string) $sale->getId()));
+        }
+
+        $this->addFlash('success', sprintf(
+            'Queued %d club sale%s for £%s in total. Clubs are deleted when the worker runs.%s',
+            count($sales),
+            count($sales) === 1 ? '' : 's',
+            number_format($total / 100, 2),
+            $skipped === [] ? '' : ' Skipped (already sold or queued): ' . implode(', ', $skipped) . '.',
+        ));
+
+        return $backToUser;
+    }
+
+    /**
+     * Persist (not flush) one authorised sale. The working is recomputed here, never taken from
+     * the form — see sell().
+     */
+    private function recordSale(Club $club, int $agreedPence, ?string $ledgerNote): ClubSale
+    {
+        $breakdown = $this->valuation->breakdown($club);
+        $admin     = $this->getUser();
+
+        $sale = new ClubSale(
+            $club->getUser(),
+            (string) $club->getId(),
+            $club->getName(),
+            (int) $breakdown['estimatePence'],
+            $agreedPence,
+            $breakdown,
+            $ledgerNote,
+            $admin instanceof Admin ? (string) $admin->getId() : null,
+            $admin instanceof Admin ? $admin->getEmail() : null,
+        );
+
+        $this->em->persist($sale);
+
+        return $sale;
     }
 }
