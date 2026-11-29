@@ -62,12 +62,22 @@ class JwtTokenVersionSubscriberTest extends TestCase
         $this->assertSame(0, $event->getData()['tv']);
     }
 
+    public function testTheAccountIdIsStampedIntoANewToken(): void
+    {
+        $user  = new User('owner@test.local');
+        $event = new JWTCreatedEvent(['username' => 'owner@test.local'], $user);
+        $this->subscriber(0)->onJwtCreated($event);
+
+        $this->assertSame($user->getId()->toRfc4122(), $event->getData()['uid']);
+    }
+
     public function testANonGameAccountIsLeftAlone(): void
     {
         $event = new JWTCreatedEvent(['username' => 'ops@test.local'], new Admin('ops@test.local'));
         $this->subscriber(0)->onJwtCreated($event);
 
         $this->assertArrayNotHasKey('tv', $event->getData());
+        $this->assertArrayNotHasKey('uid', $event->getData());
     }
 
     // ── validating ───────────────────────────────────────────────────────
