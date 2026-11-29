@@ -42,12 +42,12 @@ TRUNCATE TABLE
     match_result, season_record, season_snapshot, season_ratings_snapshot, transfer,
     inbox_message, leaderboard_entry, leaderboard_period_archive,
     leaderboard_period_archive_entry, club_spotlight, club_dormancy_warning, club_facility,
-    audience_group_member,
+    audience_group_member, club_illicit_activity,
     -- land: claims, holds and their valuations (no claim = the plot is free again)
     plot_claim_valuation, plot_claim, plot_hold, club_sale,
     -- accounts
     user_ledger, user_device, email_verification, message_delivery, setup_quiz_answer,
-    refresh_tokens, idempotency_record,
+    refresh_tokens, idempotency_record, inactive_account_warning,
     -- replaced wholesale by production's copies in the import
     deletion_request, beta_request, social_account_connection;
 

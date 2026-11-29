@@ -84,3 +84,26 @@ The dev app's database name comes from the `DEV_DB_NAME` repository variable
 - While dev points at wk_golive, every dev deploy migrates and seeds wk_golive,
   and its workers write to it. Do not re-run `make-golive.sh` (it drops and
   recreates wk_golive) until dev has been switched back.
+
+## Go-live day (revised flow, 2026-11-29)
+
+Dev already runs on `wk_golive` (see above), so the world, config and seed work done there
+since 27 Nov is kept. The buyout and account clean-up are done by hand, not with `sell.sh`.
+
+1. **Freeze prod (optional, traffic is low):** `(cd $PROD_DIR && docker compose -f docker-compose.prod.yml stop app)`.
+2. **Re-sync accounts:** `bash resync.sh`. Fresh read-only prod dump (this is the pre-go-live
+   backup; copy it off the box), then every account in `wk_golive` is replaced with prod's.
+   Dev's own test accounts are deleted. Do NOT run `make-golive.sh`.
+3. **Buyout and clean-up by hand** on dev admin (dev is serving `wk_golive`).
+4. **Backend code:** merge `development` into `master` and push. The prod deploy runs
+   migrations and seeds against the OLD prod database first; that is harmless, it is replaced next.
+5. **Switch the database:** stop the prod app, then `GOLIVE_SKIP_SALE_CHECK=1 bash promote.sh`.
+   It sets the client version gate to 2, backs prod up again, and replaces prod's `wunderkind`
+   with `wk_golive`. Then start the prod app (`docker compose -f docker-compose.prod.yml start app`)
+   or re-run the prod deploy. Smoke test the API and admin.
+6. **App:** publish the OTA to the `production` channel, then build the store binaries.
+7. **Afterwards:** switch dev back to its own database or keep it on `wk_golive` (clear or keep
+   `DEV_DB_NAME`); rotate secrets.
+
+Rollback before step 6: restore `prod-before-promote-*.dump` into prod and redeploy the
+pre-go-live master tag. After step 6 devices have wiped their old saves, so fix forward.
