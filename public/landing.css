@@ -2487,7 +2487,10 @@ button:focus-visible,
 
 /* ── Telemetry (#telemetry) ──────────────────────────────────────────────── */
 
-.telemetry-section { padding-top: 0; }
+.telemetry-section { padding-top: 56px; }
+@media (max-width: 640px) {
+    .telemetry-section { padding-top: 32px; }
+}
 
 /* Full width now, not a hero column. The original .terminal rules still supply
    the palette and the inner spacing. */
@@ -4344,6 +4347,62 @@ button:focus-visible,
 .pmap-club { color: var(--mint); }
 .pmap-more { font-size: 12px; color: var(--text-muted); }
 .pmap-credit { margin-top: 8px; font-size: 11px; color: var(--text-muted); text-align: right; }
+
+/* LIVE countries: an SVG over the PNG in grid units, so each path cell is one map pixel. */
+.pmap-live {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.pmap-live-fill { fill: var(--mint); }
+.pmap-live-edge { fill: #8fe3bb; }
+.pmap-live-country:hover .pmap-live-fill { fill: #5cc79a; }
+
+.pmap-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 16px;
+}
+.pmap-foot .pmap-credit { margin-top: 0; margin-left: auto; }
+.pmap-live-list { flex: 1 1 520px; min-width: 0; }
+.pmap-live-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--mint);
+}
+.pmap-live-key {
+    width: 12px;
+    height: 12px;
+    background: var(--mint);
+    box-shadow: inset 0 0 0 2px #8fe3bb;
+}
+.pmap-live-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pmap-live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--dark);
+    border: 2px solid var(--border);
+    box-shadow: 2px 2px 0 var(--border);
+    font-size: 14px;
+    color: var(--text);
+}
 @media (max-width: 640px) {
     /* A phone-width world map is too small to tap, so it is drawn wider and scrolls
        sideways inside the frame (landing.js starts it on Europe). The popover becomes a
