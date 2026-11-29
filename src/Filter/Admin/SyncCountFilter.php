@@ -79,11 +79,14 @@ final class SyncCountFilter implements FilterInterface
 
         foreach ($selected as $n => $bucket) {
             [, $min, $max] = self::BUCKETS[$bucket];
-            // Fresh aliases per bucket: they all land in one DQL statement.
-            $count = self::countSubquery($queryBuilder, $alias, 'bmc_sync_' . $n);
+            // Fresh aliases per subquery: they all land in one DQL statement.
+            // Two comparisons, not BETWEEN: DQL's grammar only allows BETWEEN on an
+            // arithmetic expression, and a subquery there is a syntax error (it
+            // crashed the 11 to 50 bucket on prod, 2026-11-29).
+            $atLeast = \sprintf('(%s) >= %d', self::countSubquery($queryBuilder, $alias, 'bmc_sync_lo_' . $n), $min);
             $or->add(null === $max
-                ? \sprintf('(%s) >= %d', $count, $min)
-                : \sprintf('(%s) BETWEEN %d AND %d', $count, $min, $max));
+                ? $atLeast
+                : \sprintf('(%s AND (%s) <= %d)', $atLeast, self::countSubquery($queryBuilder, $alias, 'bmc_sync_hi_' . $n), $max));
         }
 
         $queryBuilder->andWhere($or);
