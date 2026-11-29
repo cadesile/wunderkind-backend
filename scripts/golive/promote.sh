@@ -22,8 +22,14 @@ if [[ "$(docker inspect -f '{{.State.Running}}' "$PROD_APP" 2>/dev/null || echo 
     die "$PROD_APP is running. Freeze prod first: (cd $PROD_DIR && docker compose -f docker-compose.prod.yml stop app)"
 fi
 
-say "Checking wk_golive passed its buyout checks"
-dev_psql "$GOLIVE_DB" < "$SCRIPT_DIR/sql/verify-sale.sql"
+# GOLIVE_SKIP_SALE_CHECK=1 when the buyout was handled by hand rather than by sell.sh: the
+# check below expects every imported club to have a completed club_sale.
+if [[ "${GOLIVE_SKIP_SALE_CHECK:-0}" == "1" ]]; then
+    say "Skipping the buyout checks (GOLIVE_SKIP_SALE_CHECK=1)"
+else
+    say "Checking wk_golive passed its buyout checks"
+    dev_psql "$GOLIVE_DB" < "$SCRIPT_DIR/sql/verify-sale.sql"
+fi
 
 # Master-era builds send no X-Client-Api-Version and count as 1; their clubs are gone. From
 # the moment prod answers on the new database they get 426 update_required instead of
@@ -60,5 +66,6 @@ docker exec -i -e PGPASSWORD="$PROD_DB_PASSWORD" "$PROD_PG" \
 say "Row counts now on production"
 live_psql_ro "$PROD_PG" "$PROD_DB_PASSWORD" -f - < "$SCRIPT_DIR/sql/counts.sql"
 
-say "Done. Next: merge and push master (the deploy migrates, seeds and starts the app)."
+say "Done. If master is not deployed yet: merge and push master (the deploy migrates, seeds and starts the app)."
+say "If master is already deployed: (cd $PROD_DIR && docker compose -f docker-compose.prod.yml start app), or re-run the prod deploy."
 say "Prod backup kept at $PROD_BACKUP: copy it off the box."
