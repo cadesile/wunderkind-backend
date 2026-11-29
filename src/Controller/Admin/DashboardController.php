@@ -878,6 +878,12 @@ class DashboardController extends AbstractDashboardController
         // Zero means "no minimum", so zero is the right fallback.
         $config->setClubFundingMinimumPence((int) $request->request->get('clubFundingMinimumPounds', 0) * 100);
         $config->setClubFundingProjectionWeeks((int) $request->request->get('clubFundingProjectionWeeks', 13));
+        // Form shows a multiple (2 = double the minimum), column stores hundredths. A missing
+        // field keeps what is saved rather than lifting the ceiling.
+        $config->setClubFundingMaxMultipleBp((int) round(100 * (float) $request->request->get(
+            'clubFundingMaxMultiple',
+            $config->getClubFundingMaxMultipleBp() / 100,
+        )));
         // World pack buffer. Both fall back to the shipped default rather than to zero: a
         // target of 0 would switch the buffer off and a retention of 0 would prune a set's
         // payloads the moment it was claimed, breaking the retry replay — neither is something

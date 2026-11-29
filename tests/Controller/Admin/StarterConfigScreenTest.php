@@ -35,6 +35,7 @@ class StarterConfigScreenTest extends WebTestCase
         'quizBonusMultiplier',
         'clubFundingMinimumPounds',
         'clubFundingProjectionWeeks',
+        'clubFundingMaxMultiple',
         'starterSponsorTier',
         'starterPlayerCount',
         'starterManagerCount',
