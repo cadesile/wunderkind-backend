@@ -6,8 +6,11 @@ namespace App\Controller\Admin;
 
 use App\Entity\Club;
 use App\Entity\User;
+use App\Repository\Club\ClubSaleRepository;
 use App\Service\AccountDeletionService;
 use App\Service\Club\ClubScrubService;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,6 +25,8 @@ class DeleteAdminController extends AbstractController
         private readonly CsrfTokenManagerInterface $csrf,
         private readonly ClubScrubService          $clubScrub,
         private readonly AccountDeletionService    $accountDeletion,
+        private readonly ClubSaleRepository        $saleRepository,
+        private readonly AdminUrlGenerator         $adminUrlGenerator,
     ) {}
 
     // ── Club delete ───────────────────────────────────────────────────────────
@@ -90,6 +95,69 @@ class DeleteAdminController extends AbstractController
             'crudControllerFqcn' => ClubCrudController::class,
             'crudAction'         => 'index',
         ]));
+    }
+
+    /**
+     * Delete one club from the user detail page's Clubs table, keeping the account.
+     *
+     * NO PAYOUT AND NO LEDGER WRITE. This is ClubScrubService::scrub() — the same cascade a buyout
+     * runs after its credit (syncs, season records/snapshots, match results, investors, sponsors,
+     * leaderboard rows, competition entrants, friendlies, plot claim released) — with the credit
+     * step left out. The owner's `user_ledger` rows are detached by their own ON DELETE SET NULL,
+     * never deleted, so the owner's balance is untouched.
+     *
+     * STRONGER GATE THAN THE GLOBAL MODAL: the operator must type the club's exact name, checked
+     * here as well as in the browser, and a club with a queued sale is refused so a delete cannot
+     * race the worker that is about to pay for it.
+     */
+    #[Route('/admin/clubs/{id}/delete-from-user', name: 'admin_user_club_delete', methods: ['POST'])]
+    public function userClubDelete(Request $request, Club $club): Response
+    {
+        $user     = $club->getUser();
+        $clubName = $club->getName();
+
+        $backToUser = $this->redirect(
+            $this->adminUrlGenerator
+                ->setController(UserCrudController::class)
+                ->setAction(Action::DETAIL)
+                ->setEntityId($user->getId())
+                ->generateUrl(),
+        );
+
+        if (!$this->isCsrfTokenValid('user_club_delete_' . $club->getId(), (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token — nothing was deleted.');
+
+            return $backToUser;
+        }
+
+        if (trim($request->request->getString('confirmName')) !== trim($clubName)) {
+            $this->addFlash('danger', sprintf('The typed name did not match "%s" — nothing was deleted.', $clubName));
+
+            return $backToUser;
+        }
+
+        $sale = $this->saleRepository->findLiveForClub((string) $club->getId());
+
+        if ($sale !== null) {
+            $this->addFlash('warning', sprintf(
+                '%s has a sale (%s) — nothing was deleted. Let the sale finish instead.',
+                $clubName,
+                $sale->getStatus()->label(),
+            ));
+
+            return $backToUser;
+        }
+
+        $counts = $this->clubScrub->scrub($club);
+
+        $this->addFlash('success', sprintf(
+            'Club "%s" and its history deleted (%d sync records, %d season records). Account and balance kept.',
+            $clubName,
+            $counts['sync_record'] ?? 0,
+            $counts['season_record'] ?? 0,
+        ));
+
+        return $backToUser;
     }
 
     // ── User delete ───────────────────────────────────────────────────────────
