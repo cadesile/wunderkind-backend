@@ -1,0 +1,256 @@
+{#
+  Two overlays for the user page's Clubs table, both Bootstrap modals for the same reasons as
+  _club_sale_dialog.html.twig (this page does not load BMC.confirm(), and modals must sit outside
+  .bmc-shell, whose button reset strips Bootstrap geometry).
+
+  1. SELL ALL (#clubSellAllModal) → POST admin_user_sell_all_clubs.
+     Server-rendered from the `clubs`, `valuations` and `sales` the page already has, so it needs
+     no AJAX. One row per club: a tick (on by default), the estimate, and an editable amount
+     defaulting to the estimate. Clubs with a live sale are listed but cannot be ticked. The
+     server recomputes each club's working and only takes the ticked figures; every figure is
+     parsed before anything is queued.
+
+  2. DELETE (#clubDeleteModal) → POST admin_user_club_delete.
+     One modal for every row; the trigger carries the action URL, CSRF token and club name. The
+     confirm button stays disabled until the operator types the club's exact name, and the server
+     checks the same thing.
+#}
+{% set sellable = clubs|filter(c => (sales[c.id ~ ''] ?? null) is null) %}
+
+{% if sellable|length > 0 %}
+<div class="modal fade" id="clubSellAllModal" tabindex="-1" aria-labelledby="clubSellAllModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="POST" id="clubSellAllForm" action="{{ path('admin_user_sell_all_clubs', {id: user.id}) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('sell_all_clubs_' ~ user.id) }}">
+
+        <div class="modal-header py-2">
+          <h5 class="modal-title" id="clubSellAllModalLabel">Sell all clubs — {{ user.userIdentifier }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 small mb-3">
+            <strong>Irreversible.</strong> Each ticked club is credited to
+            <strong>{{ user.userIdentifier }}</strong> as its own "Club sale" ledger entry, then
+            permanently deleted with all of its history when the worker runs. Untick a club to leave it alone.
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width:2rem;"></th>
+                  <th>Club</th>
+                  <th class="text-end">Estimate</th>
+                  <th class="text-end" style="width:11rem;">Amount to pay (£)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for club in clubs %}
+                  {% set cid  = club.id ~ '' %}
+                  {% set v    = valuations[cid] ?? null %}
+                  {% set sale = sales[cid] ?? null %}
+                  {% set est  = v ? v.estimatePence : 0 %}
+                  <tr>
+                    <td>
+                      {% if sale is null %}
+                        <input class="form-check-input" type="checkbox" checked
+                               name="clubs[{{ cid }}][include]" value="1"
+                               id="sellAll_{{ loop.index }}" data-sell-all-include>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <label for="sellAll_{{ loop.index }}" class="fw-semibold mb-0">{{ club.name }}</label>
+                      {% if v and v.land.basis == 'name_match' %}
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1">name match</span>
+                      {% elseif v and v.land.basis == 'unmatched' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">no plot</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end text-muted small">£{{ (est / 100)|number_format(2) }}</td>
+                    <td class="text-end">
+                      {% if sale is null %}
+                        <input type="text" inputmode="decimal" class="form-control form-control-sm text-end"
+                               name="clubs[{{ cid }}][amount]" value="{{ (est / 100)|number_format(2, '.', '') }}"
+                               data-sell-all-amount aria-label="Amount for {{ club.name }}">
+                      {% else %}
+                        <span class="badge bg-{{ sale.status.badgeColour }}-subtle text-{{ sale.status.badgeColour }} border border-{{ sale.status.badgeColour }}-subtle">{{ sale.status.label }}</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td></td>
+                  <td colspan="2" class="fw-semibold"><span id="clubSellAllCount">0</span> club(s) ticked</td>
+                  <td class="text-end fw-semibold" id="clubSellAllTotal">£0.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="form-text">Commas and pence are both accepted. Each ledger entry reads "Club sale — club name".</div>
+        </div>
+
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-danger" id="clubSellAllConfirmBtn">Pay &amp; delete ticked clubs</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="clubDeleteModal" tabindex="-1" aria-labelledby="clubDeleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" id="clubDeleteForm" action="">
+        <input type="hidden" name="_token" id="clubDeleteToken" value="">
+
+        <div class="modal-header py-2">
+          <h5 class="modal-title" id="clubDeleteModalLabel">Delete club</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="alert alert-danger py-2 small mb-3">
+            <strong>Irreversible. Nobody is paid.</strong> This permanently deletes
+            <strong id="clubDeleteName"></strong> and everything tied to it: sync records, season
+            records and snapshots, match results, investors, sponsors, leaderboard rows, tournament
+            entries and friendlies. Its plot is released back to the market. The account, its
+            other clubs and its own ledger and balance are kept.
+          </div>
+          <label class="form-label small" for="clubDeleteConfirm">Type the club name to confirm</label>
+          <input type="text" class="form-control" id="clubDeleteConfirm" name="confirmName" autocomplete="off">
+        </div>
+
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-danger" id="clubDeleteConfirmBtn" disabled>Delete club</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    function toPence(raw) {
+        var s = String(raw || '').replace(/,/g, '').trim();
+        if (!/^-?\d+(\.\d{1,2})?$/.test(s)) {
+            return null;
+        }
+        return Math.round(parseFloat(s) * 100);
+    }
+
+    function money(pence) {
+        return '£' + (pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // ── Sell all ──────────────────────────────────────────────────────────
+    var sellModalEl = document.getElementById('clubSellAllModal');
+    var sellForm    = document.getElementById('clubSellAllForm');
+    var sellBs      = null;
+
+    function recalc() {
+        var count = 0, total = 0, bad = false;
+
+        sellForm.querySelectorAll('tbody tr').forEach(function (tr) {
+            var tick = tr.querySelector('[data-sell-all-include]');
+            var amt  = tr.querySelector('[data-sell-all-amount]');
+            if (!tick || !amt) {
+                return;
+            }
+            amt.disabled = !tick.checked;
+            if (!tick.checked) {
+                amt.classList.remove('is-invalid');
+                return;
+            }
+            var p = toPence(amt.value);
+            var invalid = p === null || p < 0;
+            amt.classList.toggle('is-invalid', invalid);
+            if (invalid) {
+                bad = true;
+                return;
+            }
+            count++;
+            total += p;
+        });
+
+        document.getElementById('clubSellAllCount').textContent = count;
+        document.getElementById('clubSellAllTotal').textContent = money(total);
+
+        var btn = document.getElementById('clubSellAllConfirmBtn');
+        btn.disabled = bad || count === 0;
+        btn.textContent = count === 0
+            ? 'Nothing ticked'
+            : 'Pay ' + money(total) + ' & delete ' + count + ' club' + (count === 1 ? '' : 's');
+    }
+
+    if (sellModalEl && sellForm) {
+        sellForm.addEventListener('input', recalc);
+        sellForm.addEventListener('change', recalc);
+        sellForm.addEventListener('submit', function () {
+            var btn = document.getElementById('clubSellAllConfirmBtn');
+            btn.disabled = true;
+            btn.textContent = 'Queueing…';
+        });
+    }
+
+    // ── Delete ────────────────────────────────────────────────────────────
+    var delModalEl = document.getElementById('clubDeleteModal');
+    var delForm    = document.getElementById('clubDeleteForm');
+    var delInput   = document.getElementById('clubDeleteConfirm');
+    var delBtn     = document.getElementById('clubDeleteConfirmBtn');
+    var delBs      = null;
+    var delName    = '';
+
+    delInput.addEventListener('input', function () {
+        delBtn.disabled = delInput.value.trim() !== delName.trim();
+    });
+    delForm.addEventListener('submit', function (e) {
+        if (delInput.value.trim() !== delName.trim()) {
+            e.preventDefault();
+            return;
+        }
+        delBtn.disabled = true;
+        delBtn.textContent = 'Deleting…';
+    });
+
+    // CAPTURE PHASE for the same reason as _club_sale_dialog.html.twig: the row triggers sit in a
+    // cell that calls stopPropagation(), so a bubble-phase listener on document never runs.
+    document.addEventListener('click', function (e) {
+        var sellBtn = e.target.closest('[data-club-sell-all-trigger]');
+        if (sellBtn && sellModalEl) {
+            e.preventDefault();
+            if (!sellBs) {
+                sellBs = new bootstrap.Modal(sellModalEl);
+            }
+            recalc();
+            sellBs.show();
+            return;
+        }
+
+        var delTrigger = e.target.closest('[data-club-delete-trigger]');
+        if (delTrigger) {
+            e.preventDefault();
+            delName = delTrigger.getAttribute('data-club-name') || '';
+            delForm.action = delTrigger.getAttribute('data-action');
+            document.getElementById('clubDeleteToken').value = delTrigger.getAttribute('data-token');
+            document.getElementById('clubDeleteName').textContent = delName;
+            delInput.value = '';
+            delInput.placeholder = delName;
+            delBtn.disabled = true;
+            delBtn.textContent = 'Delete club';
+            if (!delBs) {
+                delBs = new bootstrap.Modal(delModalEl);
+            }
+            delBs.show();
+        }
+    }, true);
+})();
+</script>
