@@ -37,6 +37,14 @@ class JwtTokenVersionSubscriber implements EventSubscriberInterface
     public const CLAIM = 'tv';
 
     /**
+     * The account's id (RFC 4122), so the app knows which backend user a session
+     * belongs to without another request. The app tags each game save with it and
+     * shows only the signed-in account's saves (2026-11-29). Informational only:
+     * nothing on the server reads it back; `username` stays the identity claim.
+     */
+    public const USER_ID_CLAIM = 'uid';
+
+    /**
      * Reads through DBAL rather than the ORM on purpose: this runs on every
      * authenticated API request and only ever needs one integer, so there is no
      * reason to hydrate a User. `user` is a reserved word in PostgreSQL and
@@ -64,6 +72,7 @@ class JwtTokenVersionSubscriber implements EventSubscriberInterface
 
         $payload = $event->getData();
         $payload[self::CLAIM] = $user->getTokenVersion();
+        $payload[self::USER_ID_CLAIM] = $user->getId()->toRfc4122();
         $event->setData($payload);
     }
 
