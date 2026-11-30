@@ -55,7 +55,7 @@ class UserLedgerRepository extends ServiceEntityRepository
      * Same ordering as getCurrentBalance() — recorded_at then id, a UuidV7 being itself
      * time-ordered — so a tie resolves identically in both.
      *
-     * Raw SQL for `DISTINCT ON`, like findTopOwnersByBalance() above: "the latest row per user"
+     * Raw SQL for `DISTINCT ON`, like findTopOwnersByDividends() below: "the latest row per user"
      * needs a window function or a lateral join in DQL, and this is one indexed pass over
      * idx_user_ledger_user_recorded instead.
      *
@@ -107,63 +107,62 @@ class UserLedgerRepository extends ServiceEntityRepository
     }
 
     /**
-     * The owners with the largest centralized balance, richest first — the landing
-     * page's "Rich List" (OwnerSpotlightService).
+     * The owners who have drawn the most in dividends, biggest first — the landing page's
+     * "Rich List" (OwnerSpotlightService).
      *
-     * Each owner's figure is their most recent entry's `balanceAfterPence`, i.e. exactly
-     * what getCurrentBalance() returns for that user, so the board and a single owner's
-     * balance can never disagree. Ordered by `recorded_at` then `id` (a UuidV7 is itself
-     * time-ordered) for the same deterministic tie-break getCurrentBalance() uses.
+     * RANKED ON DIVIDENDS DRAWN, NOT ON BALANCE (Courtney, 2026-11-30). The board used to rank
+     * on each owner's latest `balanceAfterPence`, which counts every credit on the account —
+     * the go-live club-sale buyouts, starting grants, sell-backs, admin income — so its "DRAWN"
+     * figure was really the whole balance (one owner showed £373m). `dividendsPence` is now
+     * SUM(amountPence) over DIVIDEND_DRAW rows only, the same filter getTotalDividendsByClub()
+     * and sumDividendsByClub() use. The overall balance still comes back as `balancePence`
+     * (the latest row's balanceAfterPence, so it agrees with getCurrentBalance()) and is shown
+     * beneath the dividends figure, but it plays no part in the order.
      *
-     * Raw SQL for `DISTINCT ON`: "the latest row per user" needs a window function or a
-     * correlated subquery, neither of which DQL expresses cleanly. Postgres-only, same as
-     * SyncRecordRepository::findTopAttendanceSince().
+     * Ties on dividends fall back to balance, then user id, so the order is deterministic.
      *
-     * Only owners who actually hold ledger entries are returned — an owner with no
-     * recorded dividend draw is absent, not listed at zero. Owners with no club are
-     * absent too, however rich (see the SQL comment). The ledger holds
-     * client-reported draws only, so this is deliberately NOT the same population as
-     * "every user who owns a club".
+     * Raw SQL for `DISTINCT ON` (the latest balance row per user), which DQL cannot express.
+     * Postgres-only, same as SyncRecordRepository::findTopAttendanceSince().
+     *
+     * Only owners with at least one dividend draw appear — absent, not listed at zero — and
+     * only owners who hold a non-spoof club right now (see the SQL comment).
      *
      * @return array<array{userId: string, ownerName: ?string, ownerNationality: ?string,
-     *     ownerAppearance: ?array, balancePence: int}>
+     *     ownerAppearance: ?array, dividendsPence: int, balancePence: int}>
      */
-    public function findTopOwnersByBalance(int $limit): array
+    public function findTopOwnersByDividends(int $limit): array
     {
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            "SELECT latest.user_id          AS user_id,
+            "SELECT d.user_id                AS user_id,
+                    d.dividends_pence        AS dividends_pence,
                     latest.balance_after_pence AS balance_pence,
-                    u.name                  AS owner_name,
-                    u.nationality           AS owner_nationality,
-                    u.appearance            AS owner_appearance
+                    u.name                   AS owner_name,
+                    u.nationality            AS owner_nationality,
+                    u.appearance             AS owner_appearance
              FROM (
-                 SELECT DISTINCT ON (l.user_id)
-                        l.user_id, l.balance_after_pence
-                 FROM user_ledger l
-                 -- Restricted to accounts that have actually DRAWN a dividend, which is what
-                 -- this board has always meant (see the docblock: \"deliberately NOT the same
-                 -- population as every user who owns a club\"). Without it, the moment
-                 -- STARTING_GRANT exists every account in the game appears on the public Rich
-                 -- List at the grant value — turning a board about achievement into a roster.
-                 WHERE EXISTS (
-                     SELECT 1 FROM user_ledger d
-                      WHERE d.user_id = l.user_id
-                        AND d.type = :dividendDraw
-                 )
-                 -- And to owners who hold a club RIGHT NOW (Courtney, 2026-11-27). The go-live
-                 -- buyout deletes every club and credits its owner, so without this the board
-                 -- would fill with rich owners showing 0 clubs until they buy a plot and
-                 -- found a new one. Spoof clubs (competition fillers) do not count, the same
-                 -- rule ClubRepository::findByUserIds() applies to the clubs listed.
-                 AND EXISTS (
-                     SELECT 1 FROM club c
-                      WHERE c.user_id = l.user_id
-                        AND c.is_spoof = false
-                 )
-                 ORDER BY l.user_id, l.recorded_at DESC, l.id DESC
-             ) AS latest
-             JOIN \"user\" u ON u.id = latest.user_id
-             ORDER BY latest.balance_after_pence DESC
+                 SELECT l.user_id, SUM(l.amount_pence) AS dividends_pence
+                   FROM user_ledger l
+                  WHERE l.type = :dividendDraw
+                  GROUP BY l.user_id
+             ) AS d
+             JOIN (
+                 SELECT DISTINCT ON (b.user_id)
+                        b.user_id, b.balance_after_pence
+                   FROM user_ledger b
+                  ORDER BY b.user_id, b.recorded_at DESC, b.id DESC
+             ) AS latest ON latest.user_id = d.user_id
+             JOIN \"user\" u ON u.id = d.user_id
+             -- Only owners who hold a club RIGHT NOW (Courtney, 2026-11-27). The go-live buyout
+             -- deletes every club and credits its owner, so without this the board would fill
+             -- with owners showing 0 clubs until they buy a plot and found a new one. Spoof
+             -- clubs (competition fillers) do not count, the same rule
+             -- ClubRepository::findByUserIds() applies to the clubs listed.
+             WHERE EXISTS (
+                 SELECT 1 FROM club c
+                  WHERE c.user_id = d.user_id
+                    AND c.is_spoof = false
+             )
+             ORDER BY d.dividends_pence DESC, latest.balance_after_pence DESC, d.user_id
              LIMIT :limit",
             ['limit' => $limit, 'dividendDraw' => UserLedgerEntryType::DIVIDEND_DRAW->value],
             ['limit' => ParameterType::INTEGER],
@@ -179,6 +178,7 @@ class UserLedgerRepository extends ServiceEntityRepository
                 'ownerAppearance'  => $row['owner_appearance'] !== null
                     ? json_decode((string) $row['owner_appearance'], true)
                     : null,
+                'dividendsPence'   => (int) $row['dividends_pence'],
                 'balancePence'     => (int) $row['balance_pence'],
             ],
             $rows,
