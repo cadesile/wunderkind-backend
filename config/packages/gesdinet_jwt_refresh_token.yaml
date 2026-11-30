@@ -1,6 +1,6 @@
 gesdinet_jwt_refresh_token:
     ttl: 2592000                  # 30 days
-    ttl_update: false             # do not reset TTL on each use
+    ttl_update: true              # sliding expiry: each refresh resets the 30 days (Courtney, 2026-11-30)
     single_use: false             # same refresh token can be used multiple times within TTL
     refresh_token_class: App\Entity\RefreshToken
     token_parameter_name: refresh_token
