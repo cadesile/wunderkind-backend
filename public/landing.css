@@ -2285,6 +2285,9 @@ img[width][height] { height: auto; }
 }
 .ospot-balance-val { font-family: 'Press Start 2P', monospace; color: var(--mint); }
 .ospot-balance-lbl { font-size: 18px; line-height: 1.1; color: var(--text-muted); }
+/* Overall account balance, under the dividends-drawn figure. Secondary: it is not what the board ranks on. */
+.ospot-balance-sub { font-size: 16px; line-height: 1.1; color: var(--text-muted); opacity: 0.85; }
+.ospot-card .ospot-balance-sub { text-align: right; margin-top: -2px; }
 
 /* Explicitly sized so a row does not reflow as the flags decode. Each one
    carries its country name as alt AND title — an 18x13 flag is not reliably

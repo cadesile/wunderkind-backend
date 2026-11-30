@@ -77,8 +77,9 @@ class UserLedgerCrudController extends AbstractCrudController
      * Largest adjustment accepted, in pence. £100,000,000.
      *
      * Not arbitrary caution: for any account that has ever drawn a dividend, this row becomes
-     * their latest ledger row and therefore sets their figure on the PUBLIC landing-page Rich
-     * List (see UserLedgerRepository::findTopOwnersByBalance()). One mis-typed extra zero is a
+     * their latest ledger row and therefore sets the balance shown under their dividends on the
+     * PUBLIC landing-page Rich List (see UserLedgerRepository::findTopOwnersByDividends()). One
+     * mis-typed extra zero is a
      * public incident, and a cap is the only thing between a fat finger and that board.
      */
     public const MAX_ABS_PENCE = 10_000_000_000;

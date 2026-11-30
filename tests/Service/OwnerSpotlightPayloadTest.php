@@ -31,7 +31,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 class OwnerSpotlightPayloadTest extends TestCase
 {
     /**
-     * @param list<array{userId: string, balancePence: int}> $owners
+     * @param list<array{userId: string, dividendsPence: int, balancePence?: int}> $owners
      * @param array<string, array<string, int>>              $facilityLevelsByClub
      *
      * @return array<int, array<string, mixed>>
@@ -39,11 +39,12 @@ class OwnerSpotlightPayloadTest extends TestCase
     private function board(array $owners, array $clubsByOwner = [], array $facilityLevels = [], array $plotsByOwner = [], ?int $now = null): array
     {
         $ledger = $this->createStub(UserLedgerRepository::class);
-        $ledger->method('findTopOwnersByBalance')->willReturn(array_map(
+        $ledger->method('findTopOwnersByDividends')->willReturn(array_map(
             static fn (array $o): array => $o + [
                 'ownerName'        => 'Owner',
                 'ownerNationality' => null,
                 'ownerAppearance'  => null,
+                'balancePence'     => 0,
             ],
             $owners,
         ));
@@ -121,7 +122,7 @@ class OwnerSpotlightPayloadTest extends TestCase
     {
         $id = '0193f2c6-0000-7000-8000-000000000001';
 
-        $board = $this->board([['userId' => $id, 'balancePence' => 5_000_00]]);
+        $board = $this->board([['userId' => $id, 'dividendsPence' => 5_000_00]]);
 
         $this->assertSame(100.0, $board[0]['sharePct']);
     }
@@ -132,8 +133,8 @@ class OwnerSpotlightPayloadTest extends TestCase
         $b = '0193f2c6-0000-7000-8000-00000000000b';
 
         $board = $this->board([
-            ['userId' => $a, 'balancePence' => 1_000_00],
-            ['userId' => $b, 'balancePence' => 250_00],
+            ['userId' => $a, 'dividendsPence' => 1_000_00],
+            ['userId' => $b, 'dividendsPence' => 250_00],
         ]);
 
         // 25% of the leader. Of the board TOTAL it would be 20%, which is the number
@@ -146,9 +147,29 @@ class OwnerSpotlightPayloadTest extends TestCase
     {
         $a = '0193f2c6-0000-7000-8000-00000000000c';
 
-        $board = $this->board([['userId' => $a, 'balancePence' => 0]]);
+        $board = $this->board([['userId' => $a, 'dividendsPence' => 0]]);
 
         $this->assertSame(0.0, $board[0]['sharePct']);
+    }
+
+    /**
+     * The headline figure is dividends drawn; the overall balance rides along beneath it and
+     * never drives the share bar (Courtney, 2026-11-30).
+     */
+    public function testDrawnIsDividendsAndBalanceIsCarriedSeparately(): void
+    {
+        $a = '0193f2c6-0000-7000-8000-0000000000f1';
+        $b = '0193f2c6-0000-7000-8000-0000000000f2';
+
+        $board = $this->board([
+            ['userId' => $a, 'dividendsPence' => 400_00, 'balancePence' => 37_300_000_000],
+            ['userId' => $b, 'dividendsPence' => 100_00, 'balancePence' => 5_00],
+        ]);
+
+        $this->assertSame(400_00, $board[0]['drawnPence']);
+        $this->assertSame(37_300_000_000, $board[0]['balancePence']);
+        $this->assertSame(5_00, $board[1]['balancePence']);
+        $this->assertSame(25.0, $board[1]['sharePct']);
     }
 
     public function testOnlyTheLeaderGetsAStadium(): void
@@ -158,8 +179,8 @@ class OwnerSpotlightPayloadTest extends TestCase
 
         $board = $this->board(
             [
-                ['userId' => $a, 'balancePence' => 900_00],
-                ['userId' => $b, 'balancePence' => 100_00],
+                ['userId' => $a, 'dividendsPence' => 900_00],
+                ['userId' => $b, 'dividendsPence' => 100_00],
             ],
             [$a => ['Leader FC'], $b => ['Runner Up FC']],
             ['Leader FC' => ['north_stand' => 3, 'club_shop' => 2]],
@@ -176,7 +197,7 @@ class OwnerSpotlightPayloadTest extends TestCase
     {
         $a = '0193f2c6-0000-7000-8000-00000000000f';
 
-        $board = $this->board([['userId' => $a, 'balancePence' => 10_00]]);
+        $board = $this->board([['userId' => $a, 'dividendsPence' => 10_00]]);
 
         $this->assertNull($board[0]['stadiumConfig']);
     }
@@ -186,7 +207,7 @@ class OwnerSpotlightPayloadTest extends TestCase
         $now = 1_800_000_000;
 
         $board = $this->board(
-            [['userId' => $a, 'balancePence' => 1_000_00]],
+            [['userId' => $a, 'dividendsPence' => 1_000_00]],
             plotsByOwner: [$a => [[
                 'town' => 'Leeds', 'region' => 'West Yorkshire', 'countryCode' => 'EN',
                 'countryLabel' => 'England', 'clubName' => 'Leeds Rovers',
@@ -204,7 +225,7 @@ class OwnerSpotlightPayloadTest extends TestCase
 
     public function testAnOwnerWithNoPlotsHasAnEmptyList(): void
     {
-        $board = $this->board([['userId' => '0193f2c6-0000-7000-8000-0000000000e2', 'balancePence' => 1]]);
+        $board = $this->board([['userId' => '0193f2c6-0000-7000-8000-0000000000e2', 'dividendsPence' => 1]]);
 
         $this->assertSame(0, $board[0]['plotCount']);
         $this->assertSame([], $board[0]['plots']);
@@ -219,7 +240,7 @@ class OwnerSpotlightPayloadTest extends TestCase
         ];
 
         $board = $this->board(
-            [['userId' => $a, 'balancePence' => 1]],
+            [['userId' => $a, 'dividendsPence' => 1]],
             plotsByOwner: [$a => array_fill(0, OwnerSpotlightService::PLOTS_PER_OWNER + 2, $plot)],
             now: 10,
         );

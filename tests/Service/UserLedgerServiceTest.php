@@ -400,7 +400,7 @@ class UserLedgerServiceTest extends KernelTestCase
     /**
      * The Rich List only lists accounts that have actually drawn a dividend.
      *
-     * findTopOwnersByBalance() backs the landing page's owner board, and its docblock has always
+     * findTopOwnersByDividends() backs the landing page's owner board, and its docblock has always
      * promised "deliberately NOT the same population as every user who owns a club". Once
      * STARTING_GRANT exists, an unfiltered version would put EVERY account on a public board at
      * the grant value — turning a board about achievement into a roster of signups.
@@ -430,7 +430,7 @@ class UserLedgerServiceTest extends KernelTestCase
             'draw-1',
         );
 
-        $listed = array_column($this->userLedgerRepository->findTopOwnersByBalance(50), 'userId');
+        $listed = array_column($this->userLedgerRepository->findTopOwnersByDividends(50), 'userId');
 
         self::assertContains(
             (string) $earnerUser->getId(),
