@@ -181,6 +181,7 @@ framework:
             # the row and the ledger credit is idempotent on that id, so a duplicate dispatch
             # pays once. See src/Message/Club/SellClubMessage.php.
             'App\Message\Club\SellClubMessage': clubsale
+            'App\Message\Club\NotifyOwnerAfterSalesMessage': clubsale
 
 when@test:
     framework:
