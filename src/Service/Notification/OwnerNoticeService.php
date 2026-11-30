@@ -71,28 +71,59 @@ class OwnerNoticeService
      */
     public function defaultsFor(User $user, array $clubs): array
     {
-        $values = [
+        $values = $this->valuesFor($user);
+        $tpl    = self::goLiveTemplate();
+
+        return [
+            'subject'  => $tpl['subject'],
+            'body'     => self::fillWith($values, $tpl['body']),
+            'pushBody' => self::fillWith($values, $tpl['pushBody']),
+            'values'   => $values,
+        ];
+    }
+
+    /**
+     * The go-live notice with its [PLACEHOLDERS] still in place, for the bulk "Sell clubs +
+     * notify" action, which fills each recipient's copy only at send time (after their sales
+     * have credited the ledger).
+     *
+     * @return array{subject: string, body: string, pushBody: string}
+     */
+    public static function goLiveTemplate(): array
+    {
+        return [
+            'subject'  => 'New Era: Land Ownership & Chairman Compensation',
+            'body'     => self::goLiveBody(),
+            'pushBody' => 'Chairman [OWNER_NAME], the Board has credited your owner account. Open Build My Club to claim your ground.',
+        ];
+    }
+
+    /** Substitute this owner's current values (name, club-sale ledger items, balance) into $text. */
+    public function fillFor(User $user, string $text): string
+    {
+        return self::fillWith($this->valuesFor($user), $text);
+    }
+
+    /** @return array<string, array{value: ?string, source: string}> */
+    private function valuesFor(User $user): array
+    {
+        return [
             'OWNER_NAME'                  => $this->ownerName($user),
             'LIST_CLUB_SALE_LEDGER_ITEMS' => $this->clubSaleLedgerItems($user),
             'BALANCE_AMOUNT'              => $this->ownerBalance($user),
         ];
+    }
 
-        $fill = static function (string $text) use ($values): string {
-            foreach ($values as $key => $v) {
-                if ($v['value'] !== null) {
-                    $text = str_replace('[' . $key . ']', $v['value'], $text);
-                }
+    /** @param array<string, array{value: ?string, source: string}> $values */
+    private static function fillWith(array $values, string $text): string
+    {
+        foreach ($values as $key => $v) {
+            if ($v['value'] !== null) {
+                $text = str_replace('[' . $key . ']', $v['value'], $text);
             }
+        }
 
-            return $text;
-        };
-
-        return [
-            'subject'  => 'New Era: Land Ownership & Chairman Compensation',
-            'body'     => $fill(self::goLiveBody()),
-            'pushBody' => $fill('Chairman [OWNER_NAME], the Board has credited your owner account. Open Build My Club to claim your ground.'),
-            'values'   => $values,
-        ];
+        return $text;
     }
 
     /** @return list<string> placeholders like [REWARD_AMOUNT] still present in any of the texts */
