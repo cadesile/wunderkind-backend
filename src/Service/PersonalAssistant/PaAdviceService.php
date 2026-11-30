@@ -23,10 +23,16 @@ use Psr\Log\LoggerInterface;
  * one. A bad request, an unknown PA, an unsupported locale or an unconfigured provider costs
  * the owner nothing.
  *
- * CACHE HITS ARE FREE (2026-11-27). An identical request (PaAdviceCache) returns the stored
- * reply before the cap is consumed, so it never counts toward `paAdviceDailyCallLimit` and is
- * served even to an owner who has hit the cap. A limit of 0 still turns AI wording off
- * entirely, cached replies included.
+ * CACHE HITS DON'T SPEND A PAID CALL (2026-11-27). An identical request (PaAdviceCache) returns
+ * the stored reply before the paid-call cap is consumed, so it never counts toward
+ * `paAdviceDailyCallLimit` or the global cap.
+ *
+ * EVERY REQUEST COUNTS TOWARD THE REQUEST CAP (2026-11-30, before AI wording goes live on prod).
+ * `paAdviceDailyRequestLimit` is spent by every valid request that would reach the AI path,
+ * cached replies included, so one owner can't hammer the endpoint even with repeat requests.
+ * `paAdviceGlobalDailyCallLimit` is the spend ceiling: paid calls across all owners per day.
+ *
+ * Any of the three limits at 0 turns AI wording off entirely, cached replies included.
  */
 final class PaAdviceService
 {
@@ -67,9 +73,19 @@ final class PaAdviceService
             return self::unavailable('not_configured');
         }
 
-        $limit  = $config->getPaAdviceDailyCallLimit();
-        if ($limit <= 0) {
+        $callLimit    = $config->getPaAdviceDailyCallLimit();
+        $requestLimit = $config->getPaAdviceDailyRequestLimit();
+        $globalLimit  = $config->getPaAdviceGlobalDailyCallLimit();
+        if ($callLimit <= 0 || $requestLimit <= 0 || $globalLimit <= 0) {
             return self::unavailable('rate_limited');
+        }
+
+        $userKey = (string) $user->getId();
+
+        // Every request counts here, before the cache, so repeats are capped too.
+        $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::REQUESTS, $userKey, $requestLimit);
+        if ($retryAfter !== null) {
+            return $this->rateLimited($retryAfter, 'requests', $pa->getSlug());
         }
 
         $system   = $this->promptBuilder->system($pa, $request->topic);
@@ -79,9 +95,20 @@ final class PaAdviceService
             return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $cached];
         }
 
-        $retryAfter = $this->rateLimiter->consume((string) $user->getId(), $limit);
+        $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::CALLS, $userKey, $callLimit);
         if ($retryAfter !== null) {
-            return self::unavailable('rate_limited') + ['retryAfterSeconds' => $retryAfter];
+            return $this->rateLimited($retryAfter, 'calls', $pa->getSlug());
+        }
+
+        $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::GLOBAL, PaAdviceRateLimiter::GLOBAL_KEY, $globalLimit);
+        if ($retryAfter !== null) {
+            // Worth a warning: every owner is now on template advice until the window resets.
+            $this->logger->warning('Personal Assistant advice global daily cap reached', [
+                'limit'             => $globalLimit,
+                'retryAfterSeconds' => $retryAfter,
+            ]);
+
+            return $this->rateLimited($retryAfter, 'global', $pa->getSlug());
         }
 
         try {
@@ -115,6 +142,19 @@ final class PaAdviceService
         $this->replyCache->set($cacheKey, $message);
 
         return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $message];
+    }
+
+    /**
+     * Same body shape the app already reads (`rate_limited` + `retryAfterSeconds`), whichever cap
+     * was hit; the app shows the PA's out-of-office message. Which cap is logged, not sent.
+     *
+     * @return array{status: string, reason: string, retryAfterSeconds: int}
+     */
+    private function rateLimited(int $retryAfter, string $cap, string $personality): array
+    {
+        $this->logger->info('Personal Assistant advice rate limited', ['cap' => $cap, 'personality' => $personality]);
+
+        return self::unavailable('rate_limited') + ['retryAfterSeconds' => $retryAfter];
     }
 
     /** @return array{status: string, reason: string} */

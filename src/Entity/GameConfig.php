@@ -600,10 +600,26 @@ class GameConfig
      * (Courtney, 2026-11-27: a backend-configured value). Read on every request, so a change here
      * applies to the next call. 0 turns AI wording off: every call answers `rate_limited` and
      * the app shows its own template advice. Never sent to the app — only the server enforces it.
-     * Default: 20
+     * Default: 5 (was 20 until 2026-11-30, lowered before AI wording went live on prod)
      */
-    #[ORM\Column(type: 'integer', options: ['default' => 20])]
-    private int $paAdviceDailyCallLimit = 20;
+    #[ORM\Column(type: 'integer', options: ['default' => 5])]
+    private int $paAdviceDailyCallLimit = 5;
+
+    /**
+     * Advice requests one owner may make per day, cached replies INCLUDED (Courtney, 2026-11-30:
+     * limit further than the paid-call cap). Every valid request counts. 0 turns AI wording off.
+     * Default: 15
+     */
+    #[ORM\Column(type: 'integer', options: ['default' => 15])]
+    private int $paAdviceDailyRequestLimit = 15;
+
+    /**
+     * Paid AI wording calls across ALL owners per day: the spend ceiling (2026-11-30). When hit,
+     * every owner gets template advice until the window resets. 0 turns AI wording off.
+     * Default: 500
+     */
+    #[ORM\Column(type: 'integer', options: ['default' => 500])]
+    private int $paAdviceGlobalDailyCallLimit = 500;
 
     /**
      * PA cheats (Courtney, 2026-11-27): lets the Personal Assistant pitch sham sponsorship deals,
@@ -897,6 +913,10 @@ class GameConfig
     public function setPaCheatsEnabled(bool $v): void { $this->paCheatsEnabled = $v; }
     public function getPaAdviceDailyCallLimit(): int { return $this->paAdviceDailyCallLimit; }
     public function setPaAdviceDailyCallLimit(int $v): void { $this->paAdviceDailyCallLimit = max(0, $v); }
+    public function getPaAdviceDailyRequestLimit(): int { return $this->paAdviceDailyRequestLimit; }
+    public function setPaAdviceDailyRequestLimit(int $v): void { $this->paAdviceDailyRequestLimit = max(0, $v); }
+    public function getPaAdviceGlobalDailyCallLimit(): int { return $this->paAdviceGlobalDailyCallLimit; }
+    public function setPaAdviceGlobalDailyCallLimit(int $v): void { $this->paAdviceGlobalDailyCallLimit = max(0, $v); }
     public function getPaAdviceTimeoutSeconds(): int { return $this->paAdviceTimeoutSeconds; }
     public function setPaAdviceTimeoutSeconds(int $v): void { $this->paAdviceTimeoutSeconds = max(1, min(30, $v)); }
 

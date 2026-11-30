@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Enum\PersonalAssistantTone;
 use App\Repository\GameConfigRepository;
 use App\Service\PersonalAssistant\PaAdviceGeneratorInterface;
+use App\Service\PersonalAssistant\PaAdviceRateLimiter;
 use App\Service\PersonalAssistant\PaAdviceUnavailableException;
 use App\Tests\Support\FakePaAdviceGenerator;
 use Doctrine\DBAL\Connection;
@@ -35,6 +36,8 @@ final class PersonalAssistantControllerTest extends WebTestCase
     private FakePaAdviceGenerator $generator;
     private string $userId = '';
     private int $savedLimit = 20;
+    private int $savedRequestLimit = 15;
+    private int $savedGlobalLimit = 500;
     private bool $savedCheats = false;
 
     protected function setUp(): void
@@ -46,6 +49,8 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->purge();
         $this->savedLimit = $this->config()->getPaAdviceDailyCallLimit();
         $this->savedCheats = $this->config()->isPaCheatsEnabled();
+        $this->savedRequestLimit = $this->config()->getPaAdviceDailyRequestLimit();
+        $this->savedGlobalLimit = $this->config()->getPaAdviceGlobalDailyCallLimit();
 
         $user = new User(self::EMAIL_PREFIX . bin2hex(random_bytes(5)) . '@test.local');
         $user->setPassword('x');
@@ -63,11 +68,18 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->em->flush();
         $this->userId = (string) $user->getId();
         $this->setLimit(20);
+        // Roomy request and global caps, so only the test that is about them ever hits them.
+        $this->setColumn('pa_advice_daily_request_limit', 100);
+        $this->setColumn('pa_advice_global_daily_call_limit', 1000);
+        $this->resetGlobalWindow();
     }
 
     protected function tearDown(): void
     {
         $this->setLimit($this->savedLimit);
+        $this->setColumn('pa_advice_daily_request_limit', $this->savedRequestLimit);
+        $this->setColumn('pa_advice_global_daily_call_limit', $this->savedGlobalLimit);
+        $this->resetGlobalWindow();
         $this->setCheats($this->savedCheats);
         $this->purge();
         parent::tearDown();
@@ -273,6 +285,74 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertSame('ok', $this->json()['status'] ?? null);
     }
 
+    public function testTheRequestCapCountsCachedRepliesToo(): void
+    {
+        $this->setColumn('pa_advice_daily_request_limit', 3);
+
+        // One paid call, then two cache hits: three requests, the cap.
+        $this->advise();
+        $this->advise();
+        $this->advise();
+        self::assertSame('ok', $this->json()['status'] ?? null);
+        self::assertCount(1, $this->generator->calls);
+
+        // A fourth identical request would be a free cache hit, but the request cap refuses it.
+        $this->advise();
+        $body = $this->json();
+        self::assertSame('rate_limited', $body['reason'] ?? null);
+        self::assertGreaterThan(0, $body['retryAfterSeconds'] ?? 0);
+        self::assertCount(1, $this->generator->calls);
+    }
+
+    public function testBadRequestsDoNotSpendTheRequestCap(): void
+    {
+        $this->setColumn('pa_advice_daily_request_limit', 1);
+
+        $this->advise(['locale' => 'xx']);
+        $this->advise(['personalityId' => self::SLUG_PREFIX . 'inactive']);
+
+        $this->advise();
+        self::assertSame('ok', $this->json()['status'] ?? null);
+    }
+
+    public function testTheGlobalCapIsSharedByEveryOwner(): void
+    {
+        $this->setColumn('pa_advice_global_daily_call_limit', 1);
+
+        $this->advise(self::runway(1));
+        self::assertSame('ok', $this->json()['status'] ?? null);
+
+        // Another owner, with their own per-owner caps untouched, is refused by the shared one.
+        $other = new User(self::EMAIL_PREFIX . bin2hex(random_bytes(5)) . '@test.local');
+        $other->setPassword('x');
+        $this->em->persist($other);
+        $this->em->flush();
+        $this->userId = (string) $other->getId();
+
+        $this->advise(self::runway(2));
+        $body = $this->json();
+        self::assertSame('rate_limited', $body['reason'] ?? null);
+        self::assertGreaterThan(0, $body['retryAfterSeconds'] ?? 0);
+        self::assertCount(1, $this->generator->calls);
+
+        // A cached reply needs no paid call, so the global cap doesn't stop it.
+        $this->advise(self::runway(1));
+        self::assertSame('ok', $this->json()['status'] ?? null);
+    }
+
+    public function testAZeroRequestOrGlobalCapTurnsAiWordingOff(): void
+    {
+        $this->setColumn('pa_advice_daily_request_limit', 0);
+        $this->advise();
+        self::assertSame(['status' => 'unavailable', 'reason' => 'rate_limited'], $this->json());
+
+        $this->setColumn('pa_advice_daily_request_limit', 100);
+        $this->setColumn('pa_advice_global_daily_call_limit', 0);
+        $this->advise();
+        self::assertSame(['status' => 'unavailable', 'reason' => 'rate_limited'], $this->json());
+        self::assertSame([], $this->generator->calls);
+    }
+
     // ── Reply cache ───────────────────────────────────────────────────────
 
     public function testAnIdenticalRequestIsServedFromTheCacheAndCostsNothing(): void
@@ -449,6 +529,18 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $conn = self::getContainer()->get(Connection::class);
         $this->config();
         $conn->executeStatement('UPDATE game_config SET pa_advice_daily_call_limit = ?', [$limit]);
+    }
+
+    private function setColumn(string $column, int $value): void
+    {
+        $conn = self::getContainer()->get(Connection::class);
+        $this->config();
+        $conn->executeStatement(sprintf('UPDATE game_config SET %s = ?', $column), [$value]);
+    }
+
+    private function resetGlobalWindow(): void
+    {
+        self::getContainer()->get(PaAdviceRateLimiter::class)->reset(PaAdviceRateLimiter::GLOBAL, PaAdviceRateLimiter::GLOBAL_KEY);
     }
 
     private function setCheats(bool $on): void
