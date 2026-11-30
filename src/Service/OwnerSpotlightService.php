@@ -24,11 +24,13 @@ use Symfony\Contracts\Cache\ItemInterface;
  * cache WorldOverviewService uses — no entity, no migration, no cron entry to
  * forget to install, and the board is never stale by up to half a cycle.
  *
- * Owners are ranked on their centralized UserLedger balance — money actually
- * drawn out — not on the summed balance of the clubs they own, and not on
- * Club::$totalCareerEarnings, which is being phased out (see that property's
- * own deprecation note). Only owners who hold ledger entries appear at all;
- * an owner who has never drawn a dividend is absent, not listed at zero.
+ * Owners are ranked on the dividends they have drawn (the sum of their
+ * DIVIDEND_DRAW ledger rows, Courtney 2026-11-30) — not on their overall ledger
+ * balance, which also holds club-sale buyouts, grants and sell-backs, not on the
+ * summed balance of the clubs they own, and not on Club::$totalCareerEarnings.
+ * The overall balance is still carried (balancePence) and shown under the
+ * dividends figure. An owner who has never drawn a dividend is absent, not
+ * listed at zero.
  *
  * Consequence worth knowing: the ledger records CLIENT-REPORTED `dividend_draw`
  * entries only. The server-side year-end dividend EconomicService computes is
@@ -38,7 +40,7 @@ use Symfony\Contracts\Cache\ItemInterface;
  *
  * ONLY OWNERS WHO HOLD A CLUB are listed (Courtney, 2026-11-27): the go-live buyout leaves
  * many rich owners with no club until they buy a plot, and a board of "0 clubs" cards reads
- * as broken. The filter is in UserLedgerRepository::findTopOwnersByBalance(), so the board
+ * as broken. The filter is in UserLedgerRepository::findTopOwnersByDividends(), so the board
  * still fills to OWNER_LIMIT from the owners who qualify.
  *
  * Each owner also carries their live plots (RichListPlotService): town, land value,
@@ -53,7 +55,9 @@ class OwnerSpotlightService
      */
     public const TTL = 600;
 
-    private const CACHE_KEY = 'owner_spotlight';
+    // v2: payload gained balancePence and ranks on dividends (2026-11-30); a new key so a
+    // cached v1 board without balancePence is never rendered by the new template.
+    private const CACHE_KEY = 'owner_spotlight_v2';
 
     /**
      * How many owners the board lists.
@@ -89,7 +93,7 @@ class OwnerSpotlightService
     /**
      * @return array<array{
      *     rank: int, ownerName: string, ownerNationality: ?string, ownerCountryCode: ?string,
-     *     ownerAppearance: ?array, drawnPence: int, sharePct: float, clubCount: int,
+     *     ownerAppearance: ?array, drawnPence: int, balancePence: int, sharePct: float, clubCount: int,
      *     stadiumConfig: ?array,
      *     clubs: array<array{name: string, division: string, tier: ?int, countryCode: ?string,
      *         countryLabel: ?string, homeKitConfig: ?array, awayKitConfig: ?array, badgeConfig: ?array}>,
@@ -148,7 +152,7 @@ class OwnerSpotlightService
     /** @return array<array<string, mixed>> */
     private function build(): array
     {
-        $owners = $this->userLedgerRepository->findTopOwnersByBalance(self::OWNER_LIMIT);
+        $owners = $this->userLedgerRepository->findTopOwnersByDividends(self::OWNER_LIMIT);
 
         if ($owners === []) {
             return [];
@@ -169,7 +173,7 @@ class OwnerSpotlightService
         // owner against the richest, so rank 1 is always 100% and the rest read as "how
         // close is anyone to the top". Computed here rather than in the template because
         // the template cannot see owners it is not rendering.
-        $leaderPence = (int) ($owners[0]['balancePence'] ?? 0);
+        $leaderPence = (int) ($owners[0]['dividendsPence'] ?? 0);
 
         $result = [];
         foreach ($owners as $i => $owner) {
@@ -186,12 +190,15 @@ class OwnerSpotlightService
                 'ownerNationality' => $owner['ownerNationality'],
                 'ownerCountryCode' => self::countryCodeForNationality($owner['ownerNationality']),
                 'ownerAppearance'  => $owner['ownerAppearance'],
-                'drawnPence'       => $owner['balancePence'],
+                // Dividends drawn: the ranked figure (Courtney, 2026-11-30).
+                'drawnPence'       => $owner['dividendsPence'],
+                // Overall account balance, shown beneath the dividends figure. Not ranked on.
+                'balancePence'     => $owner['balancePence'],
                 // A leader on zero makes every share meaningless rather than infinite —
                 // the ledger only holds client-reported dividend draws, so an all-zero
                 // board is a real state early on, not a divide-by-zero to guard against.
                 'sharePct'         => $leaderPence > 0
-                    ? round(((int) $owner['balancePence'] / $leaderPence) * 100, 1)
+                    ? round(((int) $owner['dividendsPence'] / $leaderPence) * 100, 1)
                     : 0.0,
                 'clubCount'        => count($allClubs),
                 // Rank 1 only: the leader's card is the one the design draws a stadium on,
