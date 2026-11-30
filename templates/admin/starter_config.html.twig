@@ -178,6 +178,29 @@
                 <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
             </div>
         </div>
+
+        <div class="bmc-setting" data-bmc-setting>
+            <div class="bmc-setting__text">
+                <span class="bmc-setting__label">FUNDING MAXIMUM (× MINIMUM)</span>
+                <span class="bmc-setting__help">
+                    The most an owner may move into a new club at FUND, as a multiple of the app's minimum
+                    (a full season of wages and upkeep plus the squad fee). 2 = double the minimum. 0 = no
+                    ceiling (the whole owner balance). Applied by the app, which is the only side that can
+                    price the minimum.
+                </span>
+                <span class="bmc-setting__hint" data-bmc-hint data-default="Default 2"></span>
+            </div>
+            <div class="bmc-setting__ctl">
+                {% set fundMax = (config.clubFundingMaxMultipleBp / 100) %}
+                <label class="bmc-num bmc-num--60">
+                    <input name="clubFundingMaxMultiple" inputmode="decimal" data-kind="decimal"
+                           value="{{ fundMax }}" data-saved="{{ fundMax }}"
+                           data-min="0" data-max="100" aria-label="Funding maximum multiple">
+                </label>
+                <span class="bmc-unitword" style="width:34px">×</span>
+                <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
+            </div>
+        </div>
     </section>
 
     <div class="bmc-grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
