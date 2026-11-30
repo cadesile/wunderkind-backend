@@ -6,7 +6,8 @@
   Every selected owner with their clubs at the current estimate. Each club amount is editable,
   or set for all at once as a % of estimate. Ticks are per owner and per club. The form posts the
   same batch fields back plus `plan` (JSON built on submit: {userId: {clubId: "amount"}}), which
-  keeps a thousand-club batch under PHP's max_input_vars.
+  keeps a thousand-club batch under PHP's max_input_vars. Per owner the plan is
+  {clubs: {clubId: "amount"}, gift: bool}; gift = "Gift starter balance" (StartingGrantService::giftToMax).
 #}
 
 {% block bmc_title %}SELL CLUBS + NOTIFY{% endblock %}
@@ -49,6 +50,11 @@
                 <button type="button" class="bmc-btn" id="sn-pct-apply"><span>APPLY</span></button>
             </div>
 
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label class="bmc-lbl"><input type="checkbox" id="sn-gift-all"> Gift starter balance to every ticked owner</label>
+                <span class="bmc-note">Tops each account's starting grant up to the max of the range (same as the user page button, once per account). Written before the notice, so it is in their balance and listed in the notice.</span>
+            </div>
+
             <div style="overflow-x:auto">
                 <table class="bmc-minitable" id="sn-table">
                     <thead><tr><th></th><th>Owner / club</th><th class="is-right">Estimate</th><th class="is-right">Pay (£)</th></tr></thead>
@@ -63,7 +69,14 @@
                                 {% if row.notified %}<span class="bmc-note"> · already notified</span>{% endif %}
                                 {% if row.pending > 0 %}<span class="bmc-note"> · {{ row.pending }} sale{{ row.pending == 1 ? '' : 's' }} already queued</span>{% endif %}
                                 {% if row.credited %}<span class="bmc-note"> · has club-sale credit</span>{% endif %}
-                                {% if not row.eligible %}<span class="bmc-note"> · no clubs and no club-sale credit, nothing to notify about</span>{% endif %}
+                                {% if not row.eligible %}<span class="bmc-note"> · no clubs, no club-sale credit and no starter gift due, nothing to notify about</span>{% endif %}
+                                <br>
+                                {% if row.gift > 0 %}
+                                    {% set giftOn = plan is not null and inPlan and (planned[row.id].gift ?? false) %}
+                                    <label class="bmc-note"><input type="checkbox" class="sn-gift-tick" data-gift="{{ row.gift }}" {{ giftOn ? 'checked' }}> Gift starter balance £{{ (row.gift / 100)|number_format(2) }}</label>
+                                {% else %}
+                                    <span class="bmc-note">Starter balance already at max</span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% for club in row.clubs %}
@@ -71,7 +84,7 @@
                                 <td></td>
                                 <td>
                                     {% if club.sale is null %}
-                                        {% set clubOn = plan is not null ? (inPlan and planned[row.id][club.id] is defined) : true %}
+                                        {% set clubOn = plan is not null ? (inPlan and planned[row.id].clubs[club.id] is defined) : true %}
                                         <label><input type="checkbox" class="sn-club-tick" {{ clubOn ? 'checked' }}> {{ club.name }}</label>
                                     {% else %}
                                         {{ club.name }} <span class="bmc-note">· {{ club.sale.status.label }} (£{{ (club.sale.agreedPence / 100)|number_format(2) }})</span>
@@ -80,8 +93,8 @@
                                 <td class="is-right bmc-note">{{ club.estimate is not null ? '£' ~ (club.estimate / 100)|number_format(2) : '' }}</td>
                                 <td class="is-right">
                                     {% if club.sale is null %}
-                                        {% set val = (plan is not null and inPlan and planned[row.id][club.id] is defined) ? planned[row.id][club.id] : (club.estimate / 100)|number_format(2, '.', '') %}
-                                        <span class="bmc-search" style="width:130px;display:inline-block"><input class="bmc-input sn-amount" type="text" inputmode="decimal" value="{{ val }}" style="text-align:right" aria-label="Amount for {{ club.name }}"></span>
+                                        {% set val = (plan is not null and inPlan and planned[row.id].clubs[club.id] is defined) ? planned[row.id].clubs[club.id] : (club.estimate / 100)|number_format(2, '.', '') %}
+                                        <span class="bmc-search" style="width:170px;display:inline-block"><input class="bmc-input sn-amount" type="text" inputmode="decimal" value="{{ val }}" style="text-align:right" aria-label="Amount for {{ club.name }}"></span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -100,7 +113,7 @@
                 <span class="bmc-card__title">Notice</span>
             </header>
             <div class="bmc-card__body">
-                <p class="bmc-note">[OWNER_NAME], [LIST_CLUB_SALE_LEDGER_ITEMS] and [BALANCE_AMOUNT] are filled per owner when their sales are done. Any other [PLACEHOLDER] left in stops that owner's notice.</p>
+                <p class="bmc-note">[OWNER_NAME], [LIST_CLUB_SALE_LEDGER_ITEMS] (club sales and starter gifts) and [BALANCE_AMOUNT] are filled per owner when their sales are done. Any other [PLACEHOLDER] left in stops that owner's notice.</p>
                 <label class="bmc-lbl" for="sn-subject">Subject</label>
                 <span class="bmc-search"><input class="bmc-input" id="sn-subject" name="subject" type="text" value="{{ template.subject }}"></span>
                 <label class="bmc-lbl" for="sn-body">Message</label>
@@ -125,7 +138,8 @@
                     <tbody>
                         <tr><td>Owners notified</td><td class="is-right"><strong id="sn-owners">0</strong></td></tr>
                         <tr><td>Clubs sold and deleted</td><td class="is-right"><strong id="sn-clubs">0</strong></td></tr>
-                        <tr><td>Total paid</td><td class="is-right"><strong id="sn-total">£0.00</strong></td></tr>
+                        <tr><td>Paid for clubs</td><td class="is-right"><strong id="sn-total">£0.00</strong></td></tr>
+                        <tr><td>Starter gifts</td><td class="is-right"><strong id="sn-gifts">£0.00</strong></td></tr>
                     </tbody>
                 </table>
                 <p class="bmc-note" id="sn-bad" hidden>Fix the highlighted amounts first.</p>
@@ -161,11 +175,16 @@
     }
 
     function collect() {
-        var plan = {}, owners = 0, clubs = 0, total = 0, bad = false;
+        var plan = {}, owners = 0, clubs = 0, total = 0, gifts = 0, bad = false;
         form.querySelectorAll('tr.sn-owner').forEach(function (tr) {
             var uid = tr.getAttribute('data-uid');
             var on = tr.querySelector('.sn-owner-tick').checked;
             var entry = {}, credit = tr.getAttribute('data-credited') === '1', n = 0, sub = 0;
+            var giftTick = tr.querySelector('.sn-gift-tick'), gift = 0;
+            if (giftTick) {
+                giftTick.disabled = !on;
+                if (on && giftTick.checked) { gift = parseInt(giftTick.getAttribute('data-gift'), 10) || 0; if (gift > 0) credit = true; }
+            }
             clubsOf(uid).forEach(function (ctr) {
                 var tick = ctr.querySelector('.sn-club-tick'), amt = ctr.querySelector('.sn-amount');
                 if (!tick || !amt) return;
@@ -180,12 +199,13 @@
                 if (p > 0) credit = true;
             });
             if (!on) return;
-            plan[uid] = entry;
-            if (credit) { owners++; clubs += n; total += sub; }
+            plan[uid] = {clubs: entry, gift: gift > 0};
+            if (credit) { owners++; clubs += n; total += sub; gifts += gift; }
         });
         document.getElementById('sn-owners').textContent = owners;
         document.getElementById('sn-clubs').textContent = clubs;
         document.getElementById('sn-total').textContent = money(total);
+        document.getElementById('sn-gifts').textContent = money(gifts);
         document.getElementById('sn-bad').hidden = !bad;
         phrase = 'NOTIFY ' + owners;
         document.getElementById('sn-phrase-text').textContent = phrase;
@@ -203,6 +223,11 @@
             var est = parseInt(ctr.getAttribute('data-est'), 10) || 0;
             amt.value = (Math.round(est * pct / 100) / 100).toFixed(2);
         });
+        collect();
+    });
+
+    document.getElementById('sn-gift-all').addEventListener('change', function (e) {
+        form.querySelectorAll('.sn-gift-tick').forEach(function (t) { if (!t.disabled) t.checked = e.target.checked; });
         collect();
     });
 

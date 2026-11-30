@@ -299,13 +299,23 @@ class OwnerNoticeService
      */
     private function clubSaleLedgerItems(User $user): array
     {
-        $entries = $this->ledgerRepository->findBy(
-            ['user' => $user, 'type' => UserLedgerEntryType::CLUB_SALE],
-            ['occurredAt' => 'ASC'],
+        $entries = array_merge(
+            $this->ledgerRepository->findBy(['user' => $user, 'type' => UserLedgerEntryType::CLUB_SALE]),
+            $this->ledgerRepository->findBy(['user' => $user, 'type' => UserLedgerEntryType::STARTING_GRANT]),
         );
+        usort($entries, static fn ($a, $b): int => $a->getOccurredAt() <=> $b->getOccurredAt());
+
+        // Starter-balance gifts (admin "Gift starter balance", single or bulk) are listed too, so an
+        // owner paid a gift alongside (or instead of) a buyout sees it in the same sentence. Only
+        // gifts: an ordinary sign-up grant is not compensation and is left out.
+        $entries = array_values(array_filter(
+            $entries,
+            static fn ($e): bool => $e->getType() === UserLedgerEntryType::CLUB_SALE
+                || str_ends_with((string) $e->getDescription(), '(gift)'),
+        ));
 
         if ($entries === []) {
-            return ['value' => null, 'source' => 'No club sale in the owner ledger yet'];
+            return ['value' => null, 'source' => 'No club sale or starter gift in the owner ledger yet'];
         }
 
         $salesById = [];
@@ -315,6 +325,10 @@ class OwnerNoticeService
 
         $items = [];
         foreach ($entries as $entry) {
+            if ($entry->getType() === UserLedgerEntryType::STARTING_GRANT) {
+                $items[] = self::money($entry->getAmountPence()) . ' as a starter gift';
+                continue;
+            }
             $sale  = $salesById[(string) $entry->getSourceRef()] ?? null;
             // ClubSaleService's default description is "Club sale — {name}"; keep just the name.
             $label = $sale?->getClubName()
@@ -325,7 +339,7 @@ class OwnerNoticeService
 
         return [
             'value'  => self::joinNames($items),
-            'source' => sprintf('%d club sale ledger item%s', count($items), count($items) === 1 ? '' : 's'),
+            'source' => sprintf('%d club sale / starter gift ledger item%s', count($items), count($items) === 1 ? '' : 's'),
         ];
     }
 
