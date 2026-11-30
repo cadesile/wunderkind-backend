@@ -634,6 +634,9 @@ class LocationController extends AbstractController
                     'landPence'  => $p['landPenceOverride'],
                     'isClaimed'  => $p['isClaimed'],
                     'claimedBy'  => $p['claimedBy'],
+                    // An established club's ground: POST /api/plots/{id}/hold refuses it with
+                    // plot_has_club. Additive; null when the plot is free of NPC clubs.
+                    'npcClub'    => $p['npcClubName'] ?? null,
                 ],
                 $plotRows,
             ),
