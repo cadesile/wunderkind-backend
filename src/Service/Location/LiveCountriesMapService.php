@@ -57,6 +57,67 @@ class LiveCountriesMapService
         return ['grid' => $shapes['grid'], 'countries' => $countries];
     }
 
+    /**
+     * Shapes for the countries that have an owned plot (Courtney, 2026-11-30): the map colours
+     * them and anchors each one's club overlay at the country's centre of mass, as a % of the
+     * map, so the overlay sits on the country it describes. Codes with no shape are left out.
+     *
+     * @param list<string> $codes
+     *
+     * @return array<string, array{fill: string, edge: string, x: float, y: float}>
+     */
+    public function shapesFor(array $codes): array
+    {
+        $shapes = $this->shapes();
+        $out = [];
+        foreach ($codes as $code) {
+            $code = strtoupper($code);
+            $shape = $shapes['countries'][$code] ?? null;
+            if ($shape === null) {
+                continue;
+            }
+            $anchor = self::anchor($shape['fill'], $shapes['grid']);
+            if ($anchor === null) {
+                continue;
+            }
+            $out[$code] = ['fill' => $shape['fill'], 'edge' => $shape['edge']] + $anchor;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The centre of mass of a fill path's cells, in % of the grid. The builder writes one
+     * "M{x} {y}h{w}v1h-{w}z" run per row segment, so each run weighs its width.
+     *
+     * @param array{cols: int, rows: int} $grid
+     *
+     * @return array{x: float, y: float}|null
+     */
+    public static function anchor(string $fill, array $grid): ?array
+    {
+        if (!preg_match_all('/M(\d+) (\d+)h(\d+)/', $fill, $m, PREG_SET_ORDER)) {
+            return null;
+        }
+        $sumX = 0.0;
+        $sumY = 0.0;
+        $cells = 0;
+        foreach ($m as [, $x, $y, $w]) {
+            $w = (int) $w;
+            $sumX += ((int) $x + $w / 2) * $w;
+            $sumY += ((int) $y + 0.5) * $w;
+            $cells += $w;
+        }
+        if ($cells === 0) {
+            return null;
+        }
+
+        return [
+            'x' => round($sumX / $cells / $grid['cols'] * 100, 3),
+            'y' => round($sumY / $cells / $grid['rows'] * 100, 3),
+        ];
+    }
+
     /** @return array{grid: array{cols: int, rows: int}, countries: array<string, array{fill: string, edge: string}>} */
     private function shapes(): array
     {
