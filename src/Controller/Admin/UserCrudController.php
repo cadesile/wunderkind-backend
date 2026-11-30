@@ -70,6 +70,8 @@ class UserCrudController extends AbstractCrudController
         private readonly AccountDeletionService $accountDeletion,
         private readonly AccountDeletionGuard $deletionGuard,
         private readonly \Psr\Log\LoggerInterface $logger,
+        private readonly \App\Service\Club\ClubSaleAuthoriser $saleAuthoriser,
+        private readonly \Symfony\Component\Messenger\MessageBusInterface $bus,
     ) {}
 
     public static function getEntityFqcn(): string
@@ -121,6 +123,11 @@ class UserCrudController extends AbstractCrudController
                 ->createAsBatchAction())
             // Goes to a preview page with a typed confirmation, not a window.confirm():
             // data-bmc-preview tells the selection bar to skip its own prompt.
+            // Preview page with per-club amounts and a typed confirmation (data-bmc-preview).
+            ->addBatchAction(Action::new('sellClubsNotify', 'Sell clubs + notify')
+                ->linkToCrudAction('sellClubsNotify')
+                ->setHtmlAttributes(['data-bmc-preview' => '1'])
+                ->createAsBatchAction())
             ->addBatchAction(Action::new('deleteUsers', 'Delete users + clubs')
                 ->linkToCrudAction('deleteUsers')
                 ->setHtmlAttributes(['data-bmc-preview' => '1'])
@@ -506,6 +513,263 @@ class UserCrudController extends AbstractCrudController
             ],
             'entityIds'    => $batch->getEntityIds(),
         ]);
+    }
+
+    /**
+     * Batch "Sell clubs + notify" (Courtney, 2026-11-30, post-go-live buyouts).
+     *
+     * First POST (from the selection bar) renders a preview: every selected owner with their
+     * clubs at the current estimate, each amount editable (or set for all at once as a % of
+     * estimate), plus the go-live notice with its [PLACEHOLDERS] and channel ticks. Owners who
+     * were already sent a device message with the same subject start unticked.
+     *
+     * The preview posts the same batch fields back with `plan` (JSON: userId => {clubId: amount})
+     * and a typed phrase. Then, all or nothing on the figures:
+     *   - one club_sale row per ticked club (ClubSaleAuthoriser, same as per-row Sell), one flush,
+     *     then one SellClubMessage each — the worker pays "Club sale — name" and scrubs the club;
+     *   - one NotifyOwnerAfterSalesMessage per ticked owner, behind their sales on the same queue.
+     *     It waits for every sale of theirs (new and already queued) to complete, then fills the
+     *     template from the ledger and sends.
+     * An owner with nothing to sell, nothing queued and no club-sale credit is skipped, since
+     * [LIST_CLUB_SALE_LEDGER_ITEMS] could not be filled for them.
+     */
+    #[AdminRoute(path: '/batch/sell-clubs-notify', name: 'batch_sell_clubs_notify', options: ['methods' => ['POST']])]
+    public function sellClubsNotify(BatchActionDto $batch, AdminContext $context): Response
+    {
+        $this->assertBatchToken($batch);
+        $request = $context->getRequest();
+
+        /** @var array<string, User> $selected */
+        $selected = [];
+        foreach ($this->batchSelection->chunks($batch, $request, $this->matchingQuery($context)) as $chunk) {
+            foreach ($chunk as $user) {
+                $selected[$user->getId()->toRfc4122()] = $user;
+            }
+        }
+
+        $template = \App\Service\Notification\OwnerNoticeService::goLiveTemplate();
+
+        // Clubs of every selected owner, in one query per 1,000 owners.
+        /** @var array<string, list<Club>> $clubsByUser */
+        $clubsByUser = [];
+        $allClubIds  = [];
+        foreach (array_chunk(array_values($selected), 1000) as $chunk) {
+            $clubs = $this->em->createQuery('SELECT c FROM App\Entity\Club c WHERE c.user IN (:users) ORDER BY c.createdAt ASC')
+                ->setParameter('users', $chunk)->getResult();
+            foreach ($clubs as $club) {
+                $clubsByUser[$club->getUser()->getId()->toRfc4122()][] = $club;
+                $allClubIds[] = (string) $club->getId();
+            }
+        }
+
+        $liveSales = [];
+        foreach (array_chunk($allClubIds, 1000) as $ids) {
+            $liveSales += $this->saleRepository->findLiveForClubs($ids);
+        }
+
+        // Pending sales queued earlier (e.g. by hand): the notice must wait for those too.
+        $pendingByUser  = [];
+        $hasCreditUsers = [];
+        $notifiedUsers  = [];
+        foreach (array_chunk(array_values($selected), 1000) as $chunk) {
+            foreach ($this->em->createQuery('SELECT s FROM App\Entity\Club\ClubSale s WHERE s.user IN (:users) AND s.status = :pending')
+                ->setParameter('users', $chunk)->setParameter('pending', \App\Enum\Club\ClubSaleStatus::PENDING)->getResult() as $sale) {
+                $pendingByUser[$sale->getUser()->getId()->toRfc4122()][] = (string) $sale->getId();
+            }
+            foreach ($this->em->createQuery('SELECT DISTINCT IDENTITY(l.user) AS uid FROM App\Entity\UserLedger l WHERE l.user IN (:users) AND l.type = :t')
+                ->setParameter('users', $chunk)->setParameter('t', \App\Enum\UserLedgerEntryType::CLUB_SALE)->getArrayResult() as $row) {
+                $hasCreditUsers[(string) $row['uid']] = true;
+            }
+            foreach ($this->em->createQuery('SELECT DISTINCT IDENTITY(m.targetUser) AS uid FROM App\Entity\AdminMessage m WHERE m.targetUser IN (:users) AND m.title = :title')
+                ->setParameter('users', $chunk)->setParameter('title', mb_substr($template['subject'], 0, 150))->getArrayResult() as $row) {
+                $notifiedUsers[(string) $row['uid']] = true;
+            }
+        }
+
+        $error = null;
+        $plan  = null;
+
+        if (null !== $request->request->get('confirmPhrase')) {
+            $plan = json_decode((string) $request->request->get('plan', ''), true);
+            $subject  = trim((string) $request->request->get('subject'));
+            $body     = trim((string) $request->request->get('body'));
+            $pushBody = trim((string) $request->request->get('push_body'));
+            $sendEmail  = $request->request->getBoolean('send_email');
+            $sendDevice = $request->request->getBoolean('send_device');
+            $sendPush   = $sendDevice && $request->request->getBoolean('send_push');
+
+            $toSell   = [];
+            $toNotify = [];
+            $skipped  = [];
+            $problems = [];
+
+            if (!\is_array($plan) || [] === $plan) {
+                $problems[] = 'no owners were ticked';
+            }
+            if ('' === $subject || '' === $body) {
+                $problems[] = 'subject and message are both required';
+            }
+            if (!$sendEmail && !$sendDevice) {
+                $problems[] = 'tick email or device message';
+            }
+            if ($sendPush && '' === $pushBody) {
+                $problems[] = 'push is on but the push text is empty';
+            }
+
+            foreach (\is_array($plan) ? $plan : [] as $uid => $clubAmounts) {
+                $user = $selected[(string) $uid] ?? null;
+                if (null === $user || !\is_array($clubAmounts)) {
+                    $problems[] = 'the selection changed since the preview (reload it)';
+                    break;
+                }
+                $owned = [];
+                foreach ($clubsByUser[(string) $uid] ?? [] as $club) {
+                    $owned[(string) $club->getId()] = $club;
+                }
+                $sales = [];
+                foreach ($clubAmounts as $clubId => $amount) {
+                    $club = $owned[(string) $clubId] ?? null;
+                    if (null === $club) {
+                        $problems[] = sprintf('a club for %s is no longer on the account (reload)', $user->getEmail());
+                        continue;
+                    }
+                    if (isset($liveSales[(string) $clubId])) {
+                        continue; // already queued or sold; its pending id is waited on below
+                    }
+                    $pence = \App\Service\Admin\MoneyInput::toPence(\is_scalar($amount) ? (string) $amount : null);
+                    if (null === $pence || $pence < 0) {
+                        $problems[] = sprintf('could not read the amount for %s', $club->getName());
+                        continue;
+                    }
+                    $sales[] = [$club, $pence];
+                }
+
+                $willHaveCredit = isset($hasCreditUsers[(string) $uid])
+                    || [] !== ($pendingByUser[(string) $uid] ?? [])
+                    || [] !== array_filter($sales, static fn (array $s): bool => $s[1] > 0);
+
+                if (!$willHaveCredit) {
+                    $skipped[] = $user->getEmail();
+                    continue;
+                }
+
+                array_push($toSell, ...$sales);
+                $toNotify[(string) $uid] = [$user, $sales];
+            }
+
+            if ([] === $problems && trim((string) $request->request->get('confirmPhrase')) !== self::sellNotifyPhrase(\count($toNotify))) {
+                $problems[] = sprintf('type %s exactly to confirm', self::sellNotifyPhrase(\count($toNotify)));
+            }
+
+            if ([] === $problems && [] === $toNotify) {
+                $problems[] = 'no ticked owner has anything to be paid or notified about';
+            }
+
+            if ([] === $problems) {
+                $admin   = $this->getUser();
+                $admin   = $admin instanceof \App\Entity\Admin ? $admin : null;
+                $saleIds = [];
+                $total   = 0;
+
+                foreach ($toNotify as $uid => [$user, $sales]) {
+                    foreach ($sales as [$club, $pence]) {
+                        $sale = $this->saleAuthoriser->authorise($club, $pence, null, $admin);
+                        $saleIds[$uid][] = $sale;
+                        $total += $pence;
+                    }
+                }
+
+                $this->em->flush();
+
+                $sold = 0;
+                foreach ($toNotify as $uid => $_) {
+                    $ids = $pendingByUser[$uid] ?? [];
+                    foreach ($saleIds[$uid] ?? [] as $sale) {
+                        $this->bus->dispatch(new \App\Message\Club\SellClubMessage((string) $sale->getId()));
+                        $ids[] = (string) $sale->getId();
+                        ++$sold;
+                    }
+                    $this->bus->dispatch(new \App\Message\Club\NotifyOwnerAfterSalesMessage(
+                        $uid, $ids, $subject, $body, $pushBody, $sendEmail, $sendDevice, $sendPush,
+                        \App\Enum\MessageDisplayType::MODAL_BLOCKING->value,
+                        $admin !== null ? (string) $admin->getId() : null,
+                    ));
+                }
+
+                $this->logger->notice('Admin batch sell clubs + notify', [
+                    'admin'  => $admin?->getEmail(),
+                    'owners' => \count($toNotify),
+                    'sales'  => $sold,
+                    'pence'  => $total,
+                ]);
+
+                return $this->backToReferrer($context, 'success', sprintf(
+                    'Queued %d club %s (£%s) and %d %s. Clubs are paid and deleted as the worker runs; each notice goes once that owner\'s sales are done.%s',
+                    $sold, 1 === $sold ? 'sale' : 'sales', number_format($total / 100, 2),
+                    \count($toNotify), 1 === \count($toNotify) ? 'notice' : 'notices',
+                    [] === $skipped ? '' : ' Skipped (nothing to pay or notify): ' . implode(', ', \array_slice($skipped, 0, 20)) . (\count($skipped) > 20 ? '…' : '') . '.',
+                ));
+            }
+
+            $error = 'Nothing was queued: ' . implode('; ', array_unique($problems)) . '.';
+            $template = ['subject' => $subject, 'body' => $body, 'pushBody' => $pushBody];
+        }
+
+        $rows = [];
+        foreach ($selected as $uid => $user) {
+            $clubRows = [];
+            foreach ($clubsByUser[$uid] ?? [] as $club) {
+                $cid  = (string) $club->getId();
+                $sale = $liveSales[$cid] ?? null;
+                $clubRows[] = [
+                    'id'       => $cid,
+                    'name'     => $club->getName(),
+                    'estimate' => null === $sale ? (int) $this->saleValuation->breakdown($club)['estimatePence'] : null,
+                    'sale'     => $sale,
+                ];
+            }
+            $sellable = array_filter($clubRows, static fn (array $c): bool => null === $c['sale']);
+            $rows[] = [
+                'id'        => $uid,
+                'user'      => $user,
+                'clubs'     => $clubRows,
+                'pending'   => \count($pendingByUser[$uid] ?? []),
+                'credited'  => isset($hasCreditUsers[$uid]),
+                'notified'  => isset($notifiedUsers[$uid]),
+                'eligible'  => [] !== $sellable || isset($hasCreditUsers[$uid]) || [] !== ($pendingByUser[$uid] ?? []),
+            ];
+        }
+
+        $referrer = (string) $request->request->get('referrer', '');
+
+        return $this->render('admin/user_batch_sell_notify.html.twig', [
+            'bmcGroup'    => 'Accounts',
+            'bmcDomain'   => 'people',
+            'rows'        => $rows,
+            'template'    => $template,
+            'error'       => $error,
+            // On a refused confirm, the operator's own ticks and figures are put back.
+            'plan'        => \is_array($plan) ? $plan : null,
+            'actionUrl'   => $request->getRequestUri(),
+            'backUrl'     => '' !== $referrer ? $referrer : $this->container
+                ->get(\EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface::class)
+                ->setAction(Action::INDEX)->generateUrl(),
+            'batchFields' => [
+                'batchActionName'      => $batch->getName(),
+                'entityFqcn'           => $batch->getEntityFqcn(),
+                'batchActionCsrfToken' => $batch->getCsrfToken(),
+                'batchActionUrl'       => (string) $request->request->get('batchActionUrl', ''),
+                'allMatching'          => $this->batchSelection->isAllMatching($request) ? '1' : '0',
+                'referrer'             => $referrer,
+            ],
+            'entityIds'   => $batch->getEntityIds(),
+        ]);
+    }
+
+    /** What the operator types to confirm the bulk sale, e.g. "NOTIFY 37". */
+    public static function sellNotifyPhrase(int $owners): string
+    {
+        return 'NOTIFY ' . $owners;
     }
 
     /** What the operator types to confirm, e.g. "DELETE 37". */

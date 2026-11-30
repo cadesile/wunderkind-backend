@@ -12,6 +12,7 @@ use App\Message\Club\SellClubMessage;
 use App\Repository\Club\ClubSaleRepository;
 use App\Repository\ClubRepository;
 use App\Service\Admin\MoneyInput;
+use App\Service\Club\ClubSaleAuthoriser;
 use App\Service\Club\ClubSaleValuationService;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -54,6 +55,7 @@ class ClubSaleAdminController extends AbstractController
         private readonly CsrfTokenManagerInterface $csrf,
         private readonly AdminUrlGenerator         $adminUrlGenerator,
         private readonly ClubRepository            $clubRepository,
+        private readonly ClubSaleAuthoriser        $authoriser,
     ) {}
 
     /**
@@ -283,29 +285,11 @@ class ClubSaleAdminController extends AbstractController
         return $backToUser;
     }
 
-    /**
-     * Persist (not flush) one authorised sale. The working is recomputed here, never taken from
-     * the form — see sell().
-     */
+    /** Persist (not flush) one authorised sale. See ClubSaleAuthoriser. */
     private function recordSale(Club $club, int $agreedPence, ?string $ledgerNote): ClubSale
     {
-        $breakdown = $this->valuation->breakdown($club);
-        $admin     = $this->getUser();
+        $admin = $this->getUser();
 
-        $sale = new ClubSale(
-            $club->getUser(),
-            (string) $club->getId(),
-            $club->getName(),
-            (int) $breakdown['estimatePence'],
-            $agreedPence,
-            $breakdown,
-            $ledgerNote,
-            $admin instanceof Admin ? (string) $admin->getId() : null,
-            $admin instanceof Admin ? $admin->getEmail() : null,
-        );
-
-        $this->em->persist($sale);
-
-        return $sale;
+        return $this->authoriser->authorise($club, $agreedPence, $ledgerNote, $admin instanceof Admin ? $admin : null);
     }
 }

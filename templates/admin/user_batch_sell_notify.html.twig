@@ -1,0 +1,221 @@
+{% extends 'admin/bmc_page.html.twig' %}
+{#
+  Preview + typed confirmation for the Users list's "Sell clubs + notify" batch action
+  (UserCrudController::sellClubsNotify).
+
+  Every selected owner with their clubs at the current estimate. Each club amount is editable,
+  or set for all at once as a % of estimate. Ticks are per owner and per club. The form posts the
+  same batch fields back plus `plan` (JSON built on submit: {userId: {clubId: "amount"}}), which
+  keeps a thousand-club batch under PHP's max_input_vars.
+#}
+
+{% block bmc_title %}SELL CLUBS + NOTIFY{% endblock %}
+
+{% block bmc_body %}
+{% set planned = plan ?? {} %}
+<form method="post" action="{{ actionUrl }}" id="sn-form">
+    {% for name, value in batchFields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    {% for id in entityIds %}
+        <input type="hidden" name="batchActionEntityIds[]" value="{{ id }}">
+    {% endfor %}
+    <input type="hidden" name="plan" id="sn-plan" value="">
+
+<div class="bmc-grid">
+    <section class="bmc-card" data-domain="people">
+        <header class="bmc-card__head">
+            <i data-lucide="hand-coins"></i>
+            <span class="bmc-card__title">Owners and clubs</span>
+            <span class="bmc-card__meta">{{ rows|length|number_format }} selected</span>
+        </header>
+        <div class="bmc-card__body">
+            {% if error %}
+                <div class="bmc-danger">
+                    <i data-lucide="triangle-alert"></i>
+                    <div class="bmc-danger__text">
+                        <span class="bmc-lbl bmc-lbl--ink">Not queued</span>
+                        <span class="bmc-note">{{ error }}</span>
+                    </div>
+                </div>
+            {% endif %}
+
+            <p class="bmc-note">Each ticked club is credited to its owner as a "Club sale" ledger entry and then permanently deleted with all its history, a few per minute as the worker runs. Each ticked owner's notice goes out once all their sales are done, filled from their ledger. Owners already sent this notice start unticked.</p>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label class="bmc-lbl" for="sn-pct">Set every ticked amount to</label>
+                <span class="bmc-search" style="width:90px"><input class="bmc-input" id="sn-pct" type="text" inputmode="decimal" value="100"></span>
+                <span class="bmc-lbl">% of estimate</span>
+                <button type="button" class="bmc-btn" id="sn-pct-apply"><span>APPLY</span></button>
+            </div>
+
+            <div style="overflow-x:auto">
+                <table class="bmc-minitable" id="sn-table">
+                    <thead><tr><th></th><th>Owner / club</th><th class="is-right">Estimate</th><th class="is-right">Pay (£)</th></tr></thead>
+                    <tbody>
+                    {% for row in rows %}
+                        {% set inPlan = planned[row.id] is defined %}
+                        {% set ownerOn = plan is not null ? inPlan : (row.eligible and not row.notified) %}
+                        <tr class="sn-owner" data-uid="{{ row.id }}" data-credited="{{ row.credited or row.pending > 0 ? 1 : 0 }}">
+                            <td><input type="checkbox" class="sn-owner-tick" {{ ownerOn ? 'checked' }} {{ row.eligible ? '' : 'disabled' }} aria-label="Include {{ row.user.email }}"></td>
+                            <td colspan="3">
+                                <strong>{{ row.user.name|default('—') }}</strong> <span class="bmc-note">{{ row.user.email }}</span>
+                                {% if row.notified %}<span class="bmc-note"> · already notified</span>{% endif %}
+                                {% if row.pending > 0 %}<span class="bmc-note"> · {{ row.pending }} sale{{ row.pending == 1 ? '' : 's' }} already queued</span>{% endif %}
+                                {% if row.credited %}<span class="bmc-note"> · has club-sale credit</span>{% endif %}
+                                {% if not row.eligible %}<span class="bmc-note"> · no clubs and no club-sale credit, nothing to notify about</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% for club in row.clubs %}
+                            <tr class="sn-club" data-uid="{{ row.id }}" data-cid="{{ club.id }}" data-est="{{ club.estimate ?? 0 }}">
+                                <td></td>
+                                <td>
+                                    {% if club.sale is null %}
+                                        {% set clubOn = plan is not null ? (inPlan and planned[row.id][club.id] is defined) : true %}
+                                        <label><input type="checkbox" class="sn-club-tick" {{ clubOn ? 'checked' }}> {{ club.name }}</label>
+                                    {% else %}
+                                        {{ club.name }} <span class="bmc-note">· {{ club.sale.status.label }} (£{{ (club.sale.agreedPence / 100)|number_format(2) }})</span>
+                                    {% endif %}
+                                </td>
+                                <td class="is-right bmc-note">{{ club.estimate is not null ? '£' ~ (club.estimate / 100)|number_format(2) : '' }}</td>
+                                <td class="is-right">
+                                    {% if club.sale is null %}
+                                        {% set val = (plan is not null and inPlan and planned[row.id][club.id] is defined) ? planned[row.id][club.id] : (club.estimate / 100)|number_format(2, '.', '') %}
+                                        <span class="bmc-search" style="width:130px;display:inline-block"><input class="bmc-input sn-amount" type="text" inputmode="decimal" value="{{ val }}" style="text-align:right" aria-label="Amount for {{ club.name }}"></span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+        <section class="bmc-card" data-domain="people">
+            <header class="bmc-card__head">
+                <i data-lucide="mail"></i>
+                <span class="bmc-card__title">Notice</span>
+            </header>
+            <div class="bmc-card__body">
+                <p class="bmc-note">[OWNER_NAME], [LIST_CLUB_SALE_LEDGER_ITEMS] and [BALANCE_AMOUNT] are filled per owner when their sales are done. Any other [PLACEHOLDER] left in stops that owner's notice.</p>
+                <label class="bmc-lbl" for="sn-subject">Subject</label>
+                <span class="bmc-search"><input class="bmc-input" id="sn-subject" name="subject" type="text" value="{{ template.subject }}"></span>
+                <label class="bmc-lbl" for="sn-body">Message</label>
+                <textarea class="bmc-input" id="sn-body" name="body" rows="14" style="width:100%;font-family:monospace;white-space:pre-wrap">{{ template.body }}</textarea>
+                <label class="bmc-lbl" for="sn-push">Push text</label>
+                <textarea class="bmc-input" id="sn-push" name="push_body" rows="3" maxlength="240" style="width:100%">{{ template.pushBody }}</textarea>
+                <div style="display:flex;gap:16px;flex-wrap:wrap">
+                    <label class="bmc-lbl"><input type="checkbox" name="send_email" value="1" checked> Email</label>
+                    <label class="bmc-lbl"><input type="checkbox" name="send_device" value="1" checked> Device message</label>
+                    <label class="bmc-lbl"><input type="checkbox" name="send_push" value="1" checked> Push</label>
+                </div>
+            </div>
+        </section>
+
+        <section class="bmc-card" data-domain="people">
+            <header class="bmc-card__head">
+                <i data-lucide="check"></i>
+                <span class="bmc-card__title">Confirm</span>
+            </header>
+            <div class="bmc-card__body">
+                <table class="bmc-minitable">
+                    <tbody>
+                        <tr><td>Owners notified</td><td class="is-right"><strong id="sn-owners">0</strong></td></tr>
+                        <tr><td>Clubs sold and deleted</td><td class="is-right"><strong id="sn-clubs">0</strong></td></tr>
+                        <tr><td>Total paid</td><td class="is-right"><strong id="sn-total">£0.00</strong></td></tr>
+                    </tbody>
+                </table>
+                <p class="bmc-note" id="sn-bad" hidden>Fix the highlighted amounts first.</p>
+                <label class="bmc-lbl" for="sn-phrase">Type <strong class="bmc-lbl--ink" id="sn-phrase-text">NOTIFY 0</strong> to confirm</label>
+                <span class="bmc-search"><input class="bmc-input" id="sn-phrase" name="confirmPhrase" type="text" autocomplete="off" spellcheck="false"></span>
+                <div style="display:flex;gap:8px;justify-content:flex-end">
+                    <a class="bmc-btn" href="{{ backUrl }}"><span>CANCEL</span></a>
+                    <button type="submit" class="bmc-btn bmc-btn--red" id="sn-go" disabled><span>SELL + NOTIFY</span></button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+</form>
+
+<script>
+(function () {
+    var form = document.getElementById('sn-form');
+    if (!form) return;
+    var go = document.getElementById('sn-go'), phraseIn = document.getElementById('sn-phrase');
+    var phrase = 'NOTIFY 0', valid = false;
+
+    function toPence(raw) {
+        var s = String(raw || '').replace(/,/g, '').trim();
+        if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+        return Math.round(parseFloat(s) * 100);
+    }
+    function money(p) {
+        return '£' + (p / 100).toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    function clubsOf(uid) {
+        return form.querySelectorAll('tr.sn-club[data-uid="' + uid + '"]');
+    }
+
+    function collect() {
+        var plan = {}, owners = 0, clubs = 0, total = 0, bad = false;
+        form.querySelectorAll('tr.sn-owner').forEach(function (tr) {
+            var uid = tr.getAttribute('data-uid');
+            var on = tr.querySelector('.sn-owner-tick').checked;
+            var entry = {}, credit = tr.getAttribute('data-credited') === '1', n = 0, sub = 0;
+            clubsOf(uid).forEach(function (ctr) {
+                var tick = ctr.querySelector('.sn-club-tick'), amt = ctr.querySelector('.sn-amount');
+                if (!tick || !amt) return;
+                tick.disabled = !on;
+                amt.disabled = !on || !tick.checked;
+                amt.style.outline = '';
+                if (!on || !tick.checked) return;
+                var p = toPence(amt.value);
+                if (p === null) { bad = true; amt.style.outline = '2px solid #e5484d'; return; }
+                entry[ctr.getAttribute('data-cid')] = amt.value.trim();
+                n++; sub += p;
+                if (p > 0) credit = true;
+            });
+            if (!on) return;
+            plan[uid] = entry;
+            if (credit) { owners++; clubs += n; total += sub; }
+        });
+        document.getElementById('sn-owners').textContent = owners;
+        document.getElementById('sn-clubs').textContent = clubs;
+        document.getElementById('sn-total').textContent = money(total);
+        document.getElementById('sn-bad').hidden = !bad;
+        phrase = 'NOTIFY ' + owners;
+        document.getElementById('sn-phrase-text').textContent = phrase;
+        valid = !bad && owners > 0;
+        go.disabled = !valid || phraseIn.value.trim() !== phrase;
+        return plan;
+    }
+
+    document.getElementById('sn-pct-apply').addEventListener('click', function () {
+        var pct = parseFloat(String(document.getElementById('sn-pct').value).replace(/[%\s]/g, ''));
+        if (!(pct >= 0)) return;
+        form.querySelectorAll('tr.sn-club').forEach(function (ctr) {
+            var amt = ctr.querySelector('.sn-amount');
+            if (!amt || amt.disabled) return;
+            var est = parseInt(ctr.getAttribute('data-est'), 10) || 0;
+            amt.value = (Math.round(est * pct / 100) / 100).toFixed(2);
+        });
+        collect();
+    });
+
+    form.addEventListener('input', collect);
+    form.addEventListener('change', collect);
+    form.addEventListener('submit', function (e) {
+        var plan = collect();
+        if (!valid || phraseIn.value.trim() !== phrase) { e.preventDefault(); return; }
+        document.getElementById('sn-plan').value = JSON.stringify(plan);
+        go.disabled = true;
+        go.querySelector('span').textContent = 'QUEUEING…';
+    });
+    collect();
+}());
+</script>
+{% endblock %}
