@@ -580,6 +580,10 @@ class UserCrudController extends AbstractCrudController
                 ->setParameter('users', $chunk)->setParameter('t', \App\Enum\UserLedgerEntryType::CLUB_SALE)->getArrayResult() as $row) {
                 $hasCreditUsers[(string) $row['uid']] = true;
             }
+            foreach ($this->em->createQuery("SELECT DISTINCT IDENTITY(l.user) AS uid FROM App\\Entity\\UserLedger l WHERE l.user IN (:users) AND l.type = :t AND l.description LIKE '%(gift)'")
+                ->setParameter('users', $chunk)->setParameter('t', \App\Enum\UserLedgerEntryType::STARTING_GRANT)->getArrayResult() as $row) {
+                $hasCreditUsers[(string) $row['uid']] = true;
+            }
             foreach ($this->em->createQuery('SELECT DISTINCT IDENTITY(m.targetUser) AS uid FROM App\Entity\AdminMessage m WHERE m.targetUser IN (:users) AND m.title = :title')
                 ->setParameter('users', $chunk)->setParameter('title', mb_substr($template['subject'], 0, 150))->getArrayResult() as $row) {
                 $notifiedUsers[(string) $row['uid']] = true;
@@ -588,6 +592,12 @@ class UserCrudController extends AbstractCrudController
 
         $error = null;
         $plan  = null;
+
+        /** @var array<string, int> $giftByUser what "Gift starter balance" would pay each owner now */
+        $giftByUser = [];
+        foreach ($selected as $uid => $user) {
+            $giftByUser[$uid] = $this->startingGrant->giftPreview($user)['giftPence'];
+        }
 
         if (null !== $request->request->get('confirmPhrase')) {
             $plan = json_decode((string) $request->request->get('plan', ''), true);
@@ -616,8 +626,10 @@ class UserCrudController extends AbstractCrudController
                 $problems[] = 'push is on but the push text is empty';
             }
 
-            foreach (\is_array($plan) ? $plan : [] as $uid => $clubAmounts) {
+            foreach (\is_array($plan) ? $plan : [] as $uid => $ownerPlan) {
                 $user = $selected[(string) $uid] ?? null;
+                $clubAmounts = \is_array($ownerPlan) ? ($ownerPlan['clubs'] ?? []) : null;
+                $gift = \is_array($ownerPlan) && !empty($ownerPlan['gift']) ? ($giftByUser[(string) $uid] ?? 0) : 0;
                 if (null === $user || !\is_array($clubAmounts)) {
                     $problems[] = 'the selection changed since the preview (reload it)';
                     break;
@@ -646,6 +658,7 @@ class UserCrudController extends AbstractCrudController
 
                 $willHaveCredit = isset($hasCreditUsers[(string) $uid])
                     || [] !== ($pendingByUser[(string) $uid] ?? [])
+                    || $gift > 0
                     || [] !== array_filter($sales, static fn (array $s): bool => $s[1] > 0);
 
                 if (!$willHaveCredit) {
@@ -654,7 +667,7 @@ class UserCrudController extends AbstractCrudController
                 }
 
                 array_push($toSell, ...$sales);
-                $toNotify[(string) $uid] = [$user, $sales];
+                $toNotify[(string) $uid] = [$user, $sales, $gift > 0];
             }
 
             if ([] === $problems && trim((string) $request->request->get('confirmPhrase')) !== self::sellNotifyPhrase(\count($toNotify))) {
@@ -671,7 +684,7 @@ class UserCrudController extends AbstractCrudController
                 $saleIds = [];
                 $total   = 0;
 
-                foreach ($toNotify as $uid => [$user, $sales]) {
+                foreach ($toNotify as $uid => [$user, $sales, $_gift]) {
                     foreach ($sales as [$club, $pence]) {
                         $sale = $this->saleAuthoriser->authorise($club, $pence, null, $admin);
                         $saleIds[$uid][] = $sale;
@@ -680,6 +693,21 @@ class UserCrudController extends AbstractCrudController
                 }
 
                 $this->em->flush();
+
+                // Starter gifts are written now, before any notice is queued, so they are already
+                // in the ledger when the notice fills [LIST_CLUB_SALE_LEDGER_ITEMS] and
+                // [BALANCE_AMOUNT]. giftToMax() is idempotent per account.
+                $gifted = 0;
+                $giftPence = 0;
+                foreach ($toNotify as $uid => [$user, $_sales, $wantsGift]) {
+                    if ($wantsGift) {
+                        $entry = $this->startingGrant->giftToMax($user);
+                        if (null !== $entry) {
+                            ++$gifted;
+                            $giftPence += $entry->getAmountPence();
+                        }
+                    }
+                }
 
                 $sold = 0;
                 foreach ($toNotify as $uid => $_) {
@@ -701,12 +729,14 @@ class UserCrudController extends AbstractCrudController
                     'owners' => \count($toNotify),
                     'sales'  => $sold,
                     'pence'  => $total,
+                    'gifts'  => $gifted,
+                    'giftPence' => $giftPence,
                 ]);
 
                 return $this->backToReferrer($context, 'success', sprintf(
                     'Queued %d club %s (£%s) and %d %s. Clubs are paid and deleted as the worker runs; each notice goes once that owner\'s sales are done.%s',
                     $sold, 1 === $sold ? 'sale' : 'sales', number_format($total / 100, 2),
-                    \count($toNotify), 1 === \count($toNotify) ? 'notice' : 'notices',
+                    \count($toNotify), (1 === \count($toNotify) ? 'notice' : 'notices') . ($gifted > 0 ? sprintf(', gifted £%s starter balance to %d %s', number_format($giftPence / 100, 2), $gifted, 1 === $gifted ? 'owner' : 'owners') : ''),
                     [] === $skipped ? '' : ' Skipped (nothing to pay or notify): ' . implode(', ', \array_slice($skipped, 0, 20)) . (\count($skipped) > 20 ? '…' : '') . '.',
                 ));
             }
@@ -736,7 +766,8 @@ class UserCrudController extends AbstractCrudController
                 'pending'   => \count($pendingByUser[$uid] ?? []),
                 'credited'  => isset($hasCreditUsers[$uid]),
                 'notified'  => isset($notifiedUsers[$uid]),
-                'eligible'  => [] !== $sellable || isset($hasCreditUsers[$uid]) || [] !== ($pendingByUser[$uid] ?? []),
+                'gift'      => $giftByUser[$uid] ?? 0,
+                'eligible'  => [] !== $sellable || isset($hasCreditUsers[$uid]) || [] !== ($pendingByUser[$uid] ?? []) || ($giftByUser[$uid] ?? 0) > 0,
             ];
         }
 
