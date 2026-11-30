@@ -9,35 +9,56 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 
 /**
- * The per-owner daily cap on paid AI wording calls.
+ * The daily caps on Personal Assistant advice.
  *
- * THE LIMIT IS READ ON EVERY CALL (Courtney, 2026-11-27: a backend-configured value), which is
+ * THE LIMITS ARE READ ON EVERY CALL (Courtney, 2026-11-27: backend-configured values), which is
  * why this builds its factory per call instead of using a `framework.rate_limiter` block: that
  * config is fixed at container compile time, so an admin edit to game_config would need a
  * deploy. The window state lives in the shared app cache and only stores the hit count, so a
  * changed limit applies to the current window immediately.
  *
- * A fixed one-day window per user. 0 is handled by the caller (AI wording off), never here.
+ * Three buckets (2026-11-30, tightened before AI wording goes live on prod):
+ *   - REQUESTS:    every advice request one owner makes, cached replies included.
+ *   - CALLS:       paid provider calls one owner makes (cache misses only).
+ *   - GLOBAL:      paid provider calls across ALL owners, one shared key; the spend ceiling.
+ *
+ * A fixed one-day window per key. 0 is handled by the caller (AI wording off), never here.
  */
 final class PaAdviceRateLimiter
 {
+    public const REQUESTS = 'pa_advice_requests';
+    public const CALLS    = 'pa_advice';
+    public const GLOBAL   = 'pa_advice_global';
+
+    /** The one key the global bucket counts under. */
+    public const GLOBAL_KEY = 'all';
+
     public function __construct(private readonly CacheItemPoolInterface $cache) {}
 
     /**
-     * Spend one call. Returns null when allowed, or the seconds until the window resets.
+     * Spend one from a bucket. Returns null when allowed, or the seconds until the window resets.
      */
-    public function consume(string $userId, int $dailyLimit): ?int
+    public function consume(string $bucket, string $key, int $dailyLimit): ?int
     {
-        $factory = new RateLimiterFactory(
-            ['id' => 'pa_advice', 'policy' => 'fixed_window', 'limit' => max(1, $dailyLimit), 'interval' => '1 day'],
-            new CacheStorage($this->cache),
-        );
-
-        $limit = $factory->create($userId)->consume(1);
+        $limit = $this->factory($bucket, $dailyLimit)->create($key)->consume(1);
         if ($limit->isAccepted()) {
             return null;
         }
 
         return max(1, $limit->getRetryAfter()->getTimestamp() - time());
+    }
+
+    /** Clears one bucket's window (tests, and an admin reset if ever needed). */
+    public function reset(string $bucket, string $key): void
+    {
+        $this->factory($bucket, 1)->create($key)->reset();
+    }
+
+    private function factory(string $bucket, int $dailyLimit): RateLimiterFactory
+    {
+        return new RateLimiterFactory(
+            ['id' => $bucket, 'policy' => 'fixed_window', 'limit' => max(1, $dailyLimit), 'interval' => '1 day'],
+            new CacheStorage($this->cache),
+        );
     }
 }
