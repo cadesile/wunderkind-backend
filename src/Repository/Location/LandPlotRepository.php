@@ -108,10 +108,14 @@ class LandPlotRepository extends ServiceEntityRepository
                     p.land_pence_override AS land_pence_override,
                     pc.id           AS claim_id,
                     pc.user_id      AS claim_user_id,
-                    COALESCE(pc.club_name_at_claim, c.name) AS claimed_by
+                    COALESCE(pc.club_name_at_claim, c.name) AS claimed_by,
+                    n.name          AS npc_club_name
                FROM land_plot p
                LEFT JOIN plot_claim pc ON pc.plot_id = p.id AND pc.released_at IS NULL
                LEFT JOIN club c        ON c.id = pc.club_id
+               -- The NPC club whose ground stands on this plot (unique on land_plot_id), so a
+               -- client can skip it before POST /api/plots/{id}/hold refuses it (plot_has_club).
+               LEFT JOIN npc_club n    ON n.land_plot_id = p.id
               WHERE p.location_id IN (:ids)
                 AND p.status = :active
               ORDER BY p.location_id, p.plot_number',
@@ -128,6 +132,7 @@ class LandPlotRepository extends ServiceEntityRepository
                 'isClaimed'         => $row['claim_id'] !== null,
                 'claimedBy'         => $row['claimed_by'] !== null ? (string) $row['claimed_by'] : null,
                 'claimedByUserId'   => $row['claim_user_id'] !== null ? (string) $row['claim_user_id'] : null,
+                'npcClubName'       => $row['npc_club_name'] !== null ? (string) $row['npc_club_name'] : null,
             ];
         }
 
