@@ -82,6 +82,9 @@ class StarterConfigController extends AbstractController
             // `weeklySalary` from GET /api/market/data itself. POST /api/club/fund returns the
             // one running cost the server does hold, facility upkeep.
             'clubFundingProjectionWeeks' => $config->getClubFundingProjectionWeeks(),
+            // FUND's ceiling as a multiple of the app's minimum (hundredths, 200 = 2x; 0 = no
+            // ceiling). The app applies it: only the device can price the minimum.
+            'clubFundingMaxMultipleBp'   => $config->getClubFundingMaxMultipleBp(),
             'starterPlayerCount' => $config->getStarterPlayerCount(),
             'starterManagerCount'             => $config->getStarterManagerCount(),
             'starterCoachCount'               => $config->getStarterCoachCount(),

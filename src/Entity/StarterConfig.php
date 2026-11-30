@@ -117,6 +117,15 @@ class StarterConfig
     #[ORM\Column(type: 'integer', options: ['default' => 13])]
     private int $clubFundingProjectionWeeks = 13;
 
+    /**
+     * FUND's ceiling as a multiple of the app's own minimum (Courtney, 2026-11-29: "only allow
+     * double what the baseline is"). The minimum is a full season of wages + upkeep, which only
+     * the device can price (no roster here), so the APP applies this; the server publishes it.
+     * Stored in hundredths: 200 = 2.00x. 0 = no ceiling (the whole owner balance, as before).
+     */
+    #[ORM\Column(type: 'integer', options: ['default' => 200])]
+    private int $clubFundingMaxMultipleBp = 200;
+
     /** Number of players assigned to a starter club. Default: 5 */
     #[ORM\Column(type: 'integer')]
     private int $starterPlayerCount = 5;
@@ -659,6 +668,16 @@ class StarterConfig
     public function setClubFundingMinimumPence(int $pence): static
     {
         $this->clubFundingMinimumPence = max(0, $pence);
+
+        return $this;
+    }
+
+    public function getClubFundingMaxMultipleBp(): int { return $this->clubFundingMaxMultipleBp; }
+    public function setClubFundingMaxMultipleBp(int $bp): static
+    {
+        // 0 = no ceiling. Anything else is at least 1.00x: a ceiling below the minimum would
+        // leave FUND with nothing the player is allowed to pick.
+        $this->clubFundingMaxMultipleBp = $bp <= 0 ? 0 : max(100, min(10000, $bp));
 
         return $this;
     }
