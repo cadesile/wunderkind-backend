@@ -13,7 +13,7 @@ The ledger is now the source of truth for owner earnings. Three surfaces read it
 | Surface | Reads | Notes |
 |---|---|---|
 | `GET /api/leaderboard/career_earnings` | `UserLedgerRepository::sumDividendsByClub()` | Total drawn per club. Now an **aggregate** category, so a draw reaches the board on the next `app:leaderboards:generate` run (every 5 min), not instantly at sync time. |
-| Landing page "Rich List" | `UserLedgerRepository::findTopOwnersByBalance()` | Each owner's latest `balanceAfterPence`, i.e. exactly what `getCurrentBalance()` returns. Owners with no entries are absent, not listed at zero. |
+| Landing page "Rich List" | `UserLedgerRepository::findTopOwnersByDividends()` | Ranked on the sum of each owner's `dividend_draw` rows (dividends drawn). The overall balance (latest `balanceAfterPence`, same as `getCurrentBalance()`) is shown beneath it but not ranked on. Owners with no draws are absent, not listed at zero. |
 | Admin club profile / user edit | `getTotalDividendsByClub()` | Headline figure; the legacy accumulator is shown alongside for comparison. |
 
 ### `Club.totalCareerEarnings` is deprecated

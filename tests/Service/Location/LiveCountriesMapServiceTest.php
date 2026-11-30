@@ -52,4 +52,23 @@ class LiveCountriesMapServiceTest extends TestCase
         self::assertSame('ZZ', $map['countries'][0]['code']);
         self::assertNull($map['countries'][0]['fill']);
     }
+
+    public function testOwnedShapesAreAnchoredInsideTheirCountry(): void
+    {
+        $repo = $this->createStub(CountryProfileRepository::class);
+        $shapes = (new LiveCountriesMapService($repo, self::SHAPES))->shapesFor(['en', 'ZZ']);
+
+        self::assertSame(['EN'], array_keys($shapes), 'codes are upper-cased and unknown ones dropped');
+        // England sits just west of the meridian (x ~ 49.5%) at ~52N (y ~ 22%).
+        self::assertEqualsWithDelta(49.5, $shapes['EN']['x'], 1.5);
+        self::assertEqualsWithDelta(22.0, $shapes['EN']['y'], 3.0);
+    }
+
+    public function testAnchorIsTheCellWeightedCentre(): void
+    {
+        $anchor = LiveCountriesMapService::anchor('M0 0h4v1h-4zM0 1h2v1h-2z', ['cols' => 10, 'rows' => 10]);
+
+        // Cells (0..3, row 0) and (0..1, row 1): x = (2*4 + 1*2) / 6 = 1.667, y = (0.5*4 + 1.5*2) / 6 = 0.833.
+        self::assertSame(['x' => 16.667, 'y' => 8.333], $anchor);
+    }
 }

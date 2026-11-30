@@ -2204,9 +2204,11 @@ var Scenes = (function () {
     setInterval(tick, 1000);
 }());
 
-/* Plot map (#plot-map): tap a marker to open its owners popover, tap it again or
-   anywhere else to close. Hover and keyboard focus are handled in CSS; this exists
-   because iOS Safari never focuses a button on tap. One popover open at a time. */
+/* Plot map (#plot-map): each gold country (one with an owned plot) opens its overlay of
+   every owner and club there. Hover opens it where there is a real pointer, keyboard focus
+   and Enter/Space open it too, and a tap toggles it (touch has no hover). The pointer can
+   move from the country onto the overlay to scroll a long list, so closing on leave waits a
+   moment. One overlay open at a time; a tap elsewhere or Escape closes it. */
 (function () {
     var map = document.querySelector('.pmap-map');
     if (!map) return;
@@ -2218,23 +2220,85 @@ var Scenes = (function () {
         frame.scrollLeft = Math.max(0, map.offsetWidth * 0.5 - frame.clientWidth / 2);
     }
 
+    var canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+    var closeTimer = null;
+
+    function country(code) { return map.querySelector('.pmap-own[data-code="' + code + '"]'); }
+    function pop(code) { return map.querySelector('.pmap-pop[data-code="' + code + '"]'); }
+
     function closeAll(except) {
-        map.querySelectorAll('.pmap-dot.is-open').forEach(function (d) {
-            if (d !== except) {
-                d.classList.remove('is-open');
-                d.setAttribute('aria-expanded', 'false');
-            }
+        map.querySelectorAll('.pmap-own.is-open').forEach(function (g) {
+            var code = g.getAttribute('data-code');
+            if (code === except) return;
+            g.classList.remove('is-open');
+            g.setAttribute('aria-expanded', 'false');
+            var p = pop(code);
+            if (p) p.classList.remove('is-open');
+        });
+    }
+
+    function open(code) {
+        clearTimeout(closeTimer);
+        closeAll(code);
+        var g = country(code);
+        var p = pop(code);
+        if (!g || !p) return;
+        g.classList.add('is-open');
+        g.setAttribute('aria-expanded', 'true');
+        p.classList.add('is-open');
+    }
+
+    function isOpen(code) {
+        var g = country(code);
+        return !!(g && g.classList.contains('is-open'));
+    }
+
+    function codeOf(target) {
+        var el = target.closest && target.closest('.pmap-own, .pmap-pop');
+        return el ? el.getAttribute('data-code') : null;
+    }
+
+    if (canHover) {
+        map.addEventListener('mouseover', function (e) {
+            var code = codeOf(e.target);
+            if (code) open(code);
+        });
+        map.addEventListener('mouseout', function (e) {
+            var from = codeOf(e.target);
+            if (!from) return;
+            var to = e.relatedTarget ? codeOf(e.relatedTarget) : null;
+            if (to === from) return;
+            clearTimeout(closeTimer);
+            closeTimer = setTimeout(function () { closeAll(null); }, 200);
         });
     }
 
     map.addEventListener('click', function (e) {
-        var dot = e.target.closest('.pmap-dot');
-        if (!dot) { closeAll(null); return; }
-        // A tap inside the open popover (to read or scroll it) must not close it.
-        if (e.target.closest('.pmap-pop') && dot.classList.contains('is-open')) return;
-        closeAll(dot);
-        var open = dot.classList.toggle('is-open');
-        dot.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var code = codeOf(e.target);
+        if (!code) { closeAll(null); return; }
+        // A tap inside the open overlay (to read or scroll it) must not close it.
+        if (e.target.closest('.pmap-pop')) return;
+        if (isOpen(code) && !canHover) { closeAll(null); return; }
+        open(code);
+    });
+
+    // Keyboard focus only: a tap also focuses the country, and the click handler owns taps.
+    map.addEventListener('focusin', function (e) {
+        var code = codeOf(e.target);
+        var keyboard = true;
+        try { keyboard = e.target.matches(':focus-visible'); } catch (err) { /* old browser */ }
+        if (code && keyboard) open(code);
+    });
+    map.addEventListener('focusout', function (e) {
+        if (!e.relatedTarget || !map.contains(e.relatedTarget)) closeAll(null);
+    });
+
+    map.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.pmap-own')) {
+            e.preventDefault();
+            var code = e.target.getAttribute('data-code');
+            if (isOpen(code)) closeAll(null); else open(code);
+        }
     });
 
     document.addEventListener('click', function (e) {
