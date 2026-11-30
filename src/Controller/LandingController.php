@@ -62,6 +62,8 @@ class LandingController extends AbstractController
             $videos = $this->youTubeFeedService->getVideos($config->getYoutubeChannelId());
         }
 
+        $plotMap = $this->ownedPlotsMapService->getMap();
+
         return $this->render('landing/index.html.twig', [
             'world'      => $this->worldOverviewService->getOverview(),
             'videos'     => $videos,
@@ -91,10 +93,12 @@ class LandingController extends AbstractController
             // reads — see CupTelemetryService for the limits and for why a short cache
             // would still be safe if traffic ever warrants one.
             'cups' => $this->cupTelemetryService->getBand(),
-            // Towns with an owned plot, their owners and clubs, for the #plot-map world map.
-            // Live query behind a 10-minute cache, the ownerSpotlight pattern.
-            'plotMap' => $this->ownedPlotsMapService->getMap(),
-            // LIVE countries (flags + their cells on the same pixel map), lit up under the dots.
+            // Countries with an owned plot, with every owner, club and town, for the #plot-map
+            // world map. Live query behind a 10-minute cache, the ownerSpotlight pattern.
+            'plotMap' => $plotMap,
+            // Their cells on the pixel map plus an overlay anchor, so the map can colour them.
+            'ownedShapes' => $this->liveCountriesMapService->shapesFor(array_column($plotMap['countries'], 'countryCode')),
+            // LIVE countries (flags + their cells on the same pixel map), lit up under them.
             'liveCountries' => $this->liveCountriesMapService->getMap(),
         ]);
     }
