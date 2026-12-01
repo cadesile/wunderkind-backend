@@ -37,7 +37,31 @@
       wristband: !!v('wristband'), snood: !!v('snood'),
       headwear: v('headwear') || 'none', neckwear: v('neckwear') || 'none',
       tattoos: multiValues(root, 'tattoos'),
+      // Build tiers exist only with AppearanceType's `with_build` (Personal assistants).
+      height: v('height') || undefined, weight: v('weight') || undefined,
     };
+  }
+
+  /**
+   * Suggested swatches for a free-colour field (AppearanceType `free_colours`), from the
+   * section's data-ap-palette JSON. Such a field is a text input, not a <select>.
+   */
+  function paletteFor(root, name) {
+    var section = root.querySelector('[data-ap-field="' + name + '"]');
+    var raw = section && section.getAttribute('data-ap-palette');
+    if (!raw) return [];
+    try {
+      var list = JSON.parse(raw);
+      return Array.isArray(list) ? list.map(function (hex) { return { value: hex, label: hex }; }) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Every pickable value for a field: a <select>'s options, else its suggested palette. */
+  function choiceValues(root, name) {
+    var opts = selectOptions(root, name);
+    return opts.length ? opts : paletteFor(root, name);
   }
 
   /** The selected values of a <select multiple>, which `tattoos` is. */
@@ -85,10 +109,12 @@
   }
 
   function syncSwatchGroup(root, container, name) {
-    var current = fieldEl(root, name) ? fieldEl(root, name).value : '';
+    var current = (fieldEl(root, name) ? fieldEl(root, name).value : '').toLowerCase();
     container.querySelectorAll('.ap-swatch').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-value') === current));
+      btn.setAttribute('aria-pressed', String((btn.getAttribute('data-value') || '').toLowerCase() === current));
     });
+    var picker = container.querySelector('.ap-colour-input');
+    if (picker && /^#[0-9a-f]{6}$/.test(current)) picker.value = current;
   }
 
   function syncGridGroup(root, container, name) {
@@ -129,10 +155,50 @@
 
   /** hairColor/lip/primary/secondary are hex-backed enums — the option's own value IS the hex. */
   function buildPlainSwatchGroup(root, container, name) {
-    var opts = selectOptions(root, name).map(function (o) {
+    var el = fieldEl(root, name);
+    var free = el && el.tagName !== 'SELECT';
+    var opts = (free ? paletteFor(root, name) : selectOptions(root, name)).map(function (o) {
       return { value: o.value, label: o.label, hex: o.value };
     });
     buildSwatchGroup(root, container, name, opts);
+    if (!free) return;
+
+    // Free colour (AppearanceType `free_colours`): any hex via the native colour picker, which
+    // writes the hidden text field like a swatch click does.
+    var row = container.querySelector('.ap-swatch-row');
+    var picker = document.createElement('input');
+    picker.type = 'color';
+    picker.className = 'ap-colour-input';
+    picker.setAttribute('aria-label', 'Custom colour');
+    picker.title = 'Custom colour';
+    picker.value = /^#[0-9a-fA-F]{6}$/.test(el.value) ? el.value.toLowerCase() : '#000000';
+    picker.addEventListener('change', function () {
+      setField(root, name, picker.value.toLowerCase());
+    });
+    row.appendChild(picker);
+  }
+
+  /** Label-only chips for a small <select> (the build tiers). */
+  function buildChipGroup(root, container, name) {
+    container.innerHTML = '';
+    var row = document.createElement('div');
+    row.className = 'ap-swatch-row';
+    selectOptions(root, name).forEach(function (o) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ap-chip';
+      btn.setAttribute('data-value', o.value);
+      var label = document.createElement('span');
+      label.className = 'ap-chip-label';
+      label.textContent = o.label;
+      btn.appendChild(label);
+      btn.addEventListener('click', function () {
+        setField(root, name, o.value);
+      });
+      row.appendChild(btn);
+    });
+    container.appendChild(row);
+    syncChipGroup(root, container, name);
   }
 
   /** skin is an id, not a hex — look its base colour up via window.SKIN_SHADES. */
@@ -318,6 +384,8 @@
         buildGridGroup(root, section, name, selectOptions(root, name), personType, 56);
       } else if (mode === 'colorpart') {
         buildColorPartGroup(root, section, name);
+      } else if (mode === 'chips') {
+        buildChipGroup(root, section, name);
       } else if (mode === 'toggle') {
         buildToggle(root, section, name, section.getAttribute('data-ap-label') || name);
       } else if (mode === 'multi') {
@@ -371,7 +439,7 @@
           ? ['hair', 'hairColor', 'skin', 'facial', 'lip']
           : ['hair', 'hairColor', 'skin', 'facial', 'lip', 'face'];
         randomFields.forEach(function (name) {
-          var opts = selectOptions(root, name);
+          var opts = choiceValues(root, name);
           if (!opts.length) return;
           var pick = opts[Math.floor(Math.random() * opts.length)];
           setField(root, name, pick.value, { dispatch: false });
@@ -381,7 +449,7 @@
         }
         setField(root, 'headband', Math.random() < (personType === 'player' ? 0.001 : 0.20), { dispatch: false });
 
-        var kitColorOpts = selectOptions(root, 'primary');
+        var kitColorOpts = choiceValues(root, 'primary');
         if (kitColorOpts.length) {
           var primaryPick = kitColorOpts[Math.floor(Math.random() * kitColorOpts.length)];
           var secondaryPick = primaryPick;
@@ -394,14 +462,14 @@
 
         if (personType === 'player') {
           ['kit', 'shorts', 'socks'].forEach(function (name) {
-            var opts = selectOptions(root, name);
+            var opts = choiceValues(root, name);
             if (!opts.length) return;
             var pick = opts[Math.floor(Math.random() * opts.length)];
             setField(root, name, pick.value, { dispatch: false });
           });
         } else {
           ['outfit', 'trousers'].forEach(function (name) {
-            var opts = selectOptions(root, name);
+            var opts = choiceValues(root, name);
             if (!opts.length) return;
             var pick = opts[Math.floor(Math.random() * opts.length)];
             setField(root, name, pick.value, { dispatch: false });

@@ -18,6 +18,8 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\DataMapperInterface;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
@@ -43,7 +45,12 @@ final class AppearanceType extends AbstractType implements DataMapperInterface
         // AvatarExtras, stored FLAT beside the config — see the class docblock.
         'earring' => false, 'armband' => false, 'wristband' => false, 'snood' => false,
         'headwear' => 'none', 'neckwear' => 'none', 'tattoos' => [],
+        // Only with `with_build` (Personal assistants): the sprite's three build tiers.
+        'height' => 'medium', 'weight' => 'medium',
     ];
+
+    /** Colour fields that `free_colours` turns into any-hex inputs. */
+    private const COLOUR_FIELDS = ['hairColor', 'lip', 'primary', 'secondary'];
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -116,6 +123,28 @@ final class AppearanceType extends AbstractType implements DataMapperInterface
                 'required' => false,
             ])
             ->setDataMapper($this);
+
+        // Personal assistants (2026-12-01): any hex for the four colours, picked from suggested
+        // swatches or a colour picker. Replaces the enum-limited choice fields added above.
+        if ($options['free_colours']) {
+            foreach (self::COLOUR_FIELDS as $name) {
+                $builder->add($name, TextType::class, [
+                    'constraints' => [
+                        new Assert\NotBlank(),
+                        new Assert\Regex(pattern: '/^#[0-9a-fA-F]{6}$/', message: 'Use a 6-digit hex colour, e.g. #1b2431.'),
+                    ],
+                ]);
+            }
+        }
+
+        // Personal assistants: the build tiers are part of the look. Other entities don't store
+        // them (a Player has real measurements; staff builds are app-side), so this is opt-in.
+        if ($options['with_build']) {
+            $sizes = ['Small' => 'small', 'Medium' => 'medium', 'Large' => 'large'];
+            $builder
+                ->add('height', ChoiceType::class, ['choices' => $sizes])
+                ->add('weight', ChoiceType::class, ['choices' => $sizes]);
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void
@@ -137,6 +166,13 @@ final class AppearanceType extends AbstractType implements DataMapperInterface
         //
         // Null for Staff/Scout/Agent/User, which have no such attributes; the
         // preview then draws the neutral medium build, exactly as before.
+        // Personal assistants only — see buildForm(). `palettes` = suggested swatches per colour
+        // field (field name => list of hex) for the widget when `free_colours` is on.
+        $resolver
+            ->setDefault('free_colours', false)->setAllowedTypes('free_colours', 'bool')
+            ->setDefault('with_build', false)->setAllowedTypes('with_build', 'bool')
+            ->setDefault('palettes', [])->setAllowedTypes('palettes', 'array');
+
         $resolver
             ->setDefined('height_cm')
             ->setAllowedTypes('height_cm', ['int', 'null'])
@@ -162,6 +198,9 @@ final class AppearanceType extends AbstractType implements DataMapperInterface
         $view->vars['person_type'] = $options['person_type'];
         $view->vars['height_cm']   = $options['height_cm'];
         $view->vars['weight_kg']   = $options['weight_kg'];
+        $view->vars['free_colours'] = $options['free_colours'];
+        $view->vars['with_build']   = $options['with_build'];
+        $view->vars['palettes']     = $options['palettes'];
     }
 
     /**
@@ -213,6 +252,12 @@ final class AppearanceType extends AbstractType implements DataMapperInterface
             $tattoos,
             static fn (mixed $t): bool => is_string($t) && Tattoo::tryFrom($t) !== null,
         ));
+
+        foreach (self::COLOUR_FIELDS as $name) {
+            if (\is_string($result[$name] ?? null)) {
+                $result[$name] = strtolower($result[$name]);
+            }
+        }
 
         $viewData = $result;
     }

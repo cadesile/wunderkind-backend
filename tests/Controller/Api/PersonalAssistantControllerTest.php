@@ -100,7 +100,7 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertNotContains(self::SLUG_PREFIX . 'inactive', $slugs);
 
         $mine = $roster[array_search(self::SLUG_PREFIX . 'active', $slugs, true)];
-        self::assertSame(['id', 'slug', 'name', 'gender', 'pronoun', 'appearanceSeed', 'appearanceOverrides', 'description', 'tone', 'outOfOfficeMessage', 'sortOrder'], array_keys($mine));
+        self::assertSame(['id', 'slug', 'name', 'gender', 'pronoun', 'appearanceSeed', 'appearanceOverrides', 'appearance', 'description', 'tone', 'outOfOfficeMessage', 'sortOrder'], array_keys($mine));
         self::assertSame('dry', $mine['tone']);
         self::assertStringNotContainsString('SECRET-VOICE-BRIEF', (string) $this->client->getResponse()->getContent());
     }
