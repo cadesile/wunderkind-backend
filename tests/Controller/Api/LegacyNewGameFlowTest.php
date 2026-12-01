@@ -86,9 +86,9 @@ class LegacyNewGameFlowTest extends WebTestCase
         // `$before` list above is deliberately untouched: the claim this test makes is that
         // nothing an old build reads has gone, and `fanBaseRanges` is still in it.
         self::assertSame(
-            ['fanBaseSharePercent', 'economy'],
+            ['fanBaseSharePercent', 'fanBaseCeiling', 'economy'],
             array_values(array_diff(array_keys($data), $before)),
-            'starter-config gained a key that is neither `fanBaseSharePercent` nor `economy`',
+            'starter-config gained a key outside `fanBaseSharePercent`, `fanBaseCeiling` and `economy`',
         );
     }
 

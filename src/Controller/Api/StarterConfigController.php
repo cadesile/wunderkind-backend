@@ -127,6 +127,9 @@ class StarterConfigController extends AbstractController
             // as a share, `fanBaseRanges`' live tier-1 value of 700,000 would mean 700,000% of
             // the catchment, which is why these are two keys and not one.
             'fanBaseSharePercent'        => $config->getFanBaseSharePercent(),
+            // ADDITIVE, 2026-12-01. Per-tier ceiling band (absolute headcount): a catchment-share
+            // draw above max is anchored to a random value in min-max. Missing tier / max 0 = no ceiling. See StarterConfig::$fanBaseCeiling.
+            'fanBaseCeiling'             => $config->getFanBaseCeiling(),
             'fanBasePromotionIncrease'   => $config->getFanBasePromotionIncrease(),
             'fanBaseRelegationDecrease'  => $config->getFanBaseRelegationDecrease(),
             // Optional first-run guidance for the app's new-game setup flow. Served

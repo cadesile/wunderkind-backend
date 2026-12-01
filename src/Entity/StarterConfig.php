@@ -564,6 +564,37 @@ class StarterConfig
     ];
 
     /**
+     * The CEILING on a club's starting fan base, as an absolute headcount band keyed on tier
+     * (Courtney, 2026-12-01).
+     *
+     * The catchment share (`$fanBaseSharePercent` above) has no upper limit, so a big city
+     * produced an enormous starting fan base (a bottom-tier club in Iztapalapa, 1.8m people,
+     * started with 539k fans). The app keeps the % draw; when the result is above this band's
+     * max it is anchored to a random value inside the band (min-max). Below the max, the % draw
+     * stands, so bigger towns still get more fans up to the ceiling.
+     *
+     * Applies only on the share path; the absolute `$fanBaseRanges` draw is already bounded.
+     * A missing tier or a max of 0 means no ceiling at that tier. Headcounts, so NOT scaled by
+     * country: the money fans bring in is priced by country elsewhere.
+     *
+     * @var array<string, array{min: int, max: int}>
+     */
+    #[ORM\Column(type: 'json')]
+    private array $fanBaseCeiling = self::DEFAULT_FAN_BASE_CEILING;
+
+    /** Courtney, 2026-12-01: 20k-30k. Same band at every tier until tuned per tier in admin. */
+    public const DEFAULT_FAN_BASE_CEILING = [
+        '1' => ['min' => 20000, 'max' => 30000],
+        '2' => ['min' => 20000, 'max' => 30000],
+        '3' => ['min' => 20000, 'max' => 30000],
+        '4' => ['min' => 20000, 'max' => 30000],
+        '5' => ['min' => 20000, 'max' => 30000],
+        '6' => ['min' => 20000, 'max' => 30000],
+        '7' => ['min' => 20000, 'max' => 30000],
+        '8' => ['min' => 20000, 'max' => 30000],
+    ];
+
+    /**
      * Percentage increase applied to a club's fan base on promotion.
      * e.g. 0.20 = 20%. Default: 0.20
      */
@@ -840,6 +871,12 @@ class StarterConfig
     public function getFanBaseSharePercent(): array { return $this->fanBaseSharePercent; }
     /** @param array<string, array{min: int, max: int}> $v */
     public function setFanBaseSharePercent(array $v): static { $this->fanBaseSharePercent = $v; return $this; }
+
+    /** @return array<string, array{min: int, max: int}> */
+    public function getFanBaseCeiling(): array { return $this->fanBaseCeiling; }
+
+    /** @param array<string, array{min: int, max: int}> $v */
+    public function setFanBaseCeiling(array $v): static { $this->fanBaseCeiling = $v; return $this; }
 
     public function getFanBasePromotionIncrease(): float { return $this->fanBasePromotionIncrease; }
     public function setFanBasePromotionIncrease(float $v): static { $this->fanBasePromotionIncrease = max(0.0, $v); return $this; }
