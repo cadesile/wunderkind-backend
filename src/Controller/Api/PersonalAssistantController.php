@@ -22,6 +22,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * OWNER-SCOPED, NOT CLUB-SCOPED: no X-Club-Id, no ClubResolver. The PA belongs to the account.
  * IS_AUTHENTICATED_FULLY rather than ROLE_CLUB for the reason security.yaml gives for plots.
  *
+ * Topics: the ADVICE chips `finances`, `squad`, `transfers`, `general`, `invest`, plus two hidden
+ * ones no chip shows: `sponsor_pitch` (the sham-sponsor dialog) and `welcome` (the greeting when
+ * the owner opens the PA's office). The PA addresses the owner by the account's own name and
+ * gender (User::getName()/getGender()); the request carries neither.
+ *
  * Responses (docs/api/personal-assistant.md):
  *   200 {"status":"ok","personalityId":"pa-marcus","message":"..."}
  *   200 {"status":"unavailable","reason":"rate_limited|provider_error|timeout|not_configured|unsupported_locale","retryAfterSeconds"?:N}

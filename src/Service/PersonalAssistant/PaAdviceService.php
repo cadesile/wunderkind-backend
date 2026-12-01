@@ -88,8 +88,11 @@ final class PaAdviceService
             return $this->rateLimited($retryAfter, 'requests', $pa->getSlug());
         }
 
+        // Who the PA is talking to comes from the account, never the request. It shapes the reply
+        // (the PA uses the name), so it is part of the cache key as well as the prompt.
+        $owner    = PaAdviceOwner::fromUser($user);
         $system   = $this->promptBuilder->system($pa, $request->topic);
-        $cacheKey = $this->replyCache->key($system, $request);
+        $cacheKey = $this->replyCache->key($system, $request, $owner);
         $cached   = $this->replyCache->get($cacheKey);
         if ($cached !== null) {
             return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $cached];
@@ -114,7 +117,7 @@ final class PaAdviceService
         try {
             $message = $this->generator->generate(
                 $system,
-                $this->promptBuilder->user($request),
+                $this->promptBuilder->user($request, $owner),
                 $this->promptBuilder->schema(),
                 $config->getPaAdviceTimeoutSeconds(),
             );
