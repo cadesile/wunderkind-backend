@@ -288,9 +288,13 @@ class ClubSellController extends AbstractController
         $fullFrom    = (string) ($tuning['clubSaleFullValueReputation'] ?? 'elite');
         $waived      = self::tierRank($tier) >= self::tierRank($fullFrom);
         $decreasePct = $waived ? 0 : max(0, min(100, (int) ($tuning['clubSaleValueDecreasePercent'] ?? 30)));
-        $aboveLand   = max(0, (int) $b['estimatePence'] - $landPence);
+        // Buyer premium (the admin buyout's generosity multiplier) only for clubs at or above the
+        // full-value tier (Courtney, 2026-12-01): a club hit by the decrease loses the premium too.
+        $premium     = $waived ? (int) $b['generosityPence'] : 0;
+        $value       = (int) $b['estimatePence'] - (int) $b['generosityPence'] + $premium;
+        $aboveLand   = max(0, $value - $landPence);
         $decrease    = (int) round($aboveLand * $decreasePct / 100);
-        $price       = max(0, $landPence, (int) $b['estimatePence'] - $decrease);
+        $price       = max(0, $landPence, $value - $decrease);
 
         $facilities = [];
         foreach ($this->em->getRepository(ClubFacility::class)->findBy(['club' => $club]) as $f) {
@@ -317,7 +321,7 @@ class ClubSellController extends AbstractController
             'eligible'    => $age >= $min,
             'lastSyncedAt' => $club->getLastSyncedAt()?->format(\DateTimeInterface::ATOM),
             'breakdown'   => [
-                'estimatePence'         => (int) $b['estimatePence'],
+                'estimatePence'         => $value,
                 'balancePence'          => (int) $b['balancePence'],
                 'facilitiesPence'       => (int) $b['facilitiesPence'],
                 'landPence'             => $landPence,
@@ -325,14 +329,14 @@ class ClubSellController extends AbstractController
                 'basePence'             => (int) $b['basePence'],
                 'reputation'            => (int) $b['reputation'],
                 'reputationUpliftPence' => (int) $b['reputationUpliftPence'],
-                'generosityMultiplier'  => (float) $b['generosityMultiplier'],
-                'generosityPence'       => (int) $b['generosityPence'],
+                'generosityMultiplier'  => $waived ? (float) $b['generosityMultiplier'] : 1.0,
+                'generosityPence'       => $premium,
                 'reputationTier'        => $tier,
                 'fullValueReputation'   => $fullFrom,
                 'decreaseWaived'        => $waived,
                 'valueDecreasePercent'  => $decreasePct,
                 'valueDecreasePence'    => $decrease,
-                'floorApplied'          => $price > (int) $b['estimatePence'] - $decrease,
+                'floorApplied'          => $price > $value - $decrease,
                 'modelVersion'          => $b['modelVersion'],
             ],
             'club'        => [
