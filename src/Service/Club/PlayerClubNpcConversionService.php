@@ -17,8 +17,8 @@ use Symfony\Component\Uid\Uuid;
 /**
  * A sold player club joins the NPC club list (Courtney, 2026-12-01: "I want to try something").
  *
- * The club, as the player sold it (name, kit and badge, reputation, balance, facilities, stadium,
- * squad), REPLACES an existing NPC club in the same division: same country, same tier. The NPC
+ * The club, as the player sold it (name, kit and badge, reputation, balance, facilities, stadium),
+ * REPLACES an existing NPC club in the same division: same country, same tier. The NPC
  * row is overwritten in place rather than deleted and re-created, so its league, its tier and
  * every row pointing at it (world pack runs) stay intact. What the row was before is kept in
  * `player_origin.replaced`.
@@ -34,8 +34,8 @@ use Symfony\Component\Uid\Uuid;
  *
  * Idempotent on the sale id (`player_origin.saleId`), so a retried sale never replaces twice.
  *
- * The squad is stored in `player_origin.squad` in world-pack shape and used by world pack
- * generation in place of a generated squad (WorldPackClubGenerationService::buildSnapshot).
+ * Players and staff are NOT stored (Courtney, 2026-12-01: storing them broke world pack
+ * generation). World packs generate the club's squad like any other NPC club's.
  */
 final class PlayerClubNpcConversionService
 {
@@ -176,7 +176,6 @@ final class PlayerClubNpcConversionService
             'trophies'      => $club['trophies'] ?? [],
             'cupTrophies'   => $club['cupTrophies'] ?? [],
             'replaced'      => $replaced,
-            'squad'         => is_array($w['squad'] ?? null) ? $w['squad'] : ['players' => [], 'staff' => [], 'scouts' => []],
         ]);
 
         $this->em->flush();

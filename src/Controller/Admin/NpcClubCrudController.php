@@ -259,12 +259,17 @@ class NpcClubCrudController extends AbstractCrudController
             ->setHelp('JSON: {"training_pitch": 6, "north_stand": 4, ...}')
             ->hideOnIndex();
         yield DateTimeField::new('createdAt')->hideOnForm();
+        // A club a player built and sold (Courtney, 2026-12-01): shown on the edit form, locked.
         yield BooleanField::new('createdByPlayer', 'Created by a player')
             ->renderAsSwitch(false)
-            ->hideOnForm()
+            ->setFormTypeOption('disabled', true)
+            ->setHelp('Set when a player sells their club and it replaces an NPC club. Read-only.')
             ->hideOnIndex();
         yield TextareaField::new('playerOriginSummaryJson', 'Player origin')
-            ->onlyOnDetail();
+            ->setFormTypeOption('disabled', true)
+            ->setFormTypeOption('attr', ['rows' => 14, 'readonly' => true])
+            ->setHelp('Who built the club, when it was created and sold, and the club it replaced. Read-only.')
+            ->hideOnIndex();
 
         // ── Panel: Kit & Badge ────────────────────────────────────────────────
         yield FormField::addFieldset('Kit & Badge', 'fa fa-shirt')->hideOnIndex();

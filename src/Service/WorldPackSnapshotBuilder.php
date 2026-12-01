@@ -134,6 +134,10 @@ class WorldPackSnapshotBuilder
             'populationSize' => $club->getPopulationSize(),
             'isCapital'      => $club->isCapital(),
             'land'           => $this->buildLandSnapshot($club),
+            // A club a player built and sold (Courtney, 2026-12-01): the flag, and who built it and
+            // when. Squads are never stored; the club's squad below is generated like any other.
+            'createdByPlayer' => $club->isCreatedByPlayer(),
+            'playerOrigin'    => $club->getPlayerOriginForPack(),
             'personality'    => [
                 'playingStyle'       => $club->getPlayingStyle(),
                 'financialApproach'  => $club->getFinancialApproach(),
