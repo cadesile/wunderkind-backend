@@ -302,7 +302,22 @@ class NpcClub
     public function getPlayerOrigin(): ?array { return $this->playerOrigin; }
     public function setPlayerOrigin(?array $v): static { $this->playerOrigin = $v; return $this; }
 
-    /** Read-only admin view of playerOrigin, without the squad arrays. */
+    /**
+     * playerOrigin as world packs carry it: everything but a squad (squads are never stored now,
+     * but rows sold before 2026-12-01 may still hold one until the migration strips it).
+     */
+    public function getPlayerOriginForPack(): ?array
+    {
+        if ($this->playerOrigin === null) {
+            return null;
+        }
+        $copy = $this->playerOrigin;
+        unset($copy['squad']);
+
+        return $copy;
+    }
+
+    /** Read-only admin view of playerOrigin. */
     public function getPlayerOriginSummaryJson(): string
     {
         if ($this->playerOrigin === null) {
