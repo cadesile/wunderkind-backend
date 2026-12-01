@@ -134,6 +134,8 @@ class LocationDashboardController extends AbstractController
             'skinBuiltIn'  => ($c = $selected === null ? null : Country::tryFrom($selected)) === null
                 ? null
                 : \App\Service\Appearance\SkinWeightProvider::builtIn($c),
+            // What the six fields load with: the saved mix, else the built-in default.
+            'skinDefault'  => $c === null ? null : \App\Service\Appearance\SkinWeightProvider::defaultFor($c),
             'bmcGroup'     => 'Locations & land',
             'bmcTitle'     => 'Locations',
         ]);
@@ -409,9 +411,12 @@ class LocationDashboardController extends AbstractController
         }
 
         $weights = $request->request->get('revert') === '1' ? null : $request->request->all('skin');
+        $country = Country::tryFrom($code);
 
         try {
-            $profile->setSkinWeights($weights);
+            $profile->setSkinWeights($country === null
+                ? $weights
+                : \App\Service\Appearance\SkinWeightProvider::forStorage($weights, $country));
         } catch (\InvalidArgumentException $e) {
             $this->addFlash('danger', 'Skin-tone mix not saved: ' . $e->getMessage());
 

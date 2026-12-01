@@ -518,6 +518,11 @@ class CountryProfile
 
         $out = [];
         foreach ($values as $v) {
+            // A field left empty beside filled ones is a zero, not an error (Courtney,
+            // 2026-12-01: clearing one box refused the whole save).
+            if ($v === null || (\is_string($v) && trim($v) === '')) {
+                $v = 0;
+            }
             if (!is_numeric($v) || (float) $v < 0) {
                 throw new \InvalidArgumentException('Skin tone weights must be numbers of zero or more.');
             }
