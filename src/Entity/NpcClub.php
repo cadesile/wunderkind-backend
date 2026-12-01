@@ -153,6 +153,21 @@ class NpcClub
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $identity = null;
 
+    /**
+     * This club was built by a player and sold back to the game (Courtney, 2026-12-01). It took
+     * the place of an NPC club in the same division; see PlayerClubNpcConversionService.
+     */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $createdByPlayer = false;
+
+    /**
+     * For a player-built club: who built it, when it was founded, the real-world date it was
+     * sold, the price and its breakdown, the NPC club it replaced, and its squad as sold
+     * (`squad.players` / `squad.staff` / `squad.scouts`, in world-pack shape). Null otherwise.
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $playerOrigin = null;
+
     public function __construct(
         string $name,
         string $country,
@@ -279,5 +294,25 @@ class NpcClub
             $this->secondaryColor = $v['home']['secondary'];
         }
         return $this;
+    }
+
+    public function isCreatedByPlayer(): bool { return $this->createdByPlayer; }
+    public function setCreatedByPlayer(bool $v): static { $this->createdByPlayer = $v; return $this; }
+
+    public function getPlayerOrigin(): ?array { return $this->playerOrigin; }
+    public function setPlayerOrigin(?array $v): static { $this->playerOrigin = $v; return $this; }
+
+    /** Read-only admin view of playerOrigin, without the squad arrays. */
+    public function getPlayerOriginSummaryJson(): string
+    {
+        if ($this->playerOrigin === null) {
+            return '';
+        }
+        $copy = $this->playerOrigin;
+        if (isset($copy['squad']) && is_array($copy['squad'])) {
+            $copy['squad'] = array_map(static fn ($rows) => is_array($rows) ? count($rows) . ' rows' : $rows, $copy['squad']);
+        }
+
+        return (string) json_encode($copy, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

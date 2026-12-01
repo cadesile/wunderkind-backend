@@ -137,6 +137,8 @@ class LeagueImportExportService
                 'populationSize'    => $c->getPopulationSize(),
                 'isCapital'         => $c->isCapital(),
                 'identity'          => $c->getIdentity(),
+                'createdByPlayer'   => $c->isCreatedByPlayer(),
+                'playerOrigin'      => $c->getPlayerOrigin(),
             ];
         }
 
@@ -353,6 +355,8 @@ class LeagueImportExportService
                 if (array_key_exists('populationSize', $row))     $club->setPopulationSize((int) $row['populationSize']);
                 if (array_key_exists('isCapital', $row))          $club->setIsCapital((bool) $row['isCapital']);
                 if (array_key_exists('identity', $row))           $club->setIdentity($row['identity'] !== null ? (array) $row['identity'] : null);
+                if (array_key_exists('createdByPlayer', $row))    $club->setCreatedByPlayer((bool) $row['createdByPlayer']);
+                if (array_key_exists('playerOrigin', $row))       $club->setPlayerOrigin($row['playerOrigin'] !== null ? (array) $row['playerOrigin'] : null);
             } catch (\Throwable $e) {
                 if ($created !== null) {
                     $this->em->detach($created);

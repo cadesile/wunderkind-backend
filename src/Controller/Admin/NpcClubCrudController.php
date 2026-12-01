@@ -259,6 +259,12 @@ class NpcClubCrudController extends AbstractCrudController
             ->setHelp('JSON: {"training_pitch": 6, "north_stand": 4, ...}')
             ->hideOnIndex();
         yield DateTimeField::new('createdAt')->hideOnForm();
+        yield BooleanField::new('createdByPlayer', 'Created by a player')
+            ->renderAsSwitch(false)
+            ->hideOnForm()
+            ->hideOnIndex();
+        yield TextareaField::new('playerOriginSummaryJson', 'Player origin')
+            ->onlyOnDetail();
 
         // ── Panel: Kit & Badge ────────────────────────────────────────────────
         yield FormField::addFieldset('Kit & Badge', 'fa fa-shirt')->hideOnIndex();
