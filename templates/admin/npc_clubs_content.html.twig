@@ -1,11 +1,11 @@
 {% extends 'admin/bmc_page.html.twig' %}
 {#
   World → Generate, on bmc_page + bmc-pages.css/js.
-  Data: DashboardController::npcClubsContent() — clubCount, clubsByCountry,
+  Data: DashboardController::npcClubsContent() — clubCount, clubPool,
   generatorCountries, facilities, gameConfig.
 
   FOUR INDEPENDENT FORMS, THREE OF THEM PLAIN POSTS. Generate clubs is the exception: it posts
-  by fetch() so the pool table can be redrawn from the response rather than reloading a page
+  by fetch() so the pool list can be redrawn from the response rather than reloading a page
   that would also re-run every other query on it.
 
   THE REDRAW MUST MATCH THE SERVER-RENDERED TABLE. It rebuilds the same markup in JS, so the
@@ -23,44 +23,6 @@
 {% endblock %}
 
 {% block bmc_body %}
-
-{# ── what exists now ─────────────────────────────────────────────────── #}
-<section class="bmc-card" data-domain="club">
-    <div class="bmc-card__head">
-        <i data-lucide="shield"></i>
-        <span class="bmc-card__title">CLUB POOL</span>
-        <span class="bmc-card__meta"><span id="club-pool-total">{{ clubCount|number_format }} total</span></span>
-    </div>
-    <div id="club-pool-body">
-        {% if clubsByCountry is empty %}
-            <div class="bmc-card__body"><span class="bmc-empty-note">NO CLUBS GENERATED YET</span></div>
-        {% else %}
-            <div style="overflow-x:auto">
-                <table class="bmc-minitable" id="club-pool-table" style="min-width:600px">
-                    <thead><tr>
-                        <th>COUNTRY</th>
-                        {% for tier in 1..8 %}<th class="is-right">T{{ tier }}</th>{% endfor %}
-                        <th class="is-right">TOTAL</th>
-                    </tr></thead>
-                    <tbody id="club-pool-tbody">
-                        {% for country, tiers in clubsByCountry %}
-                            <tr>
-                                <td><span class="bmc-celltext">{{ country }}</span></td>
-                                {% for tier in 1..8 %}
-                                    <td class="is-right">
-                                        {%- if tiers[tier] is defined %}<span class="bmc-badge bmc-badge--subtle">{{ tiers[tier] }}</span>
-                                        {%- else %}<span class="ink-dim">—</span>{% endif -%}
-                                    </td>
-                                {% endfor %}
-                                <td class="is-right bmc-cellnum">{{ tiers|reduce((carry, v) => carry + v, 0) }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        {% endif %}
-    </div>
-</section>
 
 <div class="bmc-grid" style="grid-template-columns:repeat(auto-fit,minmax(400px,1fr))">
 
@@ -299,6 +261,38 @@
         </div>
     </form>
 </section>
+
+{# ── what exists now ─────────────────────────────────────────────────── #}
+{# One row per country in the database (DashboardController::clubPoolRows). #}
+<section class="bmc-card" data-domain="club">
+    <div class="bmc-card__head">
+        <i data-lucide="shield"></i>
+        <span class="bmc-card__title">CLUB POOL</span>
+        <span class="bmc-card__meta"><span id="club-pool-total">{{ clubCount|number_format }} total</span></span>
+    </div>
+    <div id="club-pool-body">
+        {% if clubPool is empty %}
+            <div class="bmc-card__body"><span class="bmc-empty-note">NO COUNTRIES YET</span></div>
+        {% else %}
+            <table class="bmc-minitable" id="club-pool-table">
+                <thead><tr>
+                    <th>COUNTRY</th>
+                    <th class="is-right">TIERS</th>
+                    <th class="is-right">CLUBS</th>
+                </tr></thead>
+                <tbody id="club-pool-tbody">
+                    {% for row in clubPool %}
+                        <tr>
+                            <td><span class="bmc-celltext">{{ row.name }}</span> <span class="ink-dim">{{ row.code }}</span></td>
+                            <td class="is-right bmc-cellnum">{{ row.tiers }}</td>
+                            <td class="is-right bmc-cellnum">{{ row.clubs|number_format }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+</section>
 {% endblock %}
 
 {% block body_javascript %}
@@ -333,7 +327,7 @@
             var data = await resp.json();
 
             say(data.success, data.message);
-            if (data.success) redrawPool(data.clubCount, data.clubsByCountry);
+            if (data.success) redrawPool(data.clubCount, data.clubPool);
         } catch (err) {
             say(false, 'Request failed — ' + err.message);
         } finally {
@@ -342,36 +336,28 @@
         }
     });
 
-    // MIRRORS THE TWIG ABOVE. If the server-rendered table changes, this has to change with it
+    // MIRRORS THE TWIG ABOVE. If the server-rendered list changes, this has to change with it
     // — there is no shared component, so the two are kept adjacent on purpose.
-    function redrawPool(total, byCountry) {
+    function redrawPool(total, rows) {
         document.getElementById('club-pool-total').textContent = Number(total).toLocaleString('en-GB') + ' total';
 
         var body = document.getElementById('club-pool-body');
-        if (!byCountry || Object.keys(byCountry).length === 0) {
-            body.innerHTML = '<div class="bmc-card__body"><span class="bmc-empty-note">NO CLUBS GENERATED YET</span></div>';
+        if (!rows || rows.length === 0) {
+            body.innerHTML = '<div class="bmc-card__body"><span class="bmc-empty-note">NO COUNTRIES YET</span></div>';
             return;
         }
 
-        var rows = Object.keys(byCountry).sort().map(function (country) {
-            var tiers = byCountry[country], rowTotal = 0, cells = '';
-            for (var t = 1; t <= 8; t++) {
-                var n = tiers[t] || 0;
-                rowTotal += n;
-                cells += n
-                    ? '<td class="is-right"><span class="bmc-badge bmc-badge--subtle">' + n + '</span></td>'
-                    : '<td class="is-right"><span class="ink-dim">—</span></td>';
-            }
-            return '<tr><td><span class="bmc-celltext">' + country + '</span></td>' + cells +
-                   '<td class="is-right bmc-cellnum">' + rowTotal + '</td></tr>';
+        var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var html = rows.map(function (r) {
+            return '<tr><td><span class="bmc-celltext">' + esc(r.name) + '</span> <span class="ink-dim">' + esc(r.code) + '</span></td>' +
+                   '<td class="is-right bmc-cellnum">' + Number(r.tiers) + '</td>' +
+                   '<td class="is-right bmc-cellnum">' + Number(r.clubs).toLocaleString('en-GB') + '</td></tr>';
         }).join('');
 
-        var heads = [1,2,3,4,5,6,7,8].map(function (t) { return '<th class="is-right">T' + t + '</th>'; }).join('');
-
         body.innerHTML =
-            '<div style="overflow-x:auto"><table class="bmc-minitable" id="club-pool-table" style="min-width:600px">' +
-            '<thead><tr><th>COUNTRY</th>' + heads + '<th class="is-right">TOTAL</th></tr></thead>' +
-            '<tbody id="club-pool-tbody">' + rows + '</tbody></table></div>';
+            '<table class="bmc-minitable" id="club-pool-table">' +
+            '<thead><tr><th>COUNTRY</th><th class="is-right">TIERS</th><th class="is-right">CLUBS</th></tr></thead>' +
+            '<tbody id="club-pool-tbody">' + html + '</tbody></table>';
     }
 }());
 </script>

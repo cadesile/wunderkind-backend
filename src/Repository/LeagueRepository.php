@@ -28,6 +28,27 @@ class LeagueRepository extends ServiceEntityRepository
     }
 
     /**
+     * Number of league tiers per country code, for the Generate page's club pool list.
+     *
+     * @return array<string, int>
+     */
+    public function countTiersByCountry(): array
+    {
+        $rows = $this->createQueryBuilder('l')
+            ->select('l.country AS country', 'COUNT(DISTINCT l.tier) AS tiers')
+            ->groupBy('l.country')
+            ->getQuery()
+            ->getArrayResult();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['country']] = (int) $row['tiers'];
+        }
+
+        return $out;
+    }
+
+    /**
      * Returns the league with the highest tier number (lowest division) for the given country.
      * Highest `tier` integer = lowest division (tier 8 is below tier 1).
      */
