@@ -122,7 +122,7 @@ until you're ready to migrate.
 - `CLUB_COUNTRIES` (the original 9-country hardcoded list used for
   neighbour/reputation logic) is a separate, still-legacy table on the client
   — this change doesn't touch it. `GET /api/starter-config`'s
-  `enabledCountryOptions` (`{code, label}` pairs, already backend-driven)
+  `enabledCountryOptions` (`{code, label, continent, tiers, clubs}`, already backend-driven; the last three added 2026-12-01 for the continent map picker)
   remains the source for the onboarding country picker specifically; `/api/countries`
   is the broader nationality/flag mapping, covering every supported
   nationality regardless of whether that country is currently

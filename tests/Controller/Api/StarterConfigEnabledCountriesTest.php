@@ -114,7 +114,11 @@ class StarterConfigEnabledCountriesTest extends WebTestCase
         $this->assertIsArray($data['enabledCountries']);
 
         foreach ($data['enabledCountryOptions'] as $option) {
-            $this->assertSame(['code', 'label'], array_keys($option));
+            // code + label are the original contract; continent/tiers/clubs were added
+            // 2026-12-01 for the continent map picker.
+            $this->assertSame(['code', 'label', 'continent', 'tiers', 'clubs'], array_keys($option));
+            $this->assertIsInt($option['tiers']);
+            $this->assertIsInt($option['clubs']);
         }
     }
 
