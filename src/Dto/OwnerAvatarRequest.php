@@ -40,4 +40,11 @@ class OwnerAvatarRequest
 
     /** Full Appearance-shape config, client-supplied. Stored verbatim, no per-field validation. */
     public ?array $avatar = null;
+
+    /**
+     * ISO 4217 code of an enabled `Currency` row (checked in the controller), or null / '' to
+     * clear it (GBP). The hub's display currency (2026-12-01).
+     */
+    #[Assert\Regex(pattern: '/^$|^[A-Za-z]{3}$/', message: 'This value should be a 3-letter currency code.')]
+    public ?string $defaultCurrency = null;
 }
