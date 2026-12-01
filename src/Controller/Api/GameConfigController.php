@@ -421,6 +421,11 @@ class GameConfigController extends AbstractController
             // six weights, s1 lightest first. Only countries an admin set; the app keeps its
             // built-in region table for the rest.
             'nationalitySkinWeights' => $this->nationalitySkinWeights(),
+        ], 200, [], [
+            // $this->json() runs through the Serializer, which turns an EMPTY stdClass into []
+            // unless told otherwise. nationalitySkinWeights is empty until an admin sets a mix,
+            // and the app's offline-config schema rejects [] (dev OTA failed on it, 2026-12-01).
+            'preserve_empty_objects' => true,
         ]);
 
         // See the action's docblock: one key varies per account, so this must never be
