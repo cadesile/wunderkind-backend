@@ -419,8 +419,10 @@ class GameConfigController extends AbstractController
             ...$this->currencyBlock(),
             // Per-country skin-tone mix (Courtney, 2026-12-01): lower-cased nationality =>
             // six weights, s1 lightest first. Only countries an admin set; the app keeps its
-            // built-in region table for the rest.
-            'nationalitySkinWeights' => $this->nationalitySkinWeights(),
+            // built-in region table for the rest. OMITTED WHEN EMPTY: $this->json() runs the
+            // serializer, which turns an empty object into [], and the app's offline-config
+            // schema refuses an array where its default is {} (it then keeps that default).
+            ...$this->nationalitySkinWeights(),
         ], 200, [], [
             // $this->json() runs through the Serializer, which turns an EMPTY stdClass into []
             // unless told otherwise. nationalitySkinWeights is empty until an admin sets a mix,
@@ -442,7 +444,8 @@ class GameConfigController extends AbstractController
      *
      * @return array{currencies: list<array<string, mixed>>, countryCurrencies: object}
      */
-    private function nationalitySkinWeights(): object
+    /** @return array{nationalitySkinWeights?: object} */
+    private function nationalitySkinWeights(): array
     {
         $map = [];
         foreach ($this->countryProfileRepository->findAll() as $profile) {
@@ -454,8 +457,7 @@ class GameConfigController extends AbstractController
         }
         ksort($map);
 
-        // (object) so an empty map serialises as {} rather than [].
-        return (object) $map;
+        return $map === [] ? [] : ['nationalitySkinWeights' => (object) $map];
     }
 
     private function currencyBlock(): array
