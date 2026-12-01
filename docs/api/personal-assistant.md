@@ -90,17 +90,24 @@ account (`POST /api/owner-avatar`). The app sends nothing new for this.
 **Responses**
 
 ```json
-200 { "status": "ok", "personalityId": "pa-marcus", "message": "Boss, six weeks of runway. …" }
-200 { "status": "unavailable", "reason": "rate_limited", "retryAfterSeconds": 3600 }
+200 { "status": "ok", "personalityId": "pa-marcus", "message": "Boss, six weeks of runway. …", "remaining": 3, "resetsAt": "2026-12-02T00:00:00+00:00" }
+200 { "status": "unavailable", "reason": "rate_limited", "retryAfterSeconds": 3600, "remaining": 0, "resetsAt": "2026-12-02T00:00:00+00:00" }
 200 { "status": "unavailable", "reason": "provider_error | timeout | not_configured | unsupported_locale | disabled" }
 404 { "error": "unknown_personality" }
 413 { "error": "payload_too_large" }
 422 { "error": "invalid_topic | invalid_personality | invalid_locale | invalid_json" }
 ```
 
-**`unavailable` is always a 200, including `rate_limited`.** It's an expected state: the app keeps showing its own
-template advice and adds its out-of-office strip. `retryAfterSeconds` is sent only with `rate_limited`, and only
-when the daily cap was actually reached.
+**`unavailable` is always a 200, including `rate_limited`.** It's an expected state: the app shows the PA as out
+and puts its own template advice on a note. `retryAfterSeconds` is sent only with `rate_limited`, and only when a
+daily cap was actually reached.
+
+**`remaining` and `resetsAt` (added 2026-12-01)** describe the account's daily allowance (see Limits). They are sent
+with every `ok`, and with the `rate_limited` that means the allowance is spent. `remaining` is how many requests the
+account has left today after this one; `resetsAt` is the next UTC midnight, when it starts again. An `ok` with
+`remaining: 0` was the last request of the day: the app shows that reply, then treats the PA as out until
+`resetsAt` without asking again. Older app builds ignore both keys. They are absent when the global cap or a
+limit of `0` is the reason.
 
 ## Reply cache (added 2026-11-27)
 
@@ -117,18 +124,28 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
   with the same name and gender (or none) still do. The name is only ever inside the hash, never readable from the
   key. Sharing across owners is therefore much rarer than before, and replies cached before this change are not
   reused (the system prompt changed too).
-- **Cache hits are free.** They're served before the daily cap is checked, so they never count toward
-  `paAdviceDailyCallLimit`, and an owner who has hit the cap still gets cached replies. `0` still turns AI wording
-  off entirely, cached replies included.
+- **Cache hits cost no paid call, but they are still requests.** A cached reply is served before the global spend
+  cap is checked, so it never counts toward `paAdviceGlobalDailyCallLimit`. It does count as one of the account's
+  daily requests, and an account whose allowance is spent gets `rate_limited` even for a reply that is cached. `0`
+  still turns AI wording off entirely, cached replies included.
 - Only `ok` replies are cached. Failures (`timeout`, `provider_error`, empty or overlong replies) are retried on the
   next request.
 
 ## Limits (admin › Game config › Events & club life › Personal Assistant advice)
 
-- **`paAdviceDailyCallLimit`** (default 20): paid AI calls one owner may make per day, in a fixed one-day window.
-  The value is read on every request, so an admin change applies at once. `0` turns AI wording off. A call only
-  counts when it reaches the provider (a cache hit never does); a 4xx, an unknown PA, an unsupported locale or `not_configured` cost
-  nothing. The app never receives this value.
+- **`paAdviceDailyRequestLimit`** (default 6; admin label "PA requests per account per day"): the daily
+  allowance. How many advice requests one account, guest or confirmed, may make per UTC day, server-cached replies
+  included. The `welcome` greeting is free: it never spends a request, though it is refused like any other once the
+  allowance is spent (the PA is out for the day). It is counted in the database against the account (table `pa_advice_usage`,
+  one row per account per day), so a deploy, a cache clear or an app restart never hands it back. There is no reset
+  job: a new UTC day has no row, so the count starts from zero at 00:00 UTC. The value is read on every request, so
+  an admin change applies at once. `0` turns AI wording off. A 4xx, an unknown PA, an unsupported locale,
+  `not_configured` and a request refused for being over the allowance cost nothing; a request that reaches the
+  provider and fails is still counted. The app never receives the limit, only `remaining` and `resetsAt`.
+- **`paAdviceGlobalDailyCallLimit`** (default 500): paid AI calls across every account per day, the spend ceiling.
+  Still a rolling one-day window held in the app cache. `0` turns AI wording off.
+- **`paAdviceDailyCallLimit`**: retired 2026-12-01 and no longer read. A paid call is always a request, so the
+  allowance above covers it. The column remains for now.
 - **`paAdviceTimeoutSeconds`** (default 8, range 1 to 30): how long the server waits for the provider before
   answering `timeout`.
 
