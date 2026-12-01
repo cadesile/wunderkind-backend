@@ -15,7 +15,6 @@ use App\Enum\UserLedgerEntryType;
 use App\Repository\Club\ClubSaleRepository;
 use App\Repository\UserLedgerRepository;
 use App\Service\Club\ClubSaleService;
-use App\Service\WorldPackClubGenerationService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -23,7 +22,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 /**
  * A player sells their club from the app (Courtney, 2026-12-01): the sale is queued, the
  * worker credits the owner and deletes the club, and the club replaces an NPC club in its
- * division, flagged as player-built, with its squad used by world packs.
+ * division, flagged as player-built; world packs generate its squad like any NPC club.
  */
 class ClubSellControllerTest extends WebTestCase
 {
@@ -160,14 +159,13 @@ class ClubSellControllerTest extends WebTestCase
         self::assertSame('2026-11-30T10:00:00+00:00', $origin['clubCreatedAt']);
         self::assertNotEmpty($origin['soldAt']);
         self::assertSame('Old Athletic', $origin['replaced']['name']);
-        self::assertCount(1, $origin['squad']['players']);
+        self::assertArrayNotHasKey('squad', $origin, 'players and staff are never stored');
 
-        // World packs play the club with its own squad, under fresh ids.
-        $snapshot = WorldPackClubGenerationService::withPlayerBuiltSquad($converted, ['players' => [['id' => 'gen']], 'staff' => [['id' => 'gen']], 'scouts' => [['id' => 'gen']]]);
-        self::assertSame('Ada', $snapshot['players'][0]['firstName']);
-        self::assertNotSame('p1', $snapshot['players'][0]['id']);
-        self::assertSame('manager', $snapshot['staff'][0]['role']);
-        self::assertSame([['id' => 'gen']], $snapshot['scouts'], 'an empty stored list keeps the generated one');
+        // World packs carry the flag and the origin, and generate the squad like any NPC club.
+        $pack = self::getContainer()->get(\App\Service\WorldPackSnapshotBuilder::class)->buildClubSnapshot($converted, [], [], []);
+        self::assertTrue($pack['createdByPlayer']);
+        self::assertSame('Courtney', $pack['playerOrigin']['owner']['name']);
+        self::assertSame([], $pack['players']);
 
         $this->em->remove($converted);
         $this->em->flush();
@@ -245,9 +243,7 @@ class ClubSellControllerTest extends WebTestCase
         self::assertSame(20, $converted->getReputation());
         self::assertSame('Courtney', $converted->getPlayerOrigin()['owner']['name']);
 
-        // No synced squad: world packs keep the generated one.
-        $snapshot = WorldPackClubGenerationService::withPlayerBuiltSquad($converted, ['players' => [['id' => 'gen']], 'staff' => [], 'scouts' => []]);
-        self::assertSame([['id' => 'gen']], $snapshot['players']);
+        self::assertArrayNotHasKey('squad', $converted->getPlayerOrigin());
 
         $this->em->remove($converted);
         $this->em->flush();

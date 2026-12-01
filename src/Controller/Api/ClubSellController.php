@@ -33,7 +33,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * only.
  *
  * QUEUED, NOT DONE HERE. This writes a `club_sale` work order (source `player`) holding the whole
- * payload — the club as it stands, its squad, the price and its breakdown — and dispatches
+ * payload — the club as it stands, the price and its breakdown — and dispatches
  * SellClubMessage. The `clubsale` worker then credits the account (`club_sale` ledger entry with
  * a "Club sale" note), deletes the player's club, and writes the club into the NPC club list in
  * place of an NPC club in the same division (PlayerClubNpcConversionService).
@@ -44,10 +44,6 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('ROLE_CLUB')]
 class ClubSellController extends AbstractController
 {
-    private const MAX_PLAYERS = 120;
-    private const MAX_STAFF   = 60;
-    private const MAX_SCOUTS  = 40;
-
     public function __construct(
         private readonly ClubResolver             $clubResolver,
         private readonly ClubSaleRepository       $saleRepository,
@@ -86,14 +82,8 @@ class ClubSellController extends AbstractController
         $price = max(0, (int) $price);
 
         $clubData = is_array($body['club'] ?? null) ? $body['club'] : [];
-        $squad    = is_array($body['squad'] ?? null) ? $body['squad'] : [];
-        $players  = array_values(array_filter(is_array($squad['players'] ?? null) ? $squad['players'] : [], 'is_array'));
-        $staff    = array_values(array_filter(is_array($squad['staff'] ?? null) ? $squad['staff'] : [], 'is_array'));
-        $scouts   = array_values(array_filter(is_array($squad['scouts'] ?? null) ? $squad['scouts'] : [], 'is_array'));
-
-        if (count($players) > self::MAX_PLAYERS || count($staff) > self::MAX_STAFF || count($scouts) > self::MAX_SCOUTS) {
-            return $this->error('squad_too_large', 'The squad is larger than a club can hold.', 422);
-        }
+        // Players and staff are NOT kept (Courtney, 2026-12-01): the sold club's squad is generated
+        // like any other NPC club's in world packs. Older app builds still send `squad`; it is ignored.
 
         $tier = $clubData['tier'] ?? null;
         if (!is_int($tier) || $tier < 1 || $tier > 20) {
@@ -140,7 +130,6 @@ class ClubSellController extends AbstractController
                 'locationId' => (string) $claim->getLocation()->getId(),
                 'town'       => $claim->getLocation()->getTown(),
             ],
-            'squad'           => ['players' => $players, 'staff' => $staff, 'scouts' => $scouts],
         ];
 
         $sale = new ClubSale(
@@ -163,7 +152,6 @@ class ClubSellController extends AbstractController
             'saleId'     => (string) $sale->getId(),
             'clubId'     => (string) $club->getId(),
             'pricePence' => $price,
-            'players'    => count($players),
         ]);
 
         return $this->accepted($sale, false);
@@ -176,7 +164,7 @@ class ClubSellController extends AbstractController
     // season, balance, reputation, facility levels, kit and badge, formation and the plot. The
     // price is the admin buyout figure (ClubSaleValuationService), never below the plot's value.
     // Players, staff, stadium name and trophies are not synced, so the NPC club keeps the
-    // generated squad of the club it replaces. The club is named in the PATH, never by
+    // generated squad, like any NPC club. The club is named in the PATH, never by
     // X-Club-Id, which names whatever save is live on the device.
 
     #[Route('/{clubId}/sell-quote', name: 'api_club_sell_quote_remote', methods: ['GET'], requirements: ['clubId' => '[0-9a-fA-F-]{36}'])]
@@ -249,8 +237,6 @@ class ClubSellController extends AbstractController
                 'locationId' => (string) $claim->getLocation()->getId(),
                 'town'       => $claim->getLocation()->getTown(),
             ],
-            // Not synced: the NPC club keeps the generated squad of the club it replaces.
-            'squad'          => ['players' => [], 'staff' => [], 'scouts' => []],
         ];
 
         $sale = new ClubSale(
