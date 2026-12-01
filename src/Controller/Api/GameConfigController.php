@@ -417,6 +417,10 @@ class GameConfigController extends AbstractController
             // draws a number. Enabled rows only, GBP always among them. Bundled into the app's
             // offline defaults at build, like the rest of this response.
             ...$this->currencyBlock(),
+            // Per-country skin-tone mix (Courtney, 2026-12-01): lower-cased nationality =>
+            // six weights, s1 lightest first. Only countries an admin set; the app keeps its
+            // built-in region table for the rest.
+            'nationalitySkinWeights' => $this->nationalitySkinWeights(),
         ]);
 
         // See the action's docblock: one key varies per account, so this must never be
@@ -433,6 +437,22 @@ class GameConfigController extends AbstractController
      *
      * @return array{currencies: list<array<string, mixed>>, countryCurrencies: object}
      */
+    private function nationalitySkinWeights(): object
+    {
+        $map = [];
+        foreach ($this->countryProfileRepository->findAll() as $profile) {
+            $weights = $profile->getSkinWeights();
+            $country = \App\Enum\Country::tryFrom($profile->getCode());
+            if ($weights !== null && $country !== null) {
+                $map[mb_strtolower($country->nationality())] = $weights;
+            }
+        }
+        ksort($map);
+
+        // (object) so an empty map serialises as {} rather than [].
+        return (object) $map;
+    }
+
     private function currencyBlock(): array
     {
         $currencies = $this->currencyRepository->findEnabled();

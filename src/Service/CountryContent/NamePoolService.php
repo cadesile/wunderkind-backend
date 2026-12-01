@@ -94,13 +94,7 @@ final class NamePoolService
             ];
         }
 
-        $suggestion = $this->suggester->suggest($country, $list, $held, $want);
-
-        // MERGED, then validated as a whole. Validating the increment alone would let a
-        // three-name reply through on a country that already has a hundred and fifty, and
-        // would dedupe the new names against each other but not against what is held.
-        $merged  = array_merge($held, $suggestion->names);
-        $verdict = $this->validator->validate([$list => $merged]);
+        ['suggestion' => $suggestion, 'verdict' => $verdict] = $this->askAndValidate($country, $list, $held, $want);
 
         $added = 0;
 
@@ -133,6 +127,57 @@ final class NamePoolService
             'verdict'      => $verdict,
             'inputTokens'  => $suggestion->inputTokens,
             'outputTokens' => $suggestion->outputTokens,
+        ];
+    }
+
+    /**
+     * topUp() WITHOUT the write: what the list would hold after a top-up to $target.
+     *
+     * The Create Country form (Courtney, 2026-12-01) prefills its textareas from this, so the
+     * operator reviews the names before the country exists. The profile may be unpersisted.
+     *
+     * @param 'firstNames'|'lastNames' $list
+     *
+     * @return array{names: list<string>, added: int, held: int, rejected: ?string}
+     */
+    public function previewTopUp(CountryProfile $country, string $list, int $target): array
+    {
+        $held = $this->effective($this->nationalityFor($country), $list);
+        $want = $target - \count($held);
+
+        if ($want <= 0) {
+            return ['names' => $held, 'added' => 0, 'held' => \count($held), 'rejected' => null];
+        }
+
+        ['verdict' => $verdict] = $this->askAndValidate($country, $list, $held, $want);
+        $names = $verdict->accepted[$list] ?? null;
+
+        return [
+            'names'    => $names ?? $held,
+            'added'    => $names === null ? 0 : max(0, \count($names) - \count($held)),
+            'held'     => \count($held),
+            'rejected' => $verdict->rejected[$list] ?? null,
+        ];
+    }
+
+    /**
+     * One provider call for the shortfall, merged onto what is held and validated as a whole.
+     *
+     * MERGED, then validated as a whole. Validating the increment alone would let a
+     * three-name reply through on a country that already has a hundred and fifty, and
+     * would dedupe the new names against each other but not against what is held.
+     *
+     * @param list<string> $held
+     *
+     * @return array{suggestion: \App\Service\CountryContent\Suggestion\NamePoolSuggestion, verdict: ValidatedNamePool}
+     */
+    private function askAndValidate(CountryProfile $country, string $list, array $held, int $want): array
+    {
+        $suggestion = $this->suggester->suggest($country, $list, $held, $want);
+
+        return [
+            'suggestion' => $suggestion,
+            'verdict'    => $this->validator->validate([$list => array_merge($held, $suggestion->names)]),
         ];
     }
 
