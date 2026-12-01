@@ -1,0 +1,338 @@
+{% extends 'admin/bmc_page.html.twig' %}
+{#
+  Locations > Create Country (Courtney, 2026-12-01). Data: CountryCreateController.
+
+  Pick a country, ASK AI fills every field (four separate requests: setup, club-naming content,
+  first names, surnames), the operator reviews and edits, CREATE COUNTRY stores an ordinary
+  Draft CountryProfile through the dashboard's own save paths. Nothing is written before Create.
+#}
+
+{% block bmc_strip_right %}
+    <a class="bmc-btn bmc-btn--teal" href="{{ path('admin', {routeName: 'admin_locations_dashboard'}) }}"><span>DASHBOARD</span></a>
+{% endblock %}
+
+{% block bmc_body %}
+<form method="post" id="country-create" action="{{ path('admin', {routeName: 'admin_locations_country_create'}) }}"
+      data-suggest-url="{{ path('admin', {routeName: 'admin_locations_country_suggest'}) }}"
+      data-suggest-token="{{ csrf_token(suggestToken) }}"
+      data-builtin-skin="{{ skinBuiltInByCode|json_encode }}"
+      style="display:flex;flex-direction:column;gap:12px;max-width:1100px">
+    <input type="hidden" name="_token" value="{{ csrf_token(createToken) }}">
+    <input type="hidden" name="rationale" value="{{ v.rationale }}" id="cc-rationale-input">
+
+    {# ── 1. the country ────────────────────────────────────────── #}
+    <section class="bmc-card" data-domain="club">
+        <div class="bmc-card__head">
+            <i data-lucide="globe"></i>
+            <span class="bmc-card__title">COUNTRY</span>
+            <span class="bmc-card__meta">{{ available|length }} not yet set up</span>
+        </div>
+        <div class="bmc-card__body">
+            <p class="bmc-bodytext">
+                Pick the country, then <strong>ASK AI</strong> to suggest everything below. Every value stays
+                editable and nothing is saved until you press <strong>CREATE COUNTRY</strong>. The country is
+                created as a <strong>Draft</strong>, so players cannot see it until it goes Live from the dashboard.
+                Only countries the game already knows are listed (a brand new code needs a deploy).
+            </p>
+            <div class="bmc-row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
+                <label class="bmc-lbl">COUNTRY
+                    <span class="bmc-select"><select name="country" id="cc-country" required aria-label="Country" style="min-width:240px">
+                        <option value="">Choose…</option>
+                        {% for code, label in available %}
+                            <option value="{{ code }}" {{ v.code == code ? 'selected' : '' }}>{{ label }} ({{ code }})</option>
+                        {% endfor %}
+                    </select></span>
+                </label>
+                <label class="bmc-lbl">DISPLAY NAME
+                    <span class="bmc-num bmc-num--fill" style="min-width:220px">
+                        <input name="name" id="cc-name" value="{{ v.name }}" required aria-label="Display name">
+                    </span>
+                </label>
+                <button type="button" class="bmc-btn bmc-btn--orange" id="cc-ask" {{ aiReady ? '' : 'disabled' }}
+                        title="{{ aiReady ? 'Four billed API calls: setup, club names, first names, surnames' : 'Set LOCATION_ENRICHER_PROVIDER, _MODEL and _API_KEY first' }}"><span>ASK AI</span></button>
+            </div>
+            <span class="bmc-data" id="cc-status">{{ aiReady ? '' : 'No AI provider configured: fill the form by hand.' }}</span>
+            <p class="bmc-bodytext" id="cc-rationale" {{ v.rationale ? '' : 'hidden' }}><strong>AI:</strong> <span>{{ v.rationale }}</span></p>
+        </div>
+    </section>
+
+    {# ── 2. leagues & economy ──────────────────────────────────── #}
+    <section class="bmc-card" data-domain="club">
+        <div class="bmc-card__head">
+            <i data-lucide="landmark"></i>
+            <span class="bmc-card__title">LEAGUES &amp; ECONOMY</span>
+            <span class="bmc-card__meta">scale is a multiple of {{ baselineName }}</span>
+        </div>
+        <div class="bmc-card__body">
+            <div class="bmc-row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
+                <label class="bmc-lbl">LEAGUE TIERS (1-8)
+                    <span class="bmc-num" style="width:90px"><input type="number" name="tiers" id="cc-tiers" min="1" max="8" step="1" value="{{ v.tiers }}" required aria-label="League tiers"></span>
+                </label>
+                <label class="bmc-lbl">ECONOMY SCALE (× {{ baselineName }})
+                    <span class="bmc-num" style="width:110px"><input type="number" name="scale" id="cc-scale" min="0.01" max="5" step="0.01" value="{{ v.scale }}" required aria-label="Economy scale"></span>
+                </label>
+                <label class="bmc-lbl">LADDER ANCHORING
+                    <span class="bmc-select"><select name="anchoring" id="cc-anchoring" aria-label="Ladder anchoring">
+                        {% for a in anchorings %}
+                            <option value="{{ a.value }}" {{ v.anchoring == a.value ? 'selected' : '' }}>{{ a.label }}</option>
+                        {% endfor %}
+                    </select></span>
+                </label>
+                <label class="bmc-lbl" id="cc-rows-wrap">CUSTOM ROWS (tier 1 first)
+                    <span class="bmc-num bmc-num--fill" style="min-width:160px"><input name="ladderRows" id="cc-rows" placeholder="e.g. 1,3,4,6,7,8" value="{{ v.ladderRows }}" aria-label="Custom ladder rows"></span>
+                </label>
+            </div>
+            <div class="bmc-row" style="gap:12px;flex-wrap:wrap" id="cc-row-preview"></div>
+            <span class="bmc-data">
+                Every money figure in the country is multiplied by the scale. With fewer than 8 tiers the anchoring picks
+                which of the eight economy rows the divisions read: <strong>Top</strong> rows 1..N, <strong>Bottom</strong>
+                ends at row 8 (already much poorer at the top, so it usually wants a higher scale), <strong>Stretch</strong> 1 to 8.
+                The league pyramid itself is generated afterwards from the dashboard.
+            </span>
+            {% if existing is not empty %}
+                <table class="bmc-table" style="width:100%;margin-top:8px">
+                    <thead><tr><th>COUNTRY</th><th>TIERS</th><th>SCALE</th><th>LADDER</th><th>CURRENCY</th></tr></thead>
+                    <tbody>
+                    {% for e in existing %}
+                        <tr>
+                            <td>{{ e.name }} {{ e.baseline ? '(baseline)' : '' }}</td>
+                            <td>{{ e.tiers }}</td>
+                            <td>{{ e.scale|number_format(2) }}</td>
+                            <td>{{ e.anchoring }}</td>
+                            <td>{{ e.currency ?? '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </section>
+
+    {# ── 3. currency ───────────────────────────────────────────── #}
+    <section class="bmc-card" data-domain="club">
+        <div class="bmc-card__head">
+            <i data-lucide="coins"></i>
+            <span class="bmc-card__title">CURRENCY</span>
+            <span class="bmc-card__meta">display only, money stays £ underneath</span>
+        </div>
+        <div class="bmc-card__body">
+            <div class="bmc-row" style="gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="bmc-select"><select name="currency" id="cc-currency" style="min-width:320px" aria-label="Currency">
+                    <option value="">Not set (players see £)</option>
+                    {% for c in currencies %}
+                        <option value="{{ c.code }}" {{ v.currency == c.code ? 'selected' : '' }}>{{ c.code }} · {{ c.name }} · {{ c.symbol }}</option>
+                    {% endfor %}
+                </select></span>
+                <a class="bmc-btn" href="{{ ea_url().setController('App\\Controller\\Admin\\CurrencyCrudController').setAction('index').generateUrl() }}" target="_blank"><span>CURRENCIES</span></a>
+            </div>
+            <span class="bmc-data" id="cc-currency-note"></span>
+        </div>
+    </section>
+
+    {# ── 4. skin tones ─────────────────────────────────────────── #}
+    <section class="bmc-card" data-domain="people">
+        <div class="bmc-card__head">
+            <i data-lucide="palette"></i>
+            <span class="bmc-card__title">SKIN TONES</span>
+            <span class="bmc-card__meta">generated players &amp; staff</span>
+        </div>
+        <div class="bmc-card__body">
+            <p class="bmc-bodytext">
+                The mix generated people of this nationality are drawn from, lightest to darkest. Weights are relative.
+                Leave all six blank to follow the built-in table (shown greyed when there is one).
+            </p>
+            {{ include('admin/_skin_tone_inputs.html.twig', {weights: v.skin, placeholder: skinBuiltIn}) }}
+        </div>
+    </section>
+
+    {# ── 5. club-naming content ────────────────────────────────── #}
+    <section class="bmc-card" data-domain="club">
+        <div class="bmc-card__head">
+            <i data-lucide="type"></i>
+            <span class="bmc-card__title">CLUB-NAMING CONTENT</span>
+            <span class="bmc-card__meta">one per line · blank keeps the built-in list</span>
+        </div>
+        {% set contentLabels = {
+            'prestigeSuffixes': ['PRESTIGE SUFFIXES', 'Carried by big-city clubs.'],
+            'genericSuffixes':  ['GENERIC SUFFIXES', 'Carried by smaller clubs.'],
+            'stadiumFormats':   ['STADIUM FORMATS', 'Templates with %s where the town goes, e.g. “%s Park”. Exactly one %s each.'],
+        } %}
+        {% for category, l in contentLabels %}
+            <div class="bmc-setting">
+                <span class="bmc-setting__text">
+                    <span class="bmc-setting__label">{{ l[0] }} <span class="bmc-data" data-count-for="{{ category }}"></span></span>
+                    <span class="bmc-setting__help">{{ l[1] }}</span>
+                </span>
+                <span class="bmc-setting__ctl" style="flex:1 1 320px">
+                    <textarea class="bmc-textarea" name="{{ category }}" rows="6" aria-label="{{ l[0] }}">{{ (v.content[category] ?? [])|join("\n") }}</textarea>
+                </span>
+            </div>
+        {% endfor %}
+    </section>
+
+    {# ── 6. player & staff names ───────────────────────────────── #}
+    <section class="bmc-card" data-domain="people">
+        <div class="bmc-card__head">
+            <i data-lucide="users"></i>
+            <span class="bmc-card__title">PLAYER &amp; STAFF NAMES</span>
+            <span class="bmc-card__meta">one per line · target {{ namePoolTarget }} each</span>
+        </div>
+        {% set nameLabels = {'firstNames': 'FIRST NAMES', 'lastNames': 'SURNAMES'} %}
+        {% for list, label in nameLabels %}
+            <div class="bmc-setting">
+                <span class="bmc-setting__text">
+                    <span class="bmc-setting__label">{{ label }} <span class="bmc-data" data-count-for="{{ list }}"></span></span>
+                    <span class="bmc-setting__help">As locally written, diacritics kept. Blank keeps the built-in pool (English names when there is none).</span>
+                </span>
+                <span class="bmc-setting__ctl" style="flex:1 1 320px">
+                    <textarea class="bmc-textarea" name="{{ list }}" rows="6" aria-label="{{ label }}">{{ (v.names[list] ?? [])|join("\n") }}</textarea>
+                </span>
+            </div>
+        {% endfor %}
+    </section>
+
+    {# ── create ────────────────────────────────────────────────── #}
+    <section class="bmc-card" data-domain="club">
+        <div class="bmc-card__band" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <label class="bmc-check" style="padding-left:0" title="One more billed call, after the country is created. Fills blanks only.">
+                <input type="checkbox" name="enrich" value="1" {{ v.enrich ? 'checked' : '' }} {{ aiReady ? '' : 'disabled' }}>
+                <span class="bmc-tile"></span>
+                <span class="bmc-data">also fill reference facts with AI (bounding box, land price band, ISO-3, timezone, distance unit)</span>
+            </label>
+            <span style="flex:1"></span>
+            <button type="submit" class="bmc-btn bmc-btn--green" id="cc-create"><span>CREATE COUNTRY</span></button>
+        </div>
+    </section>
+</form>
+{% endblock %}
+
+{% block body_javascript %}
+{{ parent() }}
+<script>
+(function () {
+    var form = document.getElementById('country-create');
+    if (!form) { return; }
+
+    var $ = function (id) { return document.getElementById(id); };
+    var country = $('cc-country'), name = $('cc-name'), ask = $('cc-ask'), status = $('cc-status');
+    var builtInSkin = JSON.parse(form.dataset.builtinSkin || '{}');
+    var skinInputs = form.querySelectorAll('[data-skin-input]');
+    var skinRoot = form.querySelector('[data-skinmix]');
+
+    // ── row preview: mirrors EconomyLadderAnchoring::rowFor() ──
+    function rowFor(a, t, n, custom) {
+        n = Math.max(1, Math.min(8, n)); t = Math.max(1, Math.min(n, t));
+        var r = a === 'bottom' ? t + 8 - n
+            : a === 'stretch' ? (n === 1 ? 1 : Math.round(1 + ((t - 1) / (n - 1)) * 7))
+            : a === 'custom' ? (function () { var c = parseInt(custom[t - 1], 10); return c >= 1 && c <= 8 ? c : t; })()
+            : t;
+        return Math.max(1, Math.min(8, r));
+    }
+    function preview() {
+        var n = parseInt($('cc-tiers').value, 10) || 1, a = $('cc-anchoring').value;
+        var custom = $('cc-rows').value.split(',').map(function (s) { return s.trim(); });
+        $('cc-rows-wrap').style.display = a === 'custom' ? '' : 'none';
+        var out = [];
+        for (var t = 1; t <= Math.min(8, n); t++) { out.push('<span class="bmc-data">T' + t + ' → row ' + rowFor(a, t, n, custom) + '</span>'); }
+        $('cc-row-preview').innerHTML = out.join('');
+    }
+    ['cc-tiers', 'cc-anchoring', 'cc-rows'].forEach(function (id) { $(id).addEventListener('input', preview); $(id).addEventListener('change', preview); });
+    preview();
+
+    // ── list counts ──
+    function counts() {
+        form.querySelectorAll('[data-count-for]').forEach(function (el) {
+            var ta = form.querySelector('textarea[name="' + el.dataset.countFor + '"]');
+            var n = ta.value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).length;
+            el.textContent = n ? String(n) : '';
+        });
+    }
+    form.querySelectorAll('textarea').forEach(function (ta) { ta.addEventListener('input', counts); });
+    counts();
+
+    // ── picking a country fills the name and the built-in skin placeholders ──
+    country.addEventListener('change', function () {
+        var opt = country.options[country.selectedIndex];
+        if (opt && opt.value) { name.value = opt.text.replace(/\s*\([A-Z]{2}\)$/, ''); }
+        var w = builtInSkin[country.value] || null;
+        skinInputs.forEach(function (i, n) { i.placeholder = w ? String(w[n]) : ''; });
+        if (skinRoot) { skinRoot.dispatchEvent(new Event('skinmix:redraw')); }
+    });
+
+    function setStatus(parts) {
+        status.textContent = Object.keys(parts).map(function (k) { return k + ': ' + parts[k]; }).join(' · ');
+    }
+
+    function fill(part, d) {
+        if (part === 'setup') {
+            if (d.tiers) { $('cc-tiers').value = d.tiers; }
+            if (d.scale) { $('cc-scale').value = d.scale; }
+            if (d.anchoring) { $('cc-anchoring').value = d.anchoring; }
+            var note = $('cc-currency-note');
+            if (d.currency) {
+                var sel = $('cc-currency');
+                if (d.currencyEnabled) { sel.value = d.currency; note.textContent = 'AI suggested ' + d.currency + '.'; }
+                else { note.textContent = 'AI suggested ' + d.currency + ', which is not an enabled currency yet. Add it under Currencies, then pick it here (or leave it unset).'; }
+            }
+            if (d.skinWeights) {
+                skinInputs.forEach(function (i, n) { i.value = d.skinWeights[n]; });
+                if (skinRoot) { skinRoot.dispatchEvent(new Event('skinmix:redraw')); }
+            }
+            if (d.rationale) {
+                $('cc-rationale').hidden = false;
+                $('cc-rationale').querySelector('span').textContent = d.rationale;
+                $('cc-rationale-input').value = d.rationale;
+            }
+            preview();
+        } else if (part === 'naming') {
+            Object.keys(d.lists || {}).forEach(function (cat) {
+                var ta = form.querySelector('textarea[name="' + cat + '"]');
+                if (ta) { ta.value = d.lists[cat].join('\n'); }
+            });
+        } else {
+            var ta = form.querySelector('textarea[name="' + part + '"]');
+            if (ta && d.names) { ta.value = d.names.join('\n'); }
+        }
+        counts();
+    }
+
+    ask.addEventListener('click', function () {
+        if (!country.value) { status.textContent = 'Pick a country first.'; return; }
+        var go = function (yes) {
+            if (!yes) { return; }
+            ask.disabled = true;
+            var labels = { setup: 'Setup', naming: 'Club names', firstNames: 'First names', lastNames: 'Surnames' };
+            var state = {};
+            Object.keys(labels).forEach(function (k) { state[labels[k]] = 'asking…'; });
+            setStatus(state);
+
+            var jobs = Object.keys(labels).map(function (part) {
+                var body = new FormData();
+                body.append('_token', form.dataset.suggestToken);
+                body.append('country', country.value);
+                body.append('name', name.value);
+                body.append('part', part);
+                return fetch(form.dataset.suggestUrl, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (r) { return r.json().catch(function () { return { success: false, message: 'HTTP ' + r.status }; }); })
+                    .then(function (d) {
+                        if (d.success) { fill(part, d); }
+                        state[labels[part]] = d.success ? 'done' + (d.message && d.message !== 'Suggested' ? ' (' + d.message + ')' : '') : 'failed: ' + (d.message || 'error');
+                        setStatus(state);
+                    })
+                    .catch(function (e) { state[labels[part]] = 'failed: ' + e.message; setStatus(state); });
+            });
+            Promise.all(jobs).then(function () { ask.disabled = false; });
+        };
+
+        // BMC (bmc-pages.js) is deferred, so it is only read here, at click time.
+        if (window.BMC && BMC.confirm) {
+            BMC.confirm({
+                title: 'ASK AI ABOUT ' + (name.value || country.value).toUpperCase() + '?',
+                confirm: 'ASK', variant: 'yellow',
+                message: 'Four billed API calls (setup, club-naming content, first names, surnames). The answers fill this form; nothing is saved until you press Create.'
+            }).then(go);
+        } else { go(true); }
+    });
+})();
+</script>
+{% endblock %}

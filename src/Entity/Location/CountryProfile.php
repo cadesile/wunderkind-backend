@@ -234,6 +234,21 @@ class CountryProfile
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $economyLadderRows = null;
 
+    /**
+     * Skin-tone mix for people generated in this country (Courtney, 2026-12-01): six weights
+     * over App\Enum\Appearance\SkinId, s1 lightest to s6 darkest, normally percentages.
+     * NULL follows the built-in WorldRegion table (or uniform when the country has no region).
+     * Read by SkinWeightProvider for AppearanceGeneratorService, and published to the app as
+     * game-config `nationalitySkinWeights`.
+     *
+     * @var list<int>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $skinWeights = null;
+
+    /** Not mapped: a refused setSkinWeightsText() entry, see there. */
+    private ?string $skinWeightsError = null;
+
     /** Stamped when status first reaches LIVE. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $locationsLiveAt = null;
@@ -465,6 +480,78 @@ class CountryProfile
     {
         return $this->economyLadderAnchoring->rowFor($tier, $this->leagueTierCount, $this->economyLadderRows);
     }
+
+    /** @return list<int>|null */
+    public function getSkinWeights(): ?array { return $this->skinWeights; }
+
+    /**
+     * Six non-negative weights (s1..s6) with a positive total, or null to follow the built-in
+     * table. Anything else is refused rather than stored, because the generator would fall
+     * back silently and the setting would look like it did nothing.
+     *
+     * @param array<int|string, mixed>|null $weights
+     */
+    public function setSkinWeights(?array $weights): void
+    {
+        $this->skinWeights = self::normaliseSkinWeights($weights);
+    }
+
+    /**
+     * @param  array<int|string, mixed>|null $weights
+     * @return list<int>|null
+     *
+     * @throws \InvalidArgumentException when given something that is not six weights
+     */
+    public static function normaliseSkinWeights(?array $weights): ?array
+    {
+        if ($weights === null) {
+            return null;
+        }
+
+        $values = array_values($weights);
+        if (array_filter($values, static fn ($v) => $v !== null && $v !== '') === []) {
+            return null;
+        }
+        if (\count($values) !== 6) {
+            throw new \InvalidArgumentException('Skin tones need exactly six weights, lightest first.');
+        }
+
+        $out = [];
+        foreach ($values as $v) {
+            if (!is_numeric($v) || (float) $v < 0) {
+                throw new \InvalidArgumentException('Skin tone weights must be numbers of zero or more.');
+            }
+            $out[] = (int) round((float) $v);
+        }
+        if (array_sum($out) <= 0) {
+            throw new \InvalidArgumentException('At least one skin tone weight must be above zero.');
+        }
+
+        return $out;
+    }
+
+    /** CRUD form helper: the weights as "40, 25, 10, 6, 11, 8", blank when unset. */
+    public function getSkinWeightsText(): string
+    {
+        return $this->skinWeights === null ? '' : implode(', ', $this->skinWeights);
+    }
+
+    /**
+     * Never throws: a bad entry is held in skinWeightsError (not mapped) for the CRUD controller
+     * to refuse with a flash, because an exception from a form setter is a 500.
+     */
+    public function setSkinWeightsText(?string $text): void
+    {
+        $text = trim((string) $text);
+        $this->skinWeightsError = null;
+        try {
+            $this->setSkinWeights($text === '' ? null : preg_split('/[\s,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY));
+        } catch (\InvalidArgumentException $e) {
+            $this->skinWeightsError = $e->getMessage();
+        }
+    }
+
+    public function getSkinWeightsError(): ?string { return $this->skinWeightsError; }
 
     public function getLocationsLiveAt(): ?\DateTimeImmutable { return $this->locationsLiveAt; }
     public function setLocationsLiveAt(?\DateTimeImmutable $at): void { $this->locationsLiveAt = $at; }
