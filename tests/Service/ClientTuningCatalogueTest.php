@@ -12,8 +12,8 @@ final class ClientTuningCatalogueTest extends TestCase
     {
         foreach (ClientTuningCatalogue::KEYS as $key => $def) {
             self::assertArrayHasKey($def['group'], ClientTuningCatalogue::GROUPS, $key);
-            self::assertContains($def['type'], ['int', 'float', 'bool', 'json'], $key);
-            self::assertTrue(ClientTuningCatalogue::fits($def['type'], $def['default']), "$key default does not fit its type");
+            self::assertContains($def['type'], ['int', 'float', 'bool', 'json', 'choice'], $key);
+            self::assertTrue(ClientTuningCatalogue::fits($def['type'], $def['default'], $key), "$key default does not fit its type");
             self::assertNotSame('', $def['label'], $key);
         }
     }
