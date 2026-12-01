@@ -31,7 +31,7 @@ use App\Service\Ai\AnthropicJsonClient;
  */
 final class CountrySetupSuggester
 {
-    private const PROMPT_VERSION = 'country-setup-claude-v2';
+    private const PROMPT_VERSION = 'country-setup-claude-v3';
 
     private const MAX_TOKENS = 2_048;
 
@@ -120,9 +120,12 @@ final class CountrySetupSuggester
                     'type'        => ['number', 'null'],
                     'description' => 'Size of this country\'s football economy as a multiplier of the baseline country (baseline = 1.0), two decimals.',
                 ],
+                // A PLAIN STRING ENUM, never nullable: the API refuses an enum on a
+                // ['string', 'null'] type ("Enum value 'top' does not match declared type",
+                // Sentry WUNDERKIND-BACKEND-E, 2026-12-01). Top is the safe default anyway.
                 'ladder_anchoring' => [
-                    'type'        => ['string', 'null'],
-                    'enum'        => ['top', 'bottom', 'stretch', null],
+                    'type'        => 'string',
+                    'enum'        => ['top', 'bottom', 'stretch'],
                     'description' => 'Which rows of the eight-row money ladder the tiers read.',
                 ],
                 'currency_code' => [
@@ -130,7 +133,7 @@ final class CountrySetupSuggester
                     'description' => 'ISO 4217 code of the national currency, e.g. EUR.',
                 ],
                 'skin_weights' => [
-                    'type'        => ['array', 'null'],
+                    'type'        => 'array',
                     'items'       => ['type' => 'integer'],
                     'description' => 'Six whole-number percentages summing to 100, one per skin tone, lightest (s1) first.',
                 ],
