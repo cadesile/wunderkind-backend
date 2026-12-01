@@ -3937,7 +3937,7 @@ class GameConfig
         $clean = [];
         foreach ($v as $key => $value) {
             $type = \App\Service\ClientTuningCatalogue::KEYS[$key]['type'] ?? null;
-            if ($type !== null && \App\Service\ClientTuningCatalogue::fits($type, $value)) {
+            if ($type !== null && \App\Service\ClientTuningCatalogue::fits($type, $value, $key)) {
                 $clean[$key] = $value;
             }
         }
