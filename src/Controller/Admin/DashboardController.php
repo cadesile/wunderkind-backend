@@ -1021,6 +1021,18 @@ class DashboardController extends AbstractDashboardController
             $config->setFanBaseSharePercent($fanBaseSharePercent);
         }
 
+        // Fan base CEILING — submitted as fanBaseCeiling[1][min]=20000 etc. Absolute headcounts;
+        // a share draw above max is anchored into min-max by the app. max 0 = no ceiling.
+        if ($request->request->has('fanBaseCeiling')) {
+            $fanBaseCeiling = [];
+            foreach ($request->request->all('fanBaseCeiling') as $tier => $bounds) {
+                $min = max(0, (int) ($bounds['min'] ?? 0));
+                $max = max(0, (int) ($bounds['max'] ?? 0));
+                $fanBaseCeiling[(string) $tier] = ['min' => min($min, $max), 'max' => max($min, $max)];
+            }
+            $config->setFanBaseCeiling($fanBaseCeiling);
+        }
+
         $config->setFanBasePromotionIncrease((float) $request->request->get('fanBasePromotionIncrease', 0.20));
         $config->setFanBaseRelegationDecrease((float) $request->request->get('fanBaseRelegationDecrease', 0.10));
 
