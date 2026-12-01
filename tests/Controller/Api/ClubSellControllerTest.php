@@ -209,6 +209,8 @@ class ClubSellControllerTest extends WebTestCase
         // Rushed-sale decrease: 30% off the value above the land (regional club, full value from elite).
         $b = $quote['breakdown'];
         self::assertSame('regional', $b['reputationTier']);
+        self::assertSame(0, $b['generosityPence'], 'no buyer premium below the full-value tier');
+        self::assertSame($b['basePence'] + $b['reputationUpliftPence'], $b['estimatePence']);
         self::assertFalse($b['decreaseWaived']);
         self::assertSame(30, $b['valueDecreasePercent']);
         self::assertSame((int) round(max(0, $b['estimatePence'] - $b['landPence']) * 0.3), $b['valueDecreasePence']);
