@@ -52,8 +52,9 @@ final class NamingContentService
      */
     public function suggest(CountryProfile $country, bool $overwrite = false): array
     {
-        $suggestion = $this->suggester->suggest($country);
-        $verdict    = $this->validator->validate($suggestion->toInput());
+        $preview    = $this->preview($country);
+        $suggestion = $preview['suggestion'];
+        $verdict    = $preview['verdict'];
         $enum       = Country::tryFrom($country->getCode());
         $skipped    = [];
 
@@ -91,6 +92,25 @@ final class NamingContentService
             'skipped'      => $skipped,
             'inputTokens'  => $suggestion->inputTokens,
             'outputTokens' => $suggestion->outputTokens,
+        ];
+    }
+
+    /**
+     * Ask the model and validate the answer, WITHOUT writing anything.
+     *
+     * The Create Country form (Courtney, 2026-12-01) prefills its textareas from this, so the
+     * operator reviews the lists before the country exists. suggest() is this plus the write.
+     * The profile may be unpersisted: the suggester reads only its name and code.
+     *
+     * @return array{suggestion: \App\Service\CountryContent\Suggestion\NamingContentSuggestion, verdict: ValidatedNamingContent}
+     */
+    public function preview(CountryProfile $country): array
+    {
+        $suggestion = $this->suggester->suggest($country);
+
+        return [
+            'suggestion' => $suggestion,
+            'verdict'    => $this->validator->validate($suggestion->toInput()),
         ];
     }
 

@@ -1,0 +1,57 @@
+{#
+  Six skin-tone weights, lightest (s1) to darkest (s6), with a live share bar (Courtney,
+  2026-12-01). Shared by the Locations dashboard SKIN TONES card and the Create Country form.
+  Vars: skinTones (list of {id, color}), weights (list<int>|null), placeholder (list<int>|null).
+#}
+{% set w = weights ?? [] %}
+<div class="bmc-skinmix" data-skinmix>
+    <div class="bmc-row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        {% for tone in skinTones %}
+            <label class="bmc-lbl" style="align-items:center">
+                <span title="{{ tone.id }}" style="display:inline-block;width:28px;height:28px;border-radius:50%;background:{{ tone.color }};border:2px solid var(--wk-border, #444)"></span>
+                {{ tone.id|upper }}{{ loop.first ? ' · LIGHTEST' : (loop.last ? ' · DARKEST' : '') }}
+                <span class="bmc-num" style="width:76px">
+                    <input type="number" min="0" step="1" name="skin[]" data-skin-input
+                           value="{{ w[loop.index0] ?? '' }}"
+                           placeholder="{{ placeholder is not null ? placeholder[loop.index0] : '' }}"
+                           aria-label="{{ tone.id }} weight">
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+    <div data-skin-bar style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:8px;background:var(--wk-surface-2, #222)">
+        {% for tone in skinTones %}
+            <span data-skin-seg style="background:{{ tone.color }};flex:0"></span>
+        {% endfor %}
+    </div>
+    <span class="bmc-data" data-skin-share></span>
+</div>
+<script>
+(function () {
+    var roots = document.querySelectorAll('[data-skinmix]:not([data-wired])');
+    roots.forEach(function (root) {
+        root.setAttribute('data-wired', '1');
+        var inputs = root.querySelectorAll('[data-skin-input]');
+        var segs = root.querySelectorAll('[data-skin-seg]');
+        var share = root.querySelector('[data-skin-share]');
+        function draw() {
+            var vals = [], total = 0, usingPlaceholder = true;
+            inputs.forEach(function (i) { if (i.value !== '') { usingPlaceholder = false; } });
+            inputs.forEach(function (i) {
+                var v = parseFloat(usingPlaceholder ? i.placeholder : i.value);
+                v = isNaN(v) || v < 0 ? 0 : v;
+                vals.push(v); total += v;
+            });
+            segs.forEach(function (s, n) { s.style.flex = total > 0 ? String(vals[n]) : '0'; });
+            share.textContent = total > 0
+                ? (usingPlaceholder ? 'Built in: ' : 'Share: ') + vals.map(function (v, n) {
+                    return 'S' + (n + 1) + ' ' + Math.round(v * 100 / total) + '%';
+                }).join(' · ')
+                : 'No weights: people are drawn uniformly across the six tones.';
+        }
+        inputs.forEach(function (i) { i.addEventListener('input', draw); });
+        root.addEventListener('skinmix:redraw', draw);
+        draw();
+    });
+})();
+</script>
