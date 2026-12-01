@@ -206,6 +206,13 @@ class ClubSellControllerTest extends WebTestCase
         self::assertSame(self::COUNTRY, $quote['club']['country']);
         self::assertSame(['training_pitch' => 3], $quote['club']['facilities']);
         self::assertGreaterThanOrEqual($quote['breakdown']['landPence'], $quote['pricePence']);
+        // Rushed-sale decrease: 30% off the value above the land (regional club, full value from elite).
+        $b = $quote['breakdown'];
+        self::assertSame('regional', $b['reputationTier']);
+        self::assertFalse($b['decreaseWaived']);
+        self::assertSame(30, $b['valueDecreasePercent']);
+        self::assertSame((int) round(max(0, $b['estimatePence'] - $b['landPence']) * 0.3), $b['valueDecreasePence']);
+        self::assertSame(max(0, $b['landPence'], $b['estimatePence'] - $b['valueDecreasePence']), $quote['pricePence']);
         self::assertGreaterThan(0, $quote['pricePence']);
 
         self::ensureKernelShutdown();
@@ -255,5 +262,16 @@ class ClubSellControllerTest extends WebTestCase
 
         $this->em->remove($this->em->find(NpcClub::class, $npc->getId()));
         $this->em->flush();
+    }
+
+    public function testTheFullValueTierIsAChoiceSetting(): void
+    {
+        self::assertSame('elite', \App\Service\ClientTuningCatalogue::defaults()['clubSaleFullValueReputation']);
+        self::assertSame(30, \App\Service\ClientTuningCatalogue::defaults()['clubSaleValueDecreasePercent']);
+        self::assertSame([true, 'national'], \App\Service\ClientTuningCatalogue::parse('clubSaleFullValueReputation', 'national'));
+        self::assertFalse(\App\Service\ClientTuningCatalogue::parse('clubSaleFullValueReputation', 'galactic')[0]);
+        self::assertSame('elite', \App\Service\ClientTuningCatalogue::resolve(['clubSaleFullValueReputation' => 'galactic'])['clubSaleFullValueReputation']);
+        self::assertSame('local', \App\Service\ClientTuningCatalogue::resolve(['clubSaleFullValueReputation' => 'local'])['clubSaleFullValueReputation']);
+        self::assertSame('national', \App\Controller\Api\ClubSellController::clubReputationTier(40));
     }
 }

@@ -280,7 +280,17 @@ class ClubSellController extends AbstractController
     {
         $b         = $this->valuation->breakdown($club);
         $landPence = (int) $b['landPence'];
-        $price     = max(0, $landPence, (int) $b['estimatePence']);
+        $tuning    = $this->configRepository->getConfig()->getResolvedClientTuning();
+
+        // Rushed-sale decrease (Courtney, 2026-12-01): a % off the value above the land, waived
+        // from the configured reputation tier up. The same rule as the app's currentClubSalePrice.
+        $tier        = self::clubReputationTier($club->getReputation());
+        $fullFrom    = (string) ($tuning['clubSaleFullValueReputation'] ?? 'elite');
+        $waived      = self::tierRank($tier) >= self::tierRank($fullFrom);
+        $decreasePct = $waived ? 0 : max(0, min(100, (int) ($tuning['clubSaleValueDecreasePercent'] ?? 30)));
+        $aboveLand   = max(0, (int) $b['estimatePence'] - $landPence);
+        $decrease    = (int) round($aboveLand * $decreasePct / 100);
+        $price       = max(0, $landPence, (int) $b['estimatePence'] - $decrease);
 
         $facilities = [];
         foreach ($this->em->getRepository(ClubFacility::class)->findBy(['club' => $club]) as $f) {
@@ -295,7 +305,7 @@ class ClubSellController extends AbstractController
         $league  = $club->getCurrentLeague();
         $country = $club->getCountry() ?? $league?->getCountry();
 
-        $min = (int) ($this->configRepository->getConfig()->getResolvedClientTuning()['clubSaleMinSeasons'] ?? 0);
+        $min = (int) ($tuning['clubSaleMinSeasons'] ?? 0);
         $age = max(0, $club->getCurrentSeason() - 1);
 
         return [
@@ -317,7 +327,12 @@ class ClubSellController extends AbstractController
                 'reputationUpliftPence' => (int) $b['reputationUpliftPence'],
                 'generosityMultiplier'  => (float) $b['generosityMultiplier'],
                 'generosityPence'       => (int) $b['generosityPence'],
-                'floorApplied'          => $price > (int) $b['estimatePence'],
+                'reputationTier'        => $tier,
+                'fullValueReputation'   => $fullFrom,
+                'decreaseWaived'        => $waived,
+                'valueDecreasePercent'  => $decreasePct,
+                'valueDecreasePence'    => $decrease,
+                'floorApplied'          => $price > (int) $b['estimatePence'] - $decrease,
                 'modelVersion'          => $b['modelVersion'],
             ],
             'club'        => [
@@ -335,6 +350,22 @@ class ClubSellController extends AbstractController
                 'facilities'     => $facilities,
             ],
         ];
+    }
+
+    /** Club reputation tier, as the app's getClubReputationTier: 75+ elite, 40+ national, 15+ regional. */
+    public static function clubReputationTier(int $reputation): string
+    {
+        return match (true) {
+            $reputation >= 75 => 'elite',
+            $reputation >= 40 => 'national',
+            $reputation >= 15 => 'regional',
+            default           => 'local',
+        };
+    }
+
+    private static function tierRank(string $tier): int
+    {
+        return ['local' => 0, 'regional' => 1, 'national' => 2, 'elite' => 3][strtolower($tier)] ?? 3;
     }
 
     private function accepted(ClubSale $sale, bool $replayed): JsonResponse
