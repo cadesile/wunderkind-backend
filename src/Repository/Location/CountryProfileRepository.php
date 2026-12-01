@@ -119,6 +119,27 @@ class CountryProfileRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every country's continent, in ONE projected query: code => continent name, null where the
+     * profile has none. Read by GET /api/starter-config for the new-game continent picker.
+     *
+     * @return array<string, string|null>
+     */
+    public function continentMap(): array
+    {
+        $rows = $this->createQueryBuilder('c')
+            ->select('c.code AS code', 'c.continent AS continent')
+            ->getQuery()
+            ->getArrayResult();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['code']] = $row['continent'] !== null ? (string) $row['continent'] : null;
+        }
+
+        return $out;
+    }
+
+    /**
      * code => name for every country in the database, ordered by name, for admin dropdowns and
      * the /api/countries join.
      *
