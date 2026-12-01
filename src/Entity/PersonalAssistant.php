@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\PersonalAssistantTone;
+use App\Service\PersonalAssistant\PaAppearance;
 use App\Repository\PersonalAssistantRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -85,6 +86,16 @@ class PersonalAssistant
      */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $appearanceOverrides = null;
+
+    /**
+     * The full look set in the admin avatar editor (2026-12-01), in the APP's SpriteConfig shape
+     * (accessories nested under `extras`) — see PaAppearance. Null = the app draws the seeded look
+     * (appearanceSeed + appearanceOverrides), exactly as before the editor existed.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $appearance = null;
 
     /** Player-facing, shown in the app's picker. 1–2 sentences. */
     #[ORM\Column(length: 300)]
@@ -179,6 +190,8 @@ class PersonalAssistant
             'pronoun'             => $this->pronoun,
             'appearanceSeed'      => $this->appearanceSeed,
             'appearanceOverrides' => $this->appearanceOverrides,
+            // Null until an admin saves a look in the editor; the app then uses seed + overrides.
+            'appearance'          => $this->appearance === null ? null : PaAppearance::normalise($this->appearance),
             'description'         => $this->description,
             'tone'                => $this->tone->value,
             'outOfOfficeMessage'  => $this->outOfOfficeMessage,
@@ -232,6 +245,55 @@ class PersonalAssistant
         // Invalid JSON becomes a list so validateAppearanceOverrides() reports it, rather than
         // silently dropping what the admin typed.
         $this->appearanceOverrides = \is_array($decoded) ? $decoded : [$json];
+    }
+
+    /** @return array<string, mixed>|null App shape. */
+    public function getAppearance(): ?array { return $this->appearance; }
+    /** @param array<string, mixed>|null $appearance App shape (extras nested) or form shape (flat). */
+    public function setAppearance(?array $appearance): void
+    {
+        $this->appearance = $appearance === null ? null : PaAppearance::normalise($appearance);
+    }
+
+    /** The look the app draws right now, saved or seeded. App shape. */
+    public function getEffectiveAppearance(): array
+    {
+        return $this->appearance !== null
+            ? PaAppearance::normalise($this->appearance)
+            : PaAppearance::seededWithOverrides($this->appearanceSeed, $this->appearanceOverrides);
+    }
+
+    /** The admin avatar editor (AppearanceType, flat form shape). Opens on the current look. */
+    public function getAppearanceEditor(): array
+    {
+        return PaAppearance::toForm($this->getEffectiveAppearance());
+    }
+
+    /**
+     * Saving the form unchanged must not pin a PA that still follows its seed: only a look that
+     * differs from the seeded one is stored.
+     *
+     * @param array<string, mixed>|null $form
+     */
+    public function setAppearanceEditor(?array $form): void
+    {
+        if ($form === null) {
+            return;
+        }
+        $look = PaAppearance::fromForm($form);
+        if ($this->appearance === null && $look === PaAppearance::seededWithOverrides($this->appearanceSeed, $this->appearanceOverrides)) {
+            return;
+        }
+        $this->appearance = $look;
+    }
+
+    /** Admin checkbox: drop the saved look and go back to the seeded one. Always unticked on load. */
+    public function getUseSeededLook(): bool { return false; }
+    public function setUseSeededLook(?bool $reset): void
+    {
+        if ($reset === true) {
+            $this->appearance = null;
+        }
     }
 
     public function getDescription(): string { return $this->description; }

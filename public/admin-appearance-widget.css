@@ -243,3 +243,17 @@
     text-align: center;
     line-height: 1.2;
 }
+
+/* Free-colour picker (AppearanceType `free_colours`, Personal assistants): sits at the end of
+   the swatch row, same footprint as a swatch, dashed so it reads as "any colour". */
+.appearance-editor-v2 .ap-colour-input {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 2px dashed #6b8299;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+.appearance-editor-v2 .ap-colour-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.appearance-editor-v2 .ap-colour-input::-webkit-color-swatch { border: 0; border-radius: 3px; }

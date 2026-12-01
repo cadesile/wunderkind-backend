@@ -19,6 +19,9 @@
    vs outfit/trousers/glasses fields are shown — every entity still stores all
    15 keys regardless (see AppearanceType's class docblock). #}
 {% set personType = form.vars.person_type %}
+{# Personal assistants (2026-12-01): `free_colours` makes the four colours any hex (swatches from
+   `palettes` plus a colour picker), `with_build` adds the height/weight build tiers. #}
+{% set palettes = form.vars.palettes|default({}) %}
 {# Real measurements for the previewed subject, when it has any — see
    AppearanceType::configureOptions(). Mapped to a build tier client-side and
    never stored; a Player already owns its height/weight. Absent for
@@ -51,7 +54,7 @@
             </div>
             <div class="ap-section">
                 <div class="ap-section-label">Hair colour</div>
-                <div data-ap-field="hairColor" data-ap-mode="swatch"></div>
+                <div data-ap-field="hairColor" data-ap-mode="swatch"{% if palettes.hairColor is defined %} data-ap-palette="{{ palettes.hairColor|json_encode|e('html_attr') }}"{% endif %}></div>
             </div>
             <div class="ap-section">
                 <div class="ap-section-label">Skin tone</div>
@@ -63,7 +66,7 @@
             </div>
             <div class="ap-section">
                 <div class="ap-section-label">Lip colour</div>
-                <div data-ap-field="lip" data-ap-mode="swatch"></div>
+                <div data-ap-field="lip" data-ap-mode="swatch"{% if palettes.lip is defined %} data-ap-palette="{{ palettes.lip|json_encode|e('html_attr') }}"{% endif %}></div>
             </div>
             <div class="ap-section">
                 <div class="ap-section-label">Expression</div>
@@ -118,11 +121,11 @@
         <div data-appearance-panel="kit" hidden>
             <div class="ap-section">
                 <div class="ap-section-label">Primary colour</div>
-                <div data-ap-field="primary" data-ap-mode="swatch"></div>
+                <div data-ap-field="primary" data-ap-mode="swatch"{% if palettes.primary is defined %} data-ap-palette="{{ palettes.primary|json_encode|e('html_attr') }}"{% endif %}></div>
             </div>
             <div class="ap-section">
                 <div class="ap-section-label">Secondary colour</div>
-                <div data-ap-field="secondary" data-ap-mode="swatch"></div>
+                <div data-ap-field="secondary" data-ap-mode="swatch"{% if palettes.secondary is defined %} data-ap-palette="{{ palettes.secondary|json_encode|e('html_attr') }}"{% endif %}></div>
             </div>
             {% if personType == 'player' %}
                 <div class="ap-section">
@@ -145,6 +148,16 @@
                 <div class="ap-section">
                     <div class="ap-section-label">Trousers</div>
                     <div data-ap-field="trousers" data-ap-mode="colorpart"></div>
+                </div>
+            {% endif %}
+            {% if form.vars.with_build|default(false) %}
+                <div class="ap-section">
+                    <div class="ap-section-label">Height <span class="ap-section-hint">Shows on full-body views</span></div>
+                    <div data-ap-field="height" data-ap-mode="chips"></div>
+                </div>
+                <div class="ap-section">
+                    <div class="ap-section-label">Build</div>
+                    <div data-ap-field="weight" data-ap-mode="chips"></div>
                 </div>
             {% endif %}
         </div>
@@ -186,6 +199,11 @@
         if (!el) return '';
         return el.type === 'checkbox' ? el.checked : el.value;
     }
+    function multi(name) {
+        var el = root.querySelector('[id$="_' + name + '"]');
+        if (!el || !el.options) return [];
+        return Array.from(el.options).filter(function (o) { return o.selected; }).map(function (o) { return o.value; });
+    }
     function render() {
         if (typeof window.composePlayerSpriteSvg !== 'function') return;
         var appearance = {
@@ -193,10 +211,18 @@
             face: val('face'), facial: val('facial'), lip: val('lip'),
             primary: val('primary'), secondary: val('secondary'),
             kit: val('kit'), shorts: val('shorts'), socks: val('socks'),
-            outfit: val('outfit'), trousers: val('trousers'), glasses: !!val('glasses')
+            outfit: val('outfit'), trousers: val('trousers'), glasses: !!val('glasses'),
+            // AvatarExtras, flat beside the config. The big preview used to leave these out, so
+            // accessories and tattoos showed on the thumbnails but never on the main sprite.
+            earring: !!val('earring'), armband: !!val('armband'),
+            wristband: !!val('wristband'), snood: !!val('snood'),
+            headwear: val('headwear') || 'none', neckwear: val('neckwear') || 'none',
+            tattoos: multi('tattoos')
         };
+        // Real measurements win; otherwise a stored build tier (with_build), else medium.
         preview.innerHTML = window.composePlayerSpriteSvg(
-            appearance, personType, 'large', 12, { height: heightCm, weight: weightKg },
+            appearance, personType, 'large', 12,
+            { height: heightCm !== null ? heightCm : (val('height') || null), weight: weightKg !== null ? weightKg : (val('weight') || null) },
         );
     }
     root.addEventListener('change', render);
