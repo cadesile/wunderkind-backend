@@ -7,7 +7,10 @@ namespace App\Controller\Api;
 use App\Entity\Club\ClubSale;
 use App\Entity\User;
 use App\Message\Club\SellClubMessage;
+use App\Entity\Club;
+use App\Entity\ClubFacility;
 use App\Repository\Club\ClubSaleRepository;
+use App\Repository\GameConfigRepository;
 use App\Repository\Location\PlotClaimRepository;
 use App\Service\Club\ClubSaleValuationService;
 use App\Service\Club\PlayerClubNpcConversionService;
@@ -53,6 +56,7 @@ class ClubSellController extends AbstractController
         private readonly EntityManagerInterface   $em,
         private readonly MessageBusInterface      $bus,
         private readonly LoggerInterface          $logger,
+        private readonly GameConfigRepository     $configRepository,
     ) {}
 
     #[Route('/sell', name: 'api_club_sell', methods: ['POST'])]
@@ -163,6 +167,174 @@ class ClubSellController extends AbstractController
         ]);
 
         return $this->accepted($sale, false);
+    }
+
+    // ── Clubs not saved on the device (Courtney, 2026-12-01: hybrid, device first) ────────────
+    //
+    // A club whose save is not on this phone cannot be priced or described by the device, so the
+    // backend resolves it from what it holds as of the club's LAST SYNC: name, country, division,
+    // season, balance, reputation, facility levels, kit and badge, formation and the plot. The
+    // price is the admin buyout figure (ClubSaleValuationService), never below the plot's value.
+    // Players, staff, stadium name and trophies are not synced, so the NPC club keeps the
+    // generated squad of the club it replaces. The club is named in the PATH, never by
+    // X-Club-Id, which names whatever save is live on the device.
+
+    #[Route('/{clubId}/sell-quote', name: 'api_club_sell_quote_remote', methods: ['GET'], requirements: ['clubId' => '[0-9a-fA-F-]{36}'])]
+    public function remoteQuote(string $clubId): JsonResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+        $club = $this->clubResolver->resolve($user, $clubId);
+        if ($club === null) {
+            return $this->error('club_not_found', 'That club could not be found.', 404);
+        }
+
+        return $this->json($this->serverQuote($club));
+    }
+
+    #[Route('/{clubId}/sell', name: 'api_club_sell_remote', methods: ['POST'], requirements: ['clubId' => '[0-9a-fA-F-]{36}'])]
+    public function remoteSell(string $clubId, Request $request): JsonResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+        $club = $this->clubResolver->resolve($user, $clubId);
+        if ($club === null) {
+            return $this->error('club_not_found', 'That club could not be found.', 404);
+        }
+
+        $existing = $this->saleRepository->findLiveForClub((string) $club->getId());
+        if ($existing !== null) {
+            return $this->accepted($existing, true);
+        }
+
+        $quote = $this->serverQuote($club);
+        if (!$quote['eligible']) {
+            return $this->error('too_young', sprintf('This club can be sold from season %d.', $quote['minSeasons'] + 1), 422);
+        }
+        if ($quote['club']['country'] === null || $quote['club']['tier'] === null) {
+            return $this->error('no_division', 'This club has no division on record, so it cannot join the game\'s clubs.', 422);
+        }
+
+        $body  = json_decode($request->getContent(), true);
+        $claim = $this->claimRepository->findActiveForClub($club)[0] ?? null;
+
+        $working = [
+            'source'         => PlayerClubNpcConversionService::SOURCE_PLAYER,
+            'resolvedBy'     => 'server',
+            'idempotencyKey' => is_array($body) && is_string($body['idempotencyKey'] ?? null) ? mb_substr($body['idempotencyKey'], 0, 64) : null,
+            'soldAt'         => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+            'pricePence'     => $quote['pricePence'],
+            'breakdown'      => $quote['breakdown'],
+            'owner'          => [
+                'userId'      => (string) $user->getId(),
+                'name'        => is_array($body) && is_array($body['owner'] ?? null) ? ($body['owner']['name'] ?? null) : null,
+                'nationality' => is_array($body) && is_array($body['owner'] ?? null) ? ($body['owner']['nationality'] ?? null) : null,
+            ],
+            'club'           => $quote['club'] + [
+                'serverClubId'    => (string) $club->getId(),
+                'serverCreatedAt' => $club->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'createdAt'       => $club->getCreatedAt()->format(\DateTimeInterface::ATOM),
+                'season'          => $club->getCurrentSeason(),
+                'seasonsPlayed'   => $quote['ageSeasons'],
+                'weekNumber'      => $club->getLastSyncedWeek(),
+                'lastSyncedAt'    => $club->getLastSyncedAt()?->format(\DateTimeInterface::ATOM),
+            ],
+            'ground'         => $claim === null ? null : [
+                'claimId'    => (string) $claim->getId(),
+                'plotId'     => (string) $claim->getPlot()->getId(),
+                'locationId' => (string) $claim->getLocation()->getId(),
+                'town'       => $claim->getLocation()->getTown(),
+            ],
+            // Not synced: the NPC club keeps the generated squad of the club it replaces.
+            'squad'          => ['players' => [], 'staff' => [], 'scouts' => []],
+        ];
+
+        $sale = new ClubSale(
+            $user,
+            (string) $club->getId(),
+            $club->getName(),
+            (int) $quote['breakdown']['estimatePence'],
+            (int) $quote['pricePence'],
+            $working,
+            sprintf('Club sale — %s', $club->getName()),
+        );
+        $this->em->persist($sale);
+        $this->em->flush();
+        $this->bus->dispatch(new SellClubMessage((string) $sale->getId()));
+
+        $this->logger->info('[club-sale] server-resolved player sale queued', [
+            'saleId'     => (string) $sale->getId(),
+            'clubId'     => (string) $club->getId(),
+            'pricePence' => $quote['pricePence'],
+        ]);
+
+        return $this->accepted($sale, false);
+    }
+
+    /** Everything the backend knows about a club for a sale, as of its last sync. */
+    private function serverQuote(Club $club): array
+    {
+        $b         = $this->valuation->breakdown($club);
+        $landPence = (int) $b['landPence'];
+        $price     = max(0, $landPence, (int) $b['estimatePence']);
+
+        $facilities = [];
+        foreach ($this->em->getRepository(ClubFacility::class)->findBy(['club' => $club]) as $f) {
+            $facilities[$f->getFacilitySlug()] = $f->getLevel();
+        }
+
+        $home  = $club->getHomeKitConfig();
+        $away  = $club->getAwayKitConfig();
+        $badge = $club->getBadgeConfig();
+        $identity = (is_array($home) && is_array($away)) ? array_merge(is_array($badge) ? $badge : [], ['home' => $home, 'away' => $away]) : null;
+
+        $league  = $club->getCurrentLeague();
+        $country = $club->getCountry() ?? $league?->getCountry();
+
+        $min = (int) ($this->configRepository->getConfig()->getResolvedClientTuning()['clubSaleMinSeasons'] ?? 0);
+        $age = max(0, $club->getCurrentSeason() - 1);
+
+        return [
+            'clubId'      => (string) $club->getId(),
+            'resolvedBy'  => 'server',
+            'pricePence'  => $price,
+            'ageSeasons'  => $age,
+            'minSeasons'  => $min,
+            'eligible'    => $age >= $min,
+            'lastSyncedAt' => $club->getLastSyncedAt()?->format(\DateTimeInterface::ATOM),
+            'breakdown'   => [
+                'estimatePence'         => (int) $b['estimatePence'],
+                'balancePence'          => (int) $b['balancePence'],
+                'facilitiesPence'       => (int) $b['facilitiesPence'],
+                'landPence'             => $landPence,
+                'stadiumPence'          => (int) $b['stadiumPence'],
+                'basePence'             => (int) $b['basePence'],
+                'reputation'            => (int) $b['reputation'],
+                'reputationUpliftPence' => (int) $b['reputationUpliftPence'],
+                'generosityMultiplier'  => (float) $b['generosityMultiplier'],
+                'generosityPence'       => (int) $b['generosityPence'],
+                'floorApplied'          => $price > (int) $b['estimatePence'],
+                'modelVersion'          => $b['modelVersion'],
+            ],
+            'club'        => [
+                'name'           => $club->getName(),
+                'abbreviation'   => $club->getAbbreviation(),
+                'country'        => $country !== null ? strtoupper($country) : null,
+                'tier'           => $league?->getTier(),
+                'leagueName'     => $league?->getName(),
+                'reputation'     => $club->getReputation(),
+                'balancePence'   => $club->getBalance(),
+                'formation'      => $club->getFormation()->value,
+                'primaryColor'   => is_array($home) ? ($home['primary'] ?? null) : null,
+                'secondaryColor' => is_array($home) ? ($home['secondary'] ?? null) : null,
+                'identity'       => $identity,
+                'facilities'     => $facilities,
+            ],
+        ];
     }
 
     private function accepted(ClubSale $sale, bool $replayed): JsonResponse

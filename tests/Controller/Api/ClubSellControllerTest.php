@@ -6,6 +6,8 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\Club;
 use App\Entity\Club\ClubSale;
+use App\Entity\ClubFacility;
+use App\Entity\League;
 use App\Entity\NpcClub;
 use App\Entity\User;
 use App\Enum\Club\ClubSaleStatus;
@@ -166,6 +168,77 @@ class ClubSellControllerTest extends WebTestCase
         self::assertNotSame('p1', $snapshot['players'][0]['id']);
         self::assertSame('manager', $snapshot['staff'][0]['role']);
         self::assertSame([['id' => 'gen']], $snapshot['scouts'], 'an empty stored list keeps the generated one');
+
+        $this->em->remove($converted);
+        $this->em->flush();
+    }
+
+    /**
+     * A club not saved on the device (Courtney, 2026-12-01: hybrid, device first): the backend
+     * quotes it from its last sync and sells it at that figure; the NPC keeps its generated squad.
+     */
+    public function testAClubNotOnTheDeviceIsQuotedAndSoldFromItsLastSync(): void
+    {
+        [$user, $club, $npc] = $this->seed();
+        $league = $this->em->getRepository(League::class)->findOneBy(['country' => self::COUNTRY, 'tier' => self::TIER])
+            ?? new League(self::COUNTRY, self::TIER, 'ZQ Seven');
+        $this->em->persist($league);
+        $club->setCurrentLeague($league);
+        $club->setCurrentSeason(3);
+        $club->setReputation(20);
+        $this->em->persist(new ClubFacility($club, 'training_pitch', 3));
+        $this->em->flush();
+        $clubId = (string) $club->getId();
+        $npcId  = $npc->getId();
+
+        self::ensureKernelShutdown();
+        $this->client = static::createClient();
+        $this->em     = self::getContainer()->get(EntityManagerInterface::class);
+        $this->client->loginUser($this->em->find(User::class, $user->getId()), 'api');
+
+        $this->client->request('GET', "/api/club/{$clubId}/sell-quote");
+        self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+        $quote = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertSame('server', $quote['resolvedBy']);
+        self::assertSame(2, $quote['ageSeasons']);
+        self::assertTrue($quote['eligible']);
+        self::assertSame(self::TIER, $quote['club']['tier']);
+        self::assertSame(self::COUNTRY, $quote['club']['country']);
+        self::assertSame(['training_pitch' => 3], $quote['club']['facilities']);
+        self::assertGreaterThanOrEqual($quote['breakdown']['landPence'], $quote['pricePence']);
+        self::assertGreaterThan(0, $quote['pricePence']);
+
+        self::ensureKernelShutdown();
+        $this->client = static::createClient();
+        $this->em     = self::getContainer()->get(EntityManagerInterface::class);
+        $this->client->loginUser($this->em->find(User::class, $user->getId()), 'api');
+        $this->client->request('POST', "/api/club/{$clubId}/sell", server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['idempotencyKey' => 'k-remote', 'owner' => ['name' => 'Courtney', 'nationality' => 'English']]));
+        self::assertSame(202, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertSame($quote['pricePence'], $body['pricePence']);
+
+        // The worker runs in its own process: start from a clean unit of work, as it would.
+        $this->em->clear();
+        $sale = self::getContainer()->get(ClubSaleRepository::class)->find($body['saleId']);
+        self::getContainer()->get(ClubSaleService::class)->execute($sale);
+        self::assertSame(ClubSaleStatus::COMPLETED, $sale->getStatus());
+
+        $this->em->clear();
+        self::assertNull($this->em->find(Club::class, $clubId));
+        self::assertSame($quote['pricePence'], self::getContainer()->get(UserLedgerRepository::class)
+            ->getCurrentBalance($this->em->find(User::class, $user->getId())));
+
+        $converted = $this->em->find(NpcClub::class, $npcId);
+        self::assertTrue($converted->isCreatedByPlayer());
+        self::assertSame('Sold Rovers', $converted->getName());
+        self::assertSame(['training_pitch' => 3], $converted->getFacilities());
+        self::assertSame(20, $converted->getReputation());
+        self::assertSame('Courtney', $converted->getPlayerOrigin()['owner']['name']);
+
+        // No synced squad: world packs keep the generated one.
+        $snapshot = WorldPackClubGenerationService::withPlayerBuiltSquad($converted, ['players' => [['id' => 'gen']], 'staff' => [], 'scouts' => []]);
+        self::assertSame([['id' => 'gen']], $snapshot['players']);
 
         $this->em->remove($converted);
         $this->em->flush();
