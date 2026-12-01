@@ -39,6 +39,9 @@ final class PaAdviceRequestParser
     /** Topics that only exist while the PA cheat switch is on. */
     public const CHEAT_TOPICS = ['sponsor_pitch'];
 
+    /** Topics that do not spend one of the account's daily requests: the PA's own greeting. */
+    public const FREE_TOPICS = ['welcome'];
+
     public const SEVERITIES = ['low', 'medium', 'high'];
 
     public const FINDING_CODES = [

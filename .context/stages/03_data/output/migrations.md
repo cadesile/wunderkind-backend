@@ -1438,3 +1438,6 @@ but NOT dropped, so a rollback still finds it. API: `POST /api/pa/advice` gains 
 `resetsAt` (additive; see `docs/api/personal-assistant.md`).
 
 `down()` drops the table and restores the old default; today's counts are lost with it.
+
+Later the same day: the `welcome` greeting was made free (`PaAdviceRequestParser::FREE_TOPICS`). It
+never adds to `requests`, but is refused like any other topic once the allowance is spent.

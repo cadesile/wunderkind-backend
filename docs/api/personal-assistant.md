@@ -134,8 +134,9 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
 ## Limits (admin › Game config › Events & club life › Personal Assistant advice)
 
 - **`paAdviceDailyRequestLimit`** (default 6; admin label "PA requests per account per day"): the daily
-  allowance. How many advice requests one account, guest or confirmed, may make per UTC day, the `welcome` greeting
-  and server-cached replies included. It is counted in the database against the account (table `pa_advice_usage`,
+  allowance. How many advice requests one account, guest or confirmed, may make per UTC day, server-cached replies
+  included. The `welcome` greeting is free: it never spends a request, though it is refused like any other once the
+  allowance is spent (the PA is out for the day). It is counted in the database against the account (table `pa_advice_usage`,
   one row per account per day), so a deploy, a cache clear or an app restart never hands it back. There is no reset
   job: a new UTC day has no row, so the count starts from zero at 00:00 UTC. The value is read on every request, so
   an admin change applies at once. `0` turns AI wording off. A 4xx, an unknown PA, an unsupported locale,

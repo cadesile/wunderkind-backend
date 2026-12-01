@@ -174,7 +174,7 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->advise(self::welcome());
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Morning, boss. Fourth after twelve games. What do you need?', 'remaining' => 99, 'resetsAt' => self::tomorrow()], $this->json());
+        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Morning, boss. Fourth after twelve games. What do you need?', 'remaining' => 100, 'resetsAt' => self::tomorrow()], $this->json());
         self::assertCount(1, $this->generator->calls);
         $call = $this->generator->calls[0];
 
@@ -485,6 +485,31 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $body = $this->json();
         self::assertSame('ok', $body['status'] ?? null);
         self::assertSame(0, $body['remaining'] ?? null);
+    }
+
+    public function testTheGreetingIsFreeButThePaIsStillOutOnceTheAllowanceIsSpent(): void
+    {
+        $this->setLimit(1);
+        $welcome = fn (int $games) => ['topic' => 'welcome', 'findings' => [['code' => 'WELCOME_SUMMARY', 'severity' => 'low', 'facts' => ['matchesPlayed' => $games]]]];
+
+        // Two greetings spend nothing, and say the whole allowance is still there.
+        $this->advise($welcome(1));
+        $this->advise($welcome(2));
+        $body = $this->json();
+        self::assertSame('ok', $body['status'] ?? null);
+        self::assertSame(1, $body['remaining'] ?? null);
+
+        // The one question is still available.
+        $this->advise(self::runway(1));
+        self::assertSame('ok', $this->json()['status'] ?? null);
+
+        // Spent: the PA is out for the day, greeting included, and nothing reaches the provider.
+        $calls = \count($this->generator->calls);
+        $this->advise($welcome(3));
+        $body = $this->json();
+        self::assertSame('rate_limited', $body['reason'] ?? null);
+        self::assertSame(0, $body['remaining'] ?? null);
+        self::assertCount($calls, $this->generator->calls);
     }
 
     public function testARefusedRequestIsNotCounted(): void

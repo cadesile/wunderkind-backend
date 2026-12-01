@@ -28,7 +28,9 @@ use Psr\Log\LoggerInterface;
  * many advice requests one ACCOUNT, guest or confirmed, may make per UTC day. It is counted in
  * the database against the account (`pa_advice_usage`), so it survives a deploy, a cache clear
  * and an app restart, and it is back to zero the moment the UTC date changes. Every valid
- * request that would reach the AI path spends one, server-cached replies included. Once it is
+ * request that would reach the AI path spends one, server-cached replies included; the one
+ * exception is the `welcome` greeting, which is free (but is refused like anything else once
+ * the allowance is spent). Once it is
  * spent the answer is `rate_limited` until tomorrow, and the app shows the PA as out.
  * Replies say what is left (`remaining`, `resetsAt`) so the app can show that without asking.
  *
@@ -89,7 +91,15 @@ final class PaAdviceService
         $now      = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $tomorrow = $now->modify('tomorrow');
         $resetsAt = $tomorrow->format(\DateTimeInterface::ATOM);
-        $used     = $this->usage->consume($user, $now, $requestLimit);
+        // The greeting is free (Courtney, 2026-12-01): the PA says hello without it costing one of
+        // the owner's questions. It is still refused once the allowance is spent, because the PA
+        // is out for the rest of the day, greeting included.
+        if (\in_array($request->topic, PaAdviceRequestParser::FREE_TOPICS, true)) {
+            $used = $this->usage->used($user, $now);
+            $used = $used >= $requestLimit ? null : $used;
+        } else {
+            $used = $this->usage->consume($user, $now, $requestLimit);
+        }
         if ($used === null) {
             return $this->rateLimited(max(1, $tomorrow->getTimestamp() - $now->getTimestamp()), 'requests', $pa->getSlug())
                 + ['remaining' => 0, 'resetsAt' => $resetsAt];
