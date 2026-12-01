@@ -57,6 +57,36 @@ class SkinWeightProvider
         return $region === null ? null : array_values($region->skinWeights());
     }
 
+    /** What the generator draws from with no admin mix: uniform when a country has no region. */
+    public const UNIFORM = [17, 17, 17, 17, 16, 16];
+
+    /**
+     * The weights a form shows for a country with no admin mix: the built-in region table, or
+     * an even split when there is none (Courtney, 2026-12-01: fields always prefilled).
+     *
+     * @return list<int>
+     */
+    public static function defaultFor(Country $country): array
+    {
+        return self::builtIn($country) ?? self::UNIFORM;
+    }
+
+    /**
+     * What to store for a submitted mix: null when it is the country's default unchanged, so
+     * saving a prefilled form without edits keeps the country on the built-in table.
+     *
+     * @param  array<int|string, mixed>|null $submitted
+     * @return list<int>|null
+     *
+     * @throws \InvalidArgumentException when the weights are not usable
+     */
+    public static function forStorage(?array $submitted, Country $country): ?array
+    {
+        $weights = \App\Entity\Location\CountryProfile::normaliseSkinWeights($submitted);
+
+        return $weights === null || $weights === self::defaultFor($country) ? null : $weights;
+    }
+
     /** @return array<string, list<int>> every country with an admin-set mix */
     public function overrides(): array
     {

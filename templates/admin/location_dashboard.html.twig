@@ -221,7 +221,7 @@
 
             {# ── skin tones (Courtney, 2026-12-01) ──────────────────
                The mix generated players and staff in this country are drawn from. Blank
-               follows the built-in region table (shown as the placeholders). #}
+               follows the built-in region table; the fields load with it. #}
             {% if profile %}
             <section class="bmc-card" data-domain="people" id="country-skin-tones">
                 <form method="post" action="{{ path('admin', {routeName: 'admin_locations_save_skin_tones'}) }}">
@@ -246,10 +246,10 @@
                         <p class="bmc-bodytext">
                             The skin-tone mix for players, staff, scouts, agents and guardians generated with
                             {{ profile.name }} nationality. Weights are relative (they need not add to 100).
-                            Leave all six blank to follow the built-in table. <strong>People already generated
+                            The fields start at the saved mix, or the built-in default; saving the default unchanged keeps the built-in table. <strong>People already generated
                             keep their look</strong>; this changes who is created from now on, on the server and in the app.
                         </p>
-                        {{ include('admin/_skin_tone_inputs.html.twig', {weights: profile.skinWeights, placeholder: skinBuiltIn}) }}
+                        {{ include('admin/_skin_tone_inputs.html.twig', {weights: profile.skinWeights, defaults: skinDefault}) }}
                     </div>
                     <div class="bmc-card__band">
                         <button type="submit" class="bmc-btn bmc-btn--teal"><span>SAVE SKIN TONES</span></button>

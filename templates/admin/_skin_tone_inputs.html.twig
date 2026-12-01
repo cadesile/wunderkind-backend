@@ -1,9 +1,12 @@
 {#
   Six skin-tone weights, lightest (s1) to darkest (s6), with a live share bar (Courtney,
   2026-12-01). Shared by the Locations dashboard SKIN TONES card and the Create Country form.
-  Vars: skinTones (list of {id, color}), weights (list<int>|null), placeholder (list<int>|null).
+  Vars: skinTones (list of {id, color}), weights (the saved mix, list|null), defaults (the
+  country's built-in mix, list|null). THE FIELDS ALWAYS LOAD WITH NUMBERS (Courtney,
+  2026-12-01): the saved mix, else the default, so editing one box never zeroes the others.
+  Saving the default unchanged stores nothing (SkinWeightProvider::forStorage).
 #}
-{% set w = weights ?? [] %}
+{% set w = (weights is not empty) ? weights : (defaults ?? []) %}
 <div class="bmc-skinmix" data-skinmix>
     <div class="bmc-row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         {% for tone in skinTones %}
@@ -13,7 +16,7 @@
                 <span class="bmc-num" style="width:76px">
                     <input type="number" min="0" step="1" name="skin[]" data-skin-input
                            value="{{ w[loop.index0] ?? '' }}"
-                           placeholder="{{ placeholder is not null ? placeholder[loop.index0] : '' }}"
+                           data-default="{{ defaults is not null ? defaults[loop.index0] : '' }}"
                            aria-label="{{ tone.id }} weight">
                 </span>
             </label>
@@ -35,19 +38,20 @@
         var segs = root.querySelectorAll('[data-skin-seg]');
         var share = root.querySelector('[data-skin-share]');
         function draw() {
-            var vals = [], total = 0, usingPlaceholder = true;
-            inputs.forEach(function (i) { if (i.value !== '') { usingPlaceholder = false; } });
+            var vals = [], total = 0, isDefault = true, anyEmpty = false;
             inputs.forEach(function (i) {
-                var v = parseFloat(usingPlaceholder ? i.placeholder : i.value);
+                if (i.value.trim() === '') { anyEmpty = true; }
+                var v = parseFloat(i.value);
                 v = isNaN(v) || v < 0 ? 0 : v;
                 vals.push(v); total += v;
+                if (i.dataset.default === '' || String(v) !== i.dataset.default) { isDefault = false; }
             });
             segs.forEach(function (s, n) { s.style.flex = total > 0 ? String(vals[n]) : '0'; });
             share.textContent = total > 0
-                ? (usingPlaceholder ? 'Built in: ' : 'Share: ') + vals.map(function (v, n) {
+                ? (isDefault ? 'Built-in default: ' : 'Share: ') + vals.map(function (v, n) {
                     return 'S' + (n + 1) + ' ' + Math.round(v * 100 / total) + '%';
-                }).join(' · ')
-                : 'No weights: people are drawn uniformly across the six tones.';
+                }).join(' · ') + (anyEmpty ? ' (an empty box counts as 0)' : '')
+                : 'All six are 0: enter at least one weight above 0.';
         }
         inputs.forEach(function (i) { i.addEventListener('input', draw); });
         root.addEventListener('skinmix:redraw', draw);
