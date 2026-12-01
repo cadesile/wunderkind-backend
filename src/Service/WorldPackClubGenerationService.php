@@ -181,7 +181,45 @@ class WorldPackClubGenerationService
      */
     public function buildSnapshot(NpcClub $club, array $players, array $staff, array $scouts): array
     {
-        return $this->snapshotBuilder->buildClubSnapshot($club, $players, $staff, $scouts);
+        $snapshot = $this->snapshotBuilder->buildClubSnapshot($club, $players, $staff, $scouts);
+
+        return self::withPlayerBuiltSquad($club, $snapshot);
+    }
+
+    /**
+     * A club a player built and sold (PlayerClubNpcConversionService) plays with the squad it
+     * was sold with, not a generated one. The stored rows are already in pack shape and carry no
+     * money (the device strips wages before sending). Each pack gets fresh ids, so two worlds
+     * never share a person's id with the selling player's own old save.
+     *
+     * An empty stored list keeps the generated one, so a club sold with no scouts still has some
+     * if generation made them.
+     */
+    public static function withPlayerBuiltSquad(NpcClub $club, array $snapshot): array
+    {
+        if (!$club->isCreatedByPlayer()) {
+            return $snapshot;
+        }
+        $squad = $club->getPlayerOrigin()['squad'] ?? null;
+        if (!is_array($squad)) {
+            return $snapshot;
+        }
+
+        foreach (['players', 'staff', 'scouts'] as $key) {
+            $rows = $squad[$key] ?? null;
+            if (!is_array($rows) || $rows === []) {
+                continue;
+            }
+            $snapshot[$key] = array_values(array_map(static function ($row): array {
+                $row = is_array($row) ? $row : [];
+                $row['id'] = (string) new \Symfony\Component\Uid\UuidV7();
+                unset($row['contractValue'], $row['wage'], $row['weeklySalary'], $row['salary']);
+
+                return $row;
+            }, array_filter($rows, 'is_array')));
+        }
+
+        return $snapshot;
     }
 
     /**
