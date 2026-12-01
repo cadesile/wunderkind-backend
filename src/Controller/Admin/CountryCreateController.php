@@ -143,7 +143,9 @@ class CountryCreateController extends AbstractController
         }
         $skinWeights = null;
         try {
-            $skinWeights = CountryProfile::normaliseSkinWeights($values['skin']);
+            $skinWeights = $country === null
+                ? CountryProfile::normaliseSkinWeights($values['skin'])
+                : SkinWeightProvider::forStorage($values['skin'], $country);
         } catch (\InvalidArgumentException $e) {
             $errors[] = 'Skin-tone mix: ' . $e->getMessage();
         }
@@ -371,7 +373,7 @@ class CountryCreateController extends AbstractController
                 'currency' => '', 'content' => [], 'names' => [], 'enrich' => true, 'rationale' => '', 'skin' => [],
             ],
             'skinTones'    => LocationDashboardController::skinTones(),
-            'skinBuiltIn'  => ($c = Country::tryFrom((string) ($values['code'] ?? ''))) === null ? null : SkinWeightProvider::builtIn($c),
+            'skinDefault'  => ($c = Country::tryFrom((string) ($values['code'] ?? ''))) === null ? null : SkinWeightProvider::defaultFor($c),
             'skinBuiltInByCode' => $this->builtInSkinByCode($available),
             'suggestToken' => self::SUGGEST_TOKEN,
             'createToken'  => self::CREATE_TOKEN,
@@ -381,8 +383,8 @@ class CountryCreateController extends AbstractController
     }
 
     /**
-     * Built-in skin weights per selectable country, so the form can show them as placeholders
-     * the moment a country is picked, before any AI call.
+     * Default skin weights per selectable country, so the form fills the six fields the moment
+     * a country is picked, before any AI call.
      *
      * @param  array<string, string> $available code => label
      * @return array<string, list<int>>
@@ -391,10 +393,7 @@ class CountryCreateController extends AbstractController
     {
         $out = [];
         foreach (array_keys($available) as $code) {
-            $w = SkinWeightProvider::builtIn(Country::from($code));
-            if ($w !== null) {
-                $out[$code] = $w;
-            }
+            $out[$code] = SkinWeightProvider::defaultFor(Country::from($code));
         }
 
         return $out;

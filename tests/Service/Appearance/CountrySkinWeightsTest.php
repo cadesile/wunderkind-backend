@@ -51,6 +51,18 @@ final class CountrySkinWeightsTest extends TestCase
         $this->assertNull(CountryProfile::normaliseSkinWeights(null));
     }
 
+    public function testABlankBesideFilledFieldsIsZero(): void
+    {
+        $this->assertSame([40, 0, 10, 0, 2, 8], CountryProfile::normaliseSkinWeights(['40', '', '10', '0', '2', '8']));
+    }
+
+    public function testSavingTheDefaultUnchangedStoresNothing(): void
+    {
+        $default = SkinWeightProvider::defaultFor(Country::EN);
+        $this->assertNull(SkinWeightProvider::forStorage(array_map('strval', $default), Country::EN));
+        $this->assertSame([40, 25, 10, 0, 2, 8], SkinWeightProvider::forStorage(['40', '25', '10', '0', '2', '8'], Country::EN));
+    }
+
     /** @return iterable<string, array{array<int, mixed>}> */
     public static function badWeights(): iterable
     {

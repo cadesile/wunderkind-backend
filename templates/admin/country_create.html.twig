@@ -139,9 +139,10 @@
         <div class="bmc-card__body">
             <p class="bmc-bodytext">
                 The mix generated people of this nationality are drawn from, lightest to darkest. Weights are relative.
-                Leave all six blank to follow the built-in table (shown greyed when there is one).
+                The fields load with the country's built-in default when you pick it; keep them to use the built-in table.
             </p>
-            {{ include('admin/_skin_tone_inputs.html.twig', {weights: v.skin, placeholder: skinBuiltIn}) }}
+            {% set skinFilled = (v.skin ?? [])|filter(x => x is not same as(''))|length > 0 %}
+            {{ include('admin/_skin_tone_inputs.html.twig', {weights: skinFilled ? v.skin : null, defaults: skinDefault}) }}
         </div>
     </section>
 
@@ -250,12 +251,15 @@
     form.querySelectorAll('textarea').forEach(function (ta) { ta.addEventListener('input', counts); });
     counts();
 
-    // ── picking a country fills the name and the built-in skin placeholders ──
+    // ── picking a country fills the name and the six skin fields with its default ──
     country.addEventListener('change', function () {
         var opt = country.options[country.selectedIndex];
         if (opt && opt.value) { name.value = opt.text.replace(/\s*\([A-Z]{2}\)$/, ''); }
         var w = builtInSkin[country.value] || null;
-        skinInputs.forEach(function (i, n) { i.placeholder = w ? String(w[n]) : ''; });
+        skinInputs.forEach(function (i, n) {
+            i.dataset.default = w ? String(w[n]) : '';
+            i.value = w ? String(w[n]) : '';
+        });
         if (skinRoot) { skinRoot.dispatchEvent(new Event('skinmix:redraw')); }
     });
 
