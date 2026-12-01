@@ -1355,11 +1355,40 @@ class DashboardController extends AbstractDashboardController
             'gameConfig'           => $gameConfig,
             'facilities'           => $facilities,
             'clubCount'            => $this->npcClubRepository->count([]),
-            'clubsByCountry'       => $this->npcClubRepository->getCountsByCountryAndTier(),
+            'clubPool'             => $this->clubPoolRows(),
             // Every country in the database, not the enum's compiled generation-capable list, so
             // a country created on the locations dashboard can be generated without a deploy.
             'generatorCountries'   => $this->countryProfileRepository->nameMap(),
         ]);
+    }
+
+    /**
+     * The Generate page's CLUB POOL list: one row per country in the database (name, league
+     * tiers, pool clubs), sorted by name. Built from the countries table so a country added on
+     * the locations dashboard shows up without a deploy; a club country with no country row
+     * still gets a row (by code) so no club is hidden from the total.
+     *
+     * @return list<array{code: string, name: string, tiers: int, clubs: int}>
+     */
+    private function clubPoolRows(): array
+    {
+        $names = $this->countryProfileRepository->nameMap();
+        $tiers = $this->leagueRepository->countTiersByCountry();
+        $clubs = array_map('array_sum', $this->npcClubRepository->getCountsByCountryAndTier());
+
+        $rows = [];
+        foreach (array_unique(array_merge(array_keys($names), array_keys($clubs))) as $code) {
+            $code   = (string) $code;
+            $rows[] = [
+                'code'  => $code,
+                'name'  => $names[$code] ?? $code,
+                'tiers' => $tiers[$code] ?? 0,
+                'clubs' => $clubs[$code] ?? 0,
+            ];
+        }
+        usort($rows, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        return $rows;
     }
 
     #[Route('/admin/npc-clubs/save-facility-config', name: 'admin_npc_clubs_save_facility_config', methods: ['POST'])]
@@ -1538,7 +1567,7 @@ class DashboardController extends AbstractDashboardController
                 'success'        => true,
                 'message'        => $msg,
                 'clubCount'      => $this->npcClubRepository->count([]),
-                'clubsByCountry' => $this->npcClubRepository->getCountsByCountryAndTier(),
+                'clubPool'       => $this->clubPoolRows(),
             ]);
         }
 
