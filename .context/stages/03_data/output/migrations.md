@@ -1423,3 +1423,18 @@ is needed.
 
 `down()` drops the column, which is a true reversal — nothing else is changed, and a down-migrated
 database falls back to `coach_ability_min/max` for every staff member exactly as it did before.
+
+## Version20261201150000 — PA advice: daily allowance held against the account (2026-12-01)
+
+Creates `pa_advice_usage` (one row per account per UTC day, `requests` counted by one atomic
+upsert in `PaAdviceUsageRepository::consume()`), and moves
+`game_config.pa_advice_daily_request_limit` from a default of 15 to 6 (a row still on 15 moves;
+a value an admin chose is left alone). It replaces the per-owner counters that lived in
+`cache.app` on a rolling 24 hours, which a deploy or cache clear handed back.
+
+There is no reset job by design: a new UTC day has no row. Old rows are usage history and are
+never read by the limit. `game_config.pa_advice_daily_call_limit` is retired (no longer read)
+but NOT dropped, so a rollback still finds it. API: `POST /api/pa/advice` gains `remaining` and
+`resetsAt` (additive; see `docs/api/personal-assistant.md`).
+
+`down()` drops the table and restores the old default; today's counts are lost with it.

@@ -35,7 +35,6 @@ final class PersonalAssistantControllerTest extends WebTestCase
     private EntityManagerInterface $em;
     private FakePaAdviceGenerator $generator;
     private string $userId = '';
-    private int $savedLimit = 20;
     private int $savedRequestLimit = 15;
     private int $savedGlobalLimit = 500;
     private bool $savedCheats = false;
@@ -47,7 +46,6 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->em        = self::getContainer()->get(EntityManagerInterface::class);
 
         $this->purge();
-        $this->savedLimit = $this->config()->getPaAdviceDailyCallLimit();
         $this->savedCheats = $this->config()->isPaCheatsEnabled();
         $this->savedRequestLimit = $this->config()->getPaAdviceDailyRequestLimit();
         $this->savedGlobalLimit = $this->config()->getPaAdviceGlobalDailyCallLimit();
@@ -67,17 +65,15 @@ final class PersonalAssistantControllerTest extends WebTestCase
 
         $this->em->flush();
         $this->userId = (string) $user->getId();
-        $this->setLimit(20);
-        // Roomy request and global caps, so only the test that is about them ever hits them.
-        $this->setColumn('pa_advice_daily_request_limit', 100);
+        // A roomy allowance and global cap, so only the test that is about them ever hits them.
+        $this->setLimit(100);
         $this->setColumn('pa_advice_global_daily_call_limit', 1000);
         $this->resetGlobalWindow();
     }
 
     protected function tearDown(): void
     {
-        $this->setLimit($this->savedLimit);
-        $this->setColumn('pa_advice_daily_request_limit', $this->savedRequestLimit);
+        $this->setLimit($this->savedRequestLimit);
         $this->setColumn('pa_advice_global_daily_call_limit', $this->savedGlobalLimit);
         $this->resetGlobalWindow();
         $this->setCheats($this->savedCheats);
@@ -178,7 +174,7 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->advise(self::welcome());
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Morning, boss. Fourth after twelve games. What do you need?'], $this->json());
+        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Morning, boss. Fourth after twelve games. What do you need?', 'remaining' => 99, 'resetsAt' => self::tomorrow()], $this->json());
         self::assertCount(1, $this->generator->calls);
         $call = $this->generator->calls[0];
 
@@ -326,7 +322,7 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $this->advise();
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => "Boss, you're bleeding cash: six weeks of runway."], $this->json());
+        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => "Boss, you're bleeding cash: six weeks of runway.", 'remaining' => 99, 'resetsAt' => self::tomorrow()], $this->json());
 
         self::assertCount(1, $this->generator->calls);
         $call = $this->generator->calls[0];
@@ -426,12 +422,80 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertSame('unavailable', $body['status'] ?? null);
         self::assertSame('rate_limited', $body['reason'] ?? null);
         self::assertGreaterThan(0, $body['retryAfterSeconds'] ?? 0);
+        self::assertLessThanOrEqual(86400, $body['retryAfterSeconds'] ?? 0, 'the allowance comes back at the next UTC midnight');
+        self::assertSame(0, $body['remaining'] ?? null);
+        self::assertSame((new \DateTimeImmutable('tomorrow', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM), $body['resetsAt'] ?? null);
         self::assertCount(2, $this->generator->calls, 'the capped call never reached the provider');
 
-        // An admin raising the cap applies to the current window, with no deploy.
+        // An admin raising the allowance applies to today at once, with no deploy.
         $this->setLimit(3);
         $this->advise(self::runway(4));
         self::assertSame('ok', $this->json()['status'] ?? null);
+    }
+
+    public function testTheAllowanceDefaultsToSixRequestsADay(): void
+    {
+        self::assertSame(6, (new GameConfig())->getPaAdviceDailyRequestLimit());
+    }
+
+    public function testEachReplySaysHowManyRequestsAreLeftToday(): void
+    {
+        $this->setLimit(2);
+
+        $this->advise(self::runway(1));
+        self::assertSame(1, $this->json()['remaining'] ?? null);
+        $this->advise(self::runway(2));
+        $body = $this->json();
+        self::assertSame('ok', $body['status'] ?? null);
+        self::assertSame(0, $body['remaining'] ?? null, 'the last request is answered, and says it was the last');
+    }
+
+    public function testTheAllowanceIsHeldAgainstTheAccountInTheDatabase(): void
+    {
+        $this->setLimit(1);
+        $this->advise(self::runway(1));
+        self::assertSame('ok', $this->json()['status'] ?? null);
+
+        $conn = self::getContainer()->get(Connection::class);
+        self::assertSame(1, (int) $conn->fetchOne('SELECT requests FROM pa_advice_usage WHERE user_id = ? AND usage_date = ?', [$this->userId, gmdate('Y-m-d')]));
+
+        // Clearing the app cache (what a deploy does) used to hand the allowance back.
+        self::getContainer()->get('cache.app')->clear();
+        $this->advise(self::runway(2));
+        self::assertSame('rate_limited', $this->json()['reason'] ?? null);
+
+        // Another account has its own allowance.
+        $other = $this->createOwner('Sam Okafor', 'male');
+        $this->advise(self::runway(3), $other);
+        self::assertSame('ok', $this->json()['status'] ?? null);
+    }
+
+    public function testANewDayStartsFromZero(): void
+    {
+        $this->setLimit(1);
+        $this->advise(self::runway(1));
+        $this->advise(self::runway(2));
+        self::assertSame('rate_limited', $this->json()['reason'] ?? null);
+
+        // The same usage, but made yesterday: today has no row, so today is untouched.
+        self::getContainer()->get(Connection::class)
+            ->executeStatement("UPDATE pa_advice_usage SET usage_date = usage_date - 1 WHERE user_id = ?", [$this->userId]);
+
+        $this->advise(self::runway(2));
+        $body = $this->json();
+        self::assertSame('ok', $body['status'] ?? null);
+        self::assertSame(0, $body['remaining'] ?? null);
+    }
+
+    public function testARefusedRequestIsNotCounted(): void
+    {
+        $this->setLimit(1);
+        $this->advise(self::runway(1));
+        $this->advise(self::runway(2));
+        $this->advise(self::runway(3));
+
+        $conn = self::getContainer()->get(Connection::class);
+        self::assertSame(1, (int) $conn->fetchOne('SELECT requests FROM pa_advice_usage WHERE user_id = ?', [$this->userId]));
     }
 
     public function testTheRequestCapCountsCachedRepliesToo(): void
@@ -506,22 +570,23 @@ final class PersonalAssistantControllerTest extends WebTestCase
 
     public function testAnIdenticalRequestIsServedFromTheCacheAndCostsNothing(): void
     {
-        $this->setLimit(1);
+        $this->setLimit(3);
         $this->generator->reply = 'Boss, six weeks of runway.';
 
         $this->advise();
         self::assertSame('ok', $this->json()['status'] ?? null);
 
-        // Same request again, and once more with only the game date moved on: no provider call,
-        // and the cap (1) is not spent, so both still answer ok.
+        // Same request again, and once more with only the game date moved on: no provider call.
         $this->generator->reply = 'A different wording that must not appear.';
         $this->advise();
-        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Boss, six weeks of runway.'], $this->json());
+        $resetsAt = (new \DateTimeImmutable('tomorrow', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM);
+        self::assertSame(['status' => 'ok', 'personalityId' => self::SLUG_PREFIX . 'active', 'message' => 'Boss, six weeks of runway.', 'remaining' => 1, 'resetsAt' => $resetsAt], $this->json());
         $this->advise(['context' => ['clubName' => 'Harbour Town', 'tier' => 4, 'gameDate' => '2027-03-21', 'currency' => 'GBP']]);
         self::assertSame('Boss, six weeks of runway.', $this->json()['message'] ?? null);
         self::assertCount(1, $this->generator->calls);
 
-        // A new figure is a new request: it needs a paid call, and the cap of 1 is used up.
+        // A cached reply costs no paid call, but it is still one of the day's requests: the
+        // allowance of 3 is spent, so a new figure is refused.
         $this->advise(self::runway(7));
         self::assertSame('rate_limited', $this->json()['reason'] ?? null);
         self::assertCount(1, $this->generator->calls);
@@ -637,6 +702,12 @@ final class PersonalAssistantControllerTest extends WebTestCase
     }
 
     /** @return array<string, mixed> a request override whose only change is the runway figure */
+    /** When today's allowance comes back: the next UTC midnight, as the API words it. */
+    private static function tomorrow(): string
+    {
+        return (new \DateTimeImmutable('tomorrow', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM);
+    }
+
     private static function runway(int $weeks): array
     {
         return ['findings' => [['code' => 'FINANCIAL_BLEED', 'severity' => 'high', 'facts' => ['weeksOfRunway' => $weeks, 'weeklyNet' => -4200000]]]];
@@ -703,11 +774,10 @@ final class PersonalAssistantControllerTest extends WebTestCase
         return self::getContainer()->get(GameConfigRepository::class)->getConfig(flush: true);
     }
 
+    /** Sets the account's daily allowance (`paAdviceDailyRequestLimit`). */
     private function setLimit(int $limit): void
     {
-        $conn = self::getContainer()->get(Connection::class);
-        $this->config();
-        $conn->executeStatement('UPDATE game_config SET pa_advice_daily_call_limit = ?', [$limit]);
+        $this->setColumn('pa_advice_daily_request_limit', $limit);
     }
 
     private function setColumn(string $column, int $value): void

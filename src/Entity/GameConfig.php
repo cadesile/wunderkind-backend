@@ -596,22 +596,25 @@ class GameConfig
     // ── Personal Assistant advice ─────────────────────────────────────────
 
     /**
-     * Paid AI wording calls one owner may make per day for Personal Assistant advice
-     * (Courtney, 2026-11-27: a backend-configured value). Read on every request, so a change here
-     * applies to the next call. 0 turns AI wording off: every call answers `rate_limited` and
-     * the app shows its own template advice. Never sent to the app — only the server enforces it.
-     * Default: 5 (was 20 until 2026-11-30, lowered before AI wording went live on prod)
+     * RETIRED 2026-12-01: no longer read. The per-owner limit is now the one daily allowance
+     * below (`paAdviceDailyRequestLimit`), and a paid call is always a request, so a second
+     * per-owner cap could only contradict it. The column stays so a rollback still has it; drop
+     * it once the allowance has been live for a while.
      */
     #[ORM\Column(type: 'integer', options: ['default' => 5])]
     private int $paAdviceDailyCallLimit = 5;
 
     /**
-     * Advice requests one owner may make per day, cached replies INCLUDED (Courtney, 2026-11-30:
-     * limit further than the paid-call cap). Every valid request counts. 0 turns AI wording off.
-     * Default: 15
+     * THE DAILY ALLOWANCE: Personal Assistant advice requests one account may make per UTC day,
+     * guest or confirmed (Courtney, 2026-12-01). Counted in the database against the account
+     * (`pa_advice_usage`), server-cached replies included, and back to zero when the UTC date
+     * changes. Once spent, every request answers `rate_limited` and the app shows the PA as out
+     * until tomorrow. Read on every request, so a change applies at once. 0 turns AI wording off.
+     * The app is told what is left (`remaining`, `resetsAt`) but never the limit itself.
+     * Default: 6 (was 15 until 2026-12-01)
      */
-    #[ORM\Column(type: 'integer', options: ['default' => 15])]
-    private int $paAdviceDailyRequestLimit = 15;
+    #[ORM\Column(type: 'integer', options: ['default' => 6])]
+    private int $paAdviceDailyRequestLimit = 6;
 
     /**
      * Paid AI wording calls across ALL owners per day: the spend ceiling (2026-11-30). When hit,
