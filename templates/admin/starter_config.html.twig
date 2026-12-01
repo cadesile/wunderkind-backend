@@ -613,6 +613,33 @@
             {% endfor %}
         </div>
 
+        {# ── the CEILING on the share ────────────────────────────────────
+           Absolute headcount band per tier. A catchment-share draw above max is anchored
+           to a random value in min-max; below max the share draw stands. max 0 = no ceiling. #}
+        <div class="bmc-card__head" style="margin-top:14px">
+            <i data-lucide="arrow-up-to-line"></i>
+            <span class="bmc-card__title">FAN BASE CEILING</span>
+            <span class="bmc-card__meta">a starting fan base above max is anchored to a random value in this band — max 0 = no ceiling</span>
+        </div>
+
+        <div class="bmc-card__body bmc-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+            {% for tier in 1..8 %}
+                {% set fc = config.fanBaseCeiling[tier ~ ''] ?? {min: 0, max: 0} %}
+                <div class="bmc-field-col" style="gap:4px">
+                    <span class="bmc-lbl">TIER {{ tier }}</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                        <label class="bmc-num"><input name="fanBaseCeiling[{{ tier }}][min]" inputmode="numeric"
+                               value="{{ fc.min ?? 0 }}" data-saved="{{ fc.min ?? 0 }}" data-min="0"
+                               data-lte="fanBaseCeiling[{{ tier }}][max]" aria-label="Tier {{ tier }} fan base ceiling minimum"></label>
+                        <span class="bmc-sep">–</span>
+                        <label class="bmc-num"><input name="fanBaseCeiling[{{ tier }}][max]" inputmode="numeric"
+                               value="{{ fc.max ?? 0 }}" data-saved="{{ fc.max ?? 0 }}" data-min="0"
+                               aria-label="Tier {{ tier }} fan base ceiling maximum"></label>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
         <div class="bmc-setting" data-bmc-setting>
             <div class="bmc-setting__text">
                 <span class="bmc-setting__label">PROMOTION INCREASE</span>
