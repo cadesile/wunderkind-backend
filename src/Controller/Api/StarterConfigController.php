@@ -3,7 +3,9 @@
 namespace App\Controller\Api;
 
 use App\Enum\Country;
+use App\Repository\LeagueRepository;
 use App\Repository\Location\CountryProfileRepository;
+use App\Repository\NpcClubRepository;
 use App\Repository\StarterConfigRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -24,6 +26,8 @@ class StarterConfigController extends AbstractController
         private readonly StarterConfigRepository  $starterConfigRepository,
         private readonly CountryProfileRepository $countryProfileRepository,
         private readonly \App\Service\Economy\EconomyConfigPublisher $economyConfigPublisher,
+        private readonly LeagueRepository         $leagueRepository,
+        private readonly NpcClubRepository        $npcClubRepository,
     ) {}
 
     #[Route('/starter-config', name: 'api_starter_config', methods: ['GET'])]
@@ -42,11 +46,27 @@ class StarterConfigController extends AbstractController
         // (the single source of truth for codes/labels — see its class docblock)
         // so the client's country picker never needs its own hardcoded copy of
         // this list to stay in sync with what admins enable.
+        //
+        // ADDITIVE, 2026-12-01, for the new-game country picker's continent map: each option also
+        // carries its `continent` (the country profile's UN continent name, e.g. "Europe", or
+        // null when the profile has none), `tiers` (league tiers in the world, counted from the
+        // leagues table) and `clubs` (clubs in the world pool). One grouped query each, not one
+        // per country. Older builds read only `code` and `label`.
+        $continents = $this->countryProfileRepository->continentMap();
+        $tiers      = $this->leagueRepository->countTiersByCountry();
+        $clubs      = array_map('array_sum', $this->npcClubRepository->getCountsByCountryAndTier());
+
         $enabledCountryOptions = [];
         foreach ($enabledCountries as $code) {
             $country = Country::tryFrom($code);
             if ($country !== null) {
-                $enabledCountryOptions[] = ['code' => $country->value, 'label' => $country->label()];
+                $enabledCountryOptions[] = [
+                    'code'      => $country->value,
+                    'label'     => $country->label(),
+                    'continent' => $continents[$country->value] ?? null,
+                    'tiers'     => $tiers[$country->value] ?? 0,
+                    'clubs'     => $clubs[$country->value] ?? 0,
+                ];
             }
         }
 
