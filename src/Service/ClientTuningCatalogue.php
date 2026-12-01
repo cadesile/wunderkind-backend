@@ -155,6 +155,8 @@ final class ClientTuningCatalogue
         'gametimePromiseBrokenRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -25, 'label' => 'GAMETIME PROMISE BROKEN RELATIONSHIP DELTA', 'help' => 'Relationship delta with manager when promise broken.'],
         'gametimePromiseKeptRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 15, 'label' => 'GAMETIME PROMISE KEPT RELATIONSHIP DELTA', 'help' => 'Bond delta with manager when promise is kept.'],
         'gametimePromiseGrantMotivationDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 10, 'label' => 'GAMETIME PROMISE GRANT MOTIVATION DELTA', 'help' => 'Superseded by playerPromiseGrantMotivationMin/Max, which apply to every promise made to a player.'],
+        'fmRequestAcceptedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 3, 'label' => 'FM REQUEST ACCEPTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM (duty "Handle upgrade requests") acts on a facility upgrade request or condition complaint from the manager or the squad.'],
+        'fmRequestRejectedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -3, 'label' => 'FM REQUEST REJECTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM has to turn such a request down because the Facility Manager pot cannot cover it.'],
         'staffOverrideMoralePenalty' => ['group' => 'relationships', 'type' => 'int', 'default' => -10, 'label' => 'STAFF OVERRIDE MORALE PENALTY', 'help' => 'Morale applied to every staff member when the manager renews a contract the DOF advised against.'],
     ];
 
