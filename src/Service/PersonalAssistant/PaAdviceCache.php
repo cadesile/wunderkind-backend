@@ -18,7 +18,12 @@ use Psr\Log\LoggerInterface;
  *   - the model, so switching PA_ADVICE_MODEL never serves the old model's words;
  *   - the sanitised request: PA slug, topic, locale, context and findings, with object keys
  *     sorted so the device's key order never splits the cache. `context.gameDate` is left out,
- *     matching the app's own cache: the same figures a week later are the same advice.
+ *     matching the app's own cache: the same figures a week later are the same advice. The one
+ *     exception is the `welcome` topic, whose greeting may say the date, so its date stays in;
+ *   - the owner's sanitised first name, last name and gender (PaAdviceOwner, 2026-12-01). The
+ *     PA now addresses the owner by name, so a reply worded for one owner must never be served
+ *     to an owner with a different name. Owners with the same name and gender still share. The
+ *     name only ever exists inside the SHA-256; it is not readable from the key.
  *
  * Only `ok` replies are stored. A cache failure is never an error: it is a miss.
  */
@@ -33,10 +38,12 @@ final class PaAdviceCache
         private readonly LoggerInterface $logger,
     ) {}
 
-    public function key(string $systemPrompt, PaAdviceRequest $request): string
+    public function key(string $systemPrompt, PaAdviceRequest $request, ?PaAdviceOwner $owner = null): string
     {
         $context = $request->context;
-        unset($context['gameDate']);
+        if ($request->topic !== 'welcome') {
+            unset($context['gameDate']);
+        }
 
         $payload = self::sortKeys([
             'model'    => $this->model,
@@ -46,6 +53,11 @@ final class PaAdviceCache
             'locale'   => $request->locale,
             'context'  => $context,
             'findings' => $request->findings,
+            'owner'    => [
+                'firstName' => $owner?->firstName,
+                'lastName'  => $owner?->lastName,
+                'gender'    => $owner?->gender,
+            ],
         ]);
 
         return 'pa_advice_reply.' . hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));

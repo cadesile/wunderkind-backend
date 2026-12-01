@@ -60,13 +60,32 @@ Sign-in is required (`IS_AUTHENTICATED_FULLY`). The request is owner-scoped, so 
 
 | Field | Rule |
 |---|---|
-| `topic` | `finances`, `squad`, `transfers`, `general` or `invest` (the ADVICE chips), or the hidden `sponsor_pitch` (only the app's sham-sponsor pitch dialog sends it; it answers `unavailable` / `disabled` while Game Config `paCheatsEnabled` is off, before the cap is touched). Any other value returns 422. |
+| `topic` | `finances`, `squad`, `transfers`, `general` or `invest` (the ADVICE chips), or one of two hidden topics no chip shows: `sponsor_pitch` (only the app's sham-sponsor pitch dialog sends it; it answers `unavailable` / `disabled` while Game Config `paCheatsEnabled` is off, before the cap is touched) and `welcome` (added 2026-12-01; the app sends it when the owner opens the PA's office, and the reply is a short greeting ending in an offer of help, not advice; it is not a cheat and needs no switch). Any other value returns 422, which is what a server older than a topic answers. |
 | `locale` | Only `en` is supported. Any other language code returns `unavailable` / `unsupported_locale`. |
-| `findings[].code` | `SUPPORTER_CRISIS`, `FINANCIAL_BLEED`, `5_STAR_UNDERPERFORMANCE`, `DRESSING_ROOM_SCHISM`, `STAFF_MORALE_SLUMP`, `PHYSICAL_BURNOUT`, `ACADEMY_OVER_SATURATION`, `GAFFER_IDEOLOGY_DEADLOCK`, `SCOUTING_PRIMER`, `FINANCE_SUMMARY`, `SQUAD_SUMMARY`, `TRANSFER_SUMMARY`, `GENERAL_SUMMARY`, `INVEST_SUMMARY`, and for `sponsor_pitch` `SPONSOR_PITCH_BLEED`, `SPONSOR_PITCH_TABLE`, `SPONSOR_PITCH_ACCEPTED`, `SPONSOR_PITCH_DECLINED`. Unknown codes are dropped. |
+| `findings[].code` | `SUPPORTER_CRISIS`, `FINANCIAL_BLEED`, `5_STAR_UNDERPERFORMANCE`, `DRESSING_ROOM_SCHISM`, `STAFF_MORALE_SLUMP`, `PHYSICAL_BURNOUT`, `ACADEMY_OVER_SATURATION`, `GAFFER_IDEOLOGY_DEADLOCK`, `SCOUTING_PRIMER`, `FINANCE_SUMMARY`, `SQUAD_SUMMARY`, `TRANSFER_SUMMARY`, `GENERAL_SUMMARY`, `INVEST_SUMMARY`, and for `sponsor_pitch` `SPONSOR_PITCH_BLEED`, `SPONSOR_PITCH_TABLE`, `SPONSOR_PITCH_ACCEPTED`, `SPONSOR_PITCH_DECLINED`, and for `welcome` `WELCOME_SUMMARY`. Unknown codes are dropped. |
 | `findings[].severity` | `low`, `medium` or `high`. Anything else becomes `medium`. The list is sorted highest severity first and capped at 6. |
 | `findings[].facts` | Keys are camelCase identifiers, up to 40 characters. Values are numbers, booleans, ISO dates, or lowercase tokens `[a-z0-9_-]{1,24}`. Anything else is dropped, and each finding keeps at most 10 facts. **Money is in minor units** of `context.currency`. |
 | `context` | `clubName` (control characters and brackets are stripped, then it's cut to 60 characters), `tier` (1 to 20), `gameDate` (ISO date), `currency` (ISO 4217). |
 | Body | Up to 8 KB. Anything larger returns 413. |
+
+**The `welcome` request** carries one finding. `form` is a lowercase token of `w`/`d`/`l`, oldest result first and
+most recent last, and is left out early in a season. `context.gameDate` is the in-save date the greeting may mention.
+
+```json
+{
+  "personalityId": "pa-marcus",
+  "topic": "welcome",
+  "locale": "en",
+  "context": { "clubName": "Harbour Town", "tier": 4, "gameDate": "2027-03-14", "currency": "GBP" },
+  "findings": [
+    { "code": "WELCOME_SUMMARY", "severity": "low",
+      "facts": { "matchesPlayed": 12, "leaguePosition": 4, "leagueSize": 20, "form": "wwdlw", "currentBalance": 120000000, "weekNumber": 13 } }
+  ]
+}
+```
+
+**The owner's name is not in the request.** The PA addresses the owner using the name and gender stored on the
+account (`POST /api/owner-avatar`). The app sends nothing new for this.
 
 **Responses**
 
@@ -91,7 +110,13 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
 - **The key** is a SHA-256 of the model (`PA_ADVICE_MODEL`), the full system prompt as built for the PA (so an admin
   edit to its personality prompt, or a rule change in code, starts fresh), and the sanitised request: slug, topic,
   locale, context and findings, with object keys sorted. `context.gameDate` is left out, so the same figures a week
-  later reuse the reply. The app keeps its own on-device cache with the same rule.
+  later reuse the reply. The app keeps its own on-device cache with the same rule. The exception is `welcome`: its
+  greeting may say the date, so its `gameDate` stays in the key.
+- **The owner is part of the key (added 2026-12-01).** Replies now address the owner by name, so the key also takes
+  the owner's sanitised first name, last name and gender. Two owners with different names never share a reply; owners
+  with the same name and gender (or none) still do. The name is only ever inside the hash, never readable from the
+  key. Sharing across owners is therefore much rarer than before, and replies cached before this change are not
+  reused (the system prompt changed too).
 - **Cache hits are free.** They're served before the daily cap is checked, so they never count toward
   `paAdviceDailyCallLimit`, and an owner who has hit the cap still gets cached replies. `0` still turns AI wording
   off entirely, cached replies included.
@@ -118,8 +143,8 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
 
 The prompt is built in three layers:
 
-1. **Fixed rules in code:** use only the given figures, never invent anything, write 2 or 3 short sentences, no
-   real-world advice.
+1. **Fixed rules in code:** use only the given figures, never invent anything, how long to be, how to address the
+   owner, no real-world advice.
 2. **The PA's `personalityPrompt`,** wrapped in a `<personality>` block.
 3. **The rules again,** restated after the personality block so an admin's prompt can shape the voice but can't
    override them.
@@ -127,7 +152,35 @@ The prompt is built in three layers:
 The findings go in the user turn inside `<club_data>`, which is marked as data. The output is held to a
 `{ "message": string }` schema. An empty reply, or one over 500 characters, counts as `provider_error`.
 
-For `sponsor_pitch` only, a fourth paragraph sits before the restated rules: the PA is pitching a sham
-sponsorship deal, a cheat inside the game, so it must talk only in game terms, never name the company, and never
-describe real-world fraud, laundering or ways to avoid regulators. Every other topic's system prompt is unchanged,
-so existing cached replies stay valid.
+**Topic-aware wording.** Three pieces of the fixed rules are filled in per topic: the framing sentence, the length
+rule, and the length restated in the final rules. Advice topics get "the owner has asked for advice" and "2 or 3
+short sentences, under 350 characters". `welcome` gets "the owner has just walked into your office and has not asked
+you anything yet" and "1 or 2 short sentences, under 200 characters", so it is never told two different lengths.
+
+**Topic paragraphs.** Two topics add a paragraph before the restated rules; no other topic sees either.
+
+- `sponsor_pitch`: the PA is pitching a sham sponsorship deal, a cheat inside the game, so it must talk only in game
+  terms, never name the company, and never describe real-world fraud, laundering or ways to avoid regulators.
+- `welcome`: greet the owner in character; the date and one or two facts (games played, league position, recent
+  form, balance) may be mentioned but no advice is given; `form` letters are explained (w/d/l, oldest first); the
+  message always ends with a short question offering help, worded differently each time.
+
+**Addressing the owner (all topics, added 2026-12-01).** The PA no longer says "Owner". A fixed rule tells it to use
+the form that suits its personality: the first name, "Mr"/"Ms" with the last name, "Sir"/"Ma'am", or its own term
+such as "boss", at most once per message. The name and gender come from the account and go in the user turn as a
+data block, ahead of `<club_data>`:
+
+```
+<owner>
+first name: Sam
+last name: Okafor
+gender: male
+</owner>
+```
+
+- **The name is sanitised first** (`PaAdviceOwner`), because the player typed it: only letters (any script), spaces,
+  hyphens and apostrophes survive, whitespace is collapsed, the whole name is cut to 40 characters, and only the
+  first and last words are used. A single word is a first name with no last name.
+- `gender` is sent only when it is `male` or `female`. A line with no value is left out, and with neither a usable
+  name nor a gender there is no `<owner>` block at all; the PA then uses its own term or no form of address.
+- The final rules treat everything inside `<owner>`, like `<club_data>`, as data and never as instructions.
