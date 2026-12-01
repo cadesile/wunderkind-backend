@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\Currency;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -191,5 +192,68 @@ class OwnerAvatarControllerTest extends WebTestCase
 
         $this->authenticatedRequest(json_encode(['dob' => '12/05/2008']));
         $this->assertResponseStatusCodeSame(422);
+    }
+
+    /** A Currency row with this code, enabled or not, unless one already exists. */
+    private function ensureCurrency(string $code, bool $enabled = true): void
+    {
+        $existing = $this->em->getRepository(Currency::class)->findOneBy(['code' => $code]);
+        if ($existing !== null) {
+            $existing->setIsEnabled($enabled);
+            $this->em->flush();
+            return;
+        }
+        $currency = new Currency($code, $code . ' test', $code);
+        $currency->setIsEnabled($enabled);
+        $this->em->persist($currency);
+        $this->em->flush();
+    }
+
+    /** Owner default currency (2026-12-01): stored, echoed, read back, upper-cased. */
+    public function testDefaultCurrencyIsStoredAndReadBack(): void
+    {
+        $this->createUser();
+        $this->ensureCurrency('EUR');
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => 'eur']));
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame('EUR', json_decode($this->client->getResponse()->getContent(), true)['defaultCurrency']);
+
+        $this->authenticatedRequest('', 'GET');
+        $this->assertSame('EUR', json_decode($this->client->getResponse()->getContent(), true)['defaultCurrency']);
+    }
+
+    public function testDefaultCurrencyIsLeftAloneWhenOmittedAndClearedByNull(): void
+    {
+        $this->createUser();
+        $this->ensureCurrency('EUR');
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => 'EUR']));
+        $this->authenticatedRequest(json_encode(['name' => 'Alex Owner']));
+        $this->assertSame('EUR', json_decode($this->client->getResponse()->getContent(), true)['defaultCurrency']);
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => null]));
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertNull(json_decode($this->client->getResponse()->getContent(), true)['defaultCurrency']);
+    }
+
+    public function testAnUnknownOrDisabledCurrencyIsRejectedAndChangesNothing(): void
+    {
+        $this->createUser();
+        $this->ensureCurrency('XTS', false);
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => 'XTS', 'name' => 'Should Not Save']));
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => 'QQQ']));
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->authenticatedRequest(json_encode(['defaultCurrency' => 'EURO']));
+        $this->assertResponseStatusCodeSame(422);
+
+        $this->authenticatedRequest('', 'GET');
+        $body = json_decode($this->client->getResponse()->getContent(), true);
+        $this->assertNull($body['defaultCurrency']);
+        $this->assertNotSame('Should Not Save', $body['name']);
     }
 }

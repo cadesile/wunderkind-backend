@@ -4,6 +4,7 @@ namespace App\Controller\Api;
 
 use App\Dto\OwnerAvatarRequest;
 use App\Entity\User;
+use App\Repository\CurrencyRepository;
 use App\Enum\Appearance\AppearanceRole;
 use App\Service\Appearance\AppearanceGeneratorService;
 use App\Service\StartingGrantService;
@@ -17,7 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Reads/sets/updates the real account holder's own owner identity (name,
- * nationality, gender, DOB) and avatar — the single owner profile every club
+ * nationality, gender, DOB, default currency) and avatar — the single owner profile every club
  * that account creates reads live via `Club::getUser()`, replacing the old
  * per-club `Club::$managerProfile`/ad hoc `User::$managerProfile` blobs.
  */
@@ -45,6 +46,7 @@ class OwnerAvatarController extends AbstractController
         AppearanceGeneratorService $generator,
         EntityManagerInterface $em,
         StartingGrantService $startingGrant,
+        CurrencyRepository $currencies,
     ): JsonResponse {
         /** @var User $user */
         $user = $this->getUser();
@@ -53,6 +55,18 @@ class OwnerAvatarController extends AbstractController
         // applied — the validated $dto alone can't distinguish "omitted"
         // from "explicitly null", since every property defaults to null.
         $submitted = (array) $request->toArray();
+
+        // Checked before anything is written, so a bad code changes nothing.
+        if (array_key_exists('defaultCurrency', $submitted)) {
+            $code = $dto->defaultCurrency === null ? '' : strtoupper(trim($dto->defaultCurrency));
+            if ($code !== '') {
+                $currency = $currencies->findByCode($code);
+                if ($currency === null || !$currency->isEnabled()) {
+                    return $this->json(['error' => 'unknown_currency', 'message' => sprintf('%s is not an available currency.', $code)], 422);
+                }
+            }
+            $user->setDefaultCurrency($code);
+        }
 
         $identityChanged = false;
         if (array_key_exists('name', $submitted)) {
@@ -97,7 +111,7 @@ class OwnerAvatarController extends AbstractController
         return $this->json($this->serialize($user));
     }
 
-    /** @return array{name: ?string, nationality: ?string, gender: ?string, dob: ?string, avatar: ?array} */
+    /** @return array{name: ?string, nationality: ?string, gender: ?string, dob: ?string, avatar: ?array, defaultCurrency: ?string} */
     private function serialize(User $user): array
     {
         return [
@@ -106,6 +120,8 @@ class OwnerAvatarController extends AbstractController
             'gender'      => $user->getGender(),
             'dob'         => $user->getDob()?->format('Y-m-d'),
             'avatar'      => $user->getAppearance(),
+            // The hub's display currency (2026-12-01); null = GBP.
+            'defaultCurrency' => $user->getDefaultCurrency(),
         ];
     }
 
