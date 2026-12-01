@@ -189,6 +189,13 @@ class CountryProfileCrudController extends AbstractCrudController
             ->setRequired(false)
             ->setHelp('Custom only: one row (1-8) per tier, tier 1 first. Blank keeps the tier\'s own row.');
 
+        // Skin-tone mix (Courtney, 2026-12-01). Also on the Locations dashboard SKIN TONES card.
+        yield TextField::new('skinWeightsText', 'Skin-tone mix')
+            ->hideOnIndex()
+            ->setRequired(false)
+            ->setHelp('Six weights, lightest (s1) to darkest (s6), e.g. "40, 25, 10, 6, 11, 8" (they need not add to 100). '
+                . 'Blank follows the built-in region table. Affects people generated from now on.');
+
         yield DateTimeField::new('tierStructureReadyAt', 'Tiers ready')->hideOnForm()->hideOnIndex();
         yield DateTimeField::new('locationsLiveAt', 'Went live')->hideOnForm()->hideOnIndex();
         yield DateTimeField::new('updatedAt', 'Updated')->hideOnForm()->hideOnIndex();
@@ -221,6 +228,12 @@ class CountryProfileCrudController extends AbstractCrudController
      */
     private function guardLiveTransition(CountryProfile $profile): bool
     {
+        if ($profile->getSkinWeightsError() !== null) {
+            $this->addFlash('danger', sprintf('Skin-tone mix: %s Nothing was saved.', $profile->getSkinWeightsError()));
+
+            return false;
+        }
+
         if ($profile->getStatus() !== CountryProfileStatus::LIVE) {
             return true;
         }

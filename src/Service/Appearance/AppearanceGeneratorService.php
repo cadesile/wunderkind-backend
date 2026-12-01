@@ -41,18 +41,30 @@ final class AppearanceGeneratorService
     private const DEFAULT_OUTFIT   = 'coat';
     private const DEFAULT_TROUSERS = 'black';
 
+    /**
+     * The provider is optional so `new AppearanceGeneratorService()` keeps working (tests, the
+     * spoof entrant service): without one, skin follows the built-in WorldRegion table as before.
+     */
+    public function __construct(private readonly ?SkinWeightProvider $skinWeights = null) {}
+
     /** @return array<string, mixed> */
     public function generate(string $id, AppearanceRole $role, int $age, ?string $nationality = null): array
     {
         $rng      = new SeededRng(SeededRng::hashId($id));
         $isPlayer = $role === AppearanceRole::PLAYER;
 
-        // Skin — weighted by world region when nationality is known, uniform otherwise.
-        $region     = WorldRegion::fromNationality($nationality);
+        // Skin — weighted by the country's own mix when an admin set one (Courtney,
+        // 2026-12-01), else by world region when nationality is known, uniform otherwise.
+        // Either weighted path consumes exactly one draw, so nothing downstream shifts.
         $skinValues = array_map(static fn (SkinId $s) => $s->value, SkinId::cases());
-        $skin       = $region === null
+        $weights    = $this->skinWeights?->forNationality($nationality);
+        if ($weights === null) {
+            $region  = WorldRegion::fromNationality($nationality);
+            $weights = $region === null ? null : array_values($region->skinWeights());
+        }
+        $skin = $weights === null
             ? $rng->pick($skinValues)
-            : $rng->weightedPick($skinValues, array_values($region->skinWeights()));
+            : $rng->weightedPick($skinValues, $weights);
 
         // Hair style — weighted by age band; mohawk/afro/cornrows stay rare at every age.
         $hairWeights = $this->hairStyleWeights($age);

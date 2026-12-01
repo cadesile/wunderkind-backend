@@ -129,6 +129,11 @@ class LocationDashboardController extends AbstractController
                 && $p->getCurrencyCode() !== null
                     ? $this->currencyRepository->findByCode($p->getCurrencyCode())
                     : null,
+            // The SKIN TONES card (Courtney, 2026-12-01).
+            'skinTones'    => self::skinTones(),
+            'skinBuiltIn'  => ($c = $selected === null ? null : Country::tryFrom($selected)) === null
+                ? null
+                : \App\Service\Appearance\SkinWeightProvider::builtIn($c),
             'bmcGroup'     => 'Locations & land',
             'bmcTitle'     => 'Locations',
         ]);
@@ -378,6 +383,57 @@ class LocationDashboardController extends AbstractController
         );
 
         return $this->backToScreen($code);
+    }
+
+    /**
+     * Save this country's skin-tone mix for generated people (Courtney, 2026-12-01): six
+     * weights over SkinId, lightest first. All blank (or REVERT) goes back to the built-in
+     * region table. Affects people generated from now on; existing people keep their look.
+     */
+    #[Route('/admin/locations/dashboard/skin-tones', name: 'admin_locations_save_skin_tones', methods: ['POST'])]
+    public function saveSkinTones(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_skin_tones_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile = $this->countryProfileRepository->findByCode($code);
+        if ($profile === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        $weights = $request->request->get('revert') === '1' ? null : $request->request->all('skin');
+
+        try {
+            $profile->setSkinWeights($weights);
+        } catch (\InvalidArgumentException $e) {
+            $this->addFlash('danger', 'Skin-tone mix not saved: ' . $e->getMessage());
+
+            return $this->backToScreen($code);
+        }
+        $this->em->flush();
+
+        $stored = $profile->getSkinWeights();
+        $this->addFlash('success', $stored === null
+            ? sprintf('%s skin tones follow the built-in table again.', $profile->getName())
+            : sprintf('%s skin-tone mix saved (%s, lightest first). New people generated from now on use it.', $profile->getName(), implode(' / ', $stored)));
+
+        return $this->backToScreen($code);
+    }
+
+    /** @return list<array{id: string, color: string}> the six tones, lightest first */
+    public static function skinTones(): array
+    {
+        return array_map(
+            static fn (\App\Enum\Appearance\SkinId $s): array => ['id' => $s->value, 'color' => $s->baseColor()],
+            \App\Enum\Appearance\SkinId::cases(),
+        );
     }
 
     /**
