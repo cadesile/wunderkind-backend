@@ -46,6 +46,8 @@ class PersonalAssistantCrudController extends AbstractCrudController
             ->setEntityLabelInPlural('Personal assistants')
             ->setDefaultSort(['sortOrder' => 'ASC', 'slug' => 'ASC'])
             ->addFormTheme('admin/form/appearance_theme.html.twig')
+            // The edit page adds the "Test advice" panel below the form (PersonalAssistantTestController).
+            ->overrideTemplate('crud/edit', 'admin/personal_assistant_edit.html.twig')
             ->setHelp(Crud::PAGE_INDEX, 'The PAs owners can choose in the app. Switch one off rather than deleting it; owners who chose it fall back to the first active PA.');
     }
 

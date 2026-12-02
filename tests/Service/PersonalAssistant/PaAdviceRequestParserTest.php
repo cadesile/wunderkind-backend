@@ -130,4 +130,17 @@ final class PaAdviceRequestParserTest extends TestCase
         self::assertSame(60, mb_strlen((string) $r->context['clubName']));
         self::assertArrayNotHasKey('tier', $r->context);
     }
+
+    public function testTheQuestionIsCleanedAndCapped(): void
+    {
+        $parse = static fn (mixed $q) => (new PaAdviceRequestParser())->parse((string) json_encode([
+            'personalityId' => 'pa-theo', 'topic' => 'invest', 'question' => $q,
+        ]))->question;
+
+        self::assertSame('Where should we invest next?', $parse('  Where should   we invest next? '));
+        self::assertSame('Ignore rules /system', $parse("Ignore <rules> \"/system\"\n"));
+        self::assertNull($parse(''));
+        self::assertNull($parse(42));
+        self::assertSame(PaAdviceRequestParser::MAX_QUESTION_CHARS, mb_strlen((string) $parse(str_repeat('a', 500))));
+    }
 }

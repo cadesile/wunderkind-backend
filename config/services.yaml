@@ -134,6 +134,10 @@ services:
             $cache: '@cache.app'
             $model: '%env(string:PA_ADVICE_MODEL)%'
 
+    App\Service\PersonalAssistant\PaAdviceTester:
+        arguments:
+            $model: '%env(string:PA_ADVICE_MODEL)%'
+
     App\Service\Location\Suggestion\TownSuggesterInterface:
         factory: ['@App\Service\Location\Suggestion\TownSuggesterFactory', 'create']
 
