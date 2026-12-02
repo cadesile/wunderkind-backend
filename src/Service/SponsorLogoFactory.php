@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use App\Enum\Appearance\KitColor;
+use App\Service\Appearance\SeededRng;
+
+/**
+ * The one place a sponsor logo config is defaulted, validated and generated.
+ *
+ * A logo config is the plain 5-key array the sponsor16 sprite's `SponsorLogoConfig` expects —
+ * `{mark, fill, accent, colour, initials}` — stored verbatim in a nullable `json` column on `Sponsor`
+ * (`logo`) and emitted verbatim in the market payload, exactly as `TrophyConfigFactory` does for trophies.
+ * The company NAME is not part of it: the renderer takes `Sponsor::$company` as a render option.
+ *
+ * Unlike trophies, sponsors are generated (they are the market pool's fake companies), so this has a
+ * generate() — a verbatim port of sponsor16's sponsorLogoFromSeed(), on the same SeededRng, so a sponsor
+ * the device sees before backfill draws identically after it.
+ */
+final class SponsorLogoFactory
+{
+    /** Order is load-bearing: generate() picks by index. Asserted against window.SPONSOR_SPRITE_OPTIONS. */
+    public const MARKS   = ['disc', 'block', 'diamond', 'delta', 'hex', 'slant', 'arch', 'burst'];
+    public const FILLS   = ['solid', 'ring', 'split', 'bars', 'inset'];
+    public const ACCENTS = ['none', 'shadow', 'orbit', 'spark', 'underline'];
+
+    public const DEFAULTS = [
+        'mark'     => 'disc',
+        'fill'     => 'solid',
+        'accent'   => 'none',
+        'colour'   => '#1f4fb8',
+        'initials' => '',
+    ];
+
+    private const STOP_WORDS = ['THE', 'AND', 'OF', 'LTD', 'LIMITED', 'PLC', 'GROUP', 'CO', 'INC', 'LLC', 'SONS'];
+
+    /**
+     * Seed = the sponsor's id. Draw order — mark, fill, accent, colour — is part of the contract.
+     *
+     * @return array{mark:string,fill:string,accent:string,colour:string,initials:string}
+     */
+    public static function generate(string $seed, string $company = ''): array
+    {
+        $rng = new SeededRng(SeededRng::hashId($seed));
+
+        return self::validate([
+            'mark'     => $rng->pick(self::MARKS),
+            'fill'     => $rng->pick(self::FILLS),
+            'accent'   => $rng->pick(self::ACCENTS),
+            'colour'   => $rng->pick(array_map(static fn (KitColor $c): string => $c->value, KitColor::cases())),
+            'initials' => self::initialsFrom($company),
+        ]);
+    }
+
+    /** "Pellow & Sons Builders" → "PB". Port of sponsor16's initialsFromCompany(). */
+    public static function initialsFrom(string $company): string
+    {
+        $words = preg_split('/[^A-Z0-9]+/', strtoupper($company), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = array_values(array_filter($words, static fn (string $w): bool => !in_array($w, self::STOP_WORDS, true)));
+
+        return self::sanitiseInitials(implode('', array_map(static fn (string $w): string => $w[0], array_slice($words, 0, 3))));
+    }
+
+    /**
+     * Keep known keys, check enums, accept only #rrggbb, fall back per key, never throw.
+     *
+     * @return array{mark:string,fill:string,accent:string,colour:string,initials:string}
+     */
+    public static function validate(mixed $input): array
+    {
+        $in = is_array($input) ? $input : [];
+        $pick = static fn (string $key, array $allowed): string =>
+            is_string($in[$key] ?? null) && in_array($in[$key], $allowed, true) ? $in[$key] : self::DEFAULTS[$key];
+
+        return [
+            'mark'     => $pick('mark', self::MARKS),
+            'fill'     => $pick('fill', self::FILLS),
+            'accent'   => $pick('accent', self::ACCENTS),
+            'colour'   => is_string($in['colour'] ?? null) && preg_match('/^#[0-9a-fA-F]{6}$/', $in['colour']) === 1
+                ? strtolower($in['colour'])
+                : self::DEFAULTS['colour'],
+            'initials' => is_string($in['initials'] ?? null) ? self::sanitiseInitials($in['initials']) : self::DEFAULTS['initials'],
+        ];
+    }
+
+    public static function sanitiseInitials(string $s): string
+    {
+        return substr((string) preg_replace('/[^A-Z0-9]/', '', strtoupper($s)), 0, 3);
+    }
+}

@@ -2077,7 +2077,7 @@ class DashboardController extends AbstractDashboardController
      * to public/bmc-admin.{css,js} or public/bmc-pages.{css,js}. Same approach
      * as templates/admin/dashboard.html.twig's dash_v.
      */
-    private const BMC_ASSET_VERSION = '20261126a';
+    private const BMC_ASSET_VERSION = '20261202a';
 
     public function configureAssets(): Assets
     {
@@ -2106,7 +2106,9 @@ class DashboardController extends AbstractDashboardController
             ->addJsFile(Asset::new('lucide.min.js')->defer())
             // window.composeKitSvg — draws club badges from their kit config.
             ->addJsFile(Asset::new('assets/kit-compositor.js')->defer())
-            // Must run after the two above: it calls lucide.createIcons() and
+            // window.composeSponsorLogoSvg — draws sponsor logos from their logo config.
+            ->addJsFile(Asset::new('assets/sponsor-compositor.js')->defer())
+            // Must run after the ones above: it calls lucide.createIcons() and
             // composeKitSvg() on the way in.
             ->addJsFile(Asset::new('bmc-admin.js?v=' . self::BMC_ASSET_VERSION)->defer())
             // window.BMC — toast, confirm (PixelDialog), runJobs, money, and the

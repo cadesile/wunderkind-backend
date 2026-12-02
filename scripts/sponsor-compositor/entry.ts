@@ -1,0 +1,67 @@
+// Entry point for the admin/landing sponsor-logo compositor bundle.
+//
+// This file is the ONLY hand-written part of public/assets/sponsor-compositor.js. Everything else in that
+// bundle is sponsor16.ts passed through esbuild with no transformation beyond type-stripping — see
+// scripts/build-sponsor-compositor.sh (a copy of build-trophy-compositor.sh with the paths swapped and the
+// parity step hashing buildSponsorGrid(config, size, options) per fixture case). Same shape as
+// scripts/{avatar,kit,trophy}-compositor.
+
+import {
+  renderSponsorLogo,
+  sponsorLogoFromSeed,
+  DEFAULT_SPONSOR_LOGO_CONFIG,
+  SPONSOR_MARKS,
+  SPONSOR_FILLS,
+  SPONSOR_ACCENTS,
+  KIT_COLORS,
+  type SponsorLogoConfig,
+} from './sponsor16';
+
+interface ComposeOptions {
+  /** Company name, set in pixel type wherever it fits. */
+  name?: string;
+  /** 1px stroke-colour outline. Default false, as the other compositors. */
+  outline?: boolean;
+  /** Flat rect behind the sprite, e.g. the card surface in an email or OG image. Default none. */
+  backgroundColor?: string;
+  /** Breathing room in SPRITE px so the viewBox stays integral. */
+  padding?: number;
+}
+
+/**
+ * One SVG string. `width`/`height` are the grid in SPRITE px and `scale` is dp per sprite px, straight
+ * through — no SCALE_RATIO, the sprite has no 8-bit predecessor (same reasoning as composeTrophySvg).
+ */
+function composeSponsorLogoSvg(
+  config: Partial<SponsorLogoConfig> | null | undefined,
+  width: number,
+  height: number,
+  scale: number = 2,
+  opts: ComposeOptions = {},
+): string {
+  const image = renderSponsorLogo(config ?? {}, { width, height }, { name: opts.name, outline: opts.outline ?? false });
+  const pad = Math.max(0, Math.round(opts.padding ?? 0));
+  const w = image.width + pad * 2;
+  const h = image.height + pad * 2;
+  const bg = opts.backgroundColor
+    ? `<rect x="0" y="0" width="${w}" height="${h}" fill="${opts.backgroundColor}"></rect>`
+    : '';
+  const paths = image.paths.map((p) => `<path d="${p.d}" fill="${p.color}"></path>`).join('');
+  const content = pad > 0 ? `<g transform="translate(${pad} ${pad})">${paths}</g>` : paths;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" `
+    + `width="${w * scale}" height="${h * scale}" shape-rendering="crispEdges">${bg}${content}</svg>`;
+}
+
+declare const window: Record<string, unknown>;
+
+window.composeSponsorLogoSvg = composeSponsorLogoSvg;
+// The widget's Randomise: seed with a throwaway id. SponsorLogoFactory::generate() is the PHP twin.
+window.sponsorLogoFromSeed = sponsorLogoFromSeed;
+// Read by SponsorLogoOptionParityTest (node -e, as AvatarSpriteOptionParityTest) — membership AND order.
+window.SPONSOR_SPRITE_OPTIONS = {
+  marks: SPONSOR_MARKS.map((o) => o.id),
+  fills: SPONSOR_FILLS.map((o) => o.id),
+  accents: SPONSOR_ACCENTS.map((o) => o.id),
+  colours: KIT_COLORS,
+};
+window.DEFAULT_SPONSOR_LOGO_CONFIG = DEFAULT_SPONSOR_LOGO_CONFIG;

@@ -1,0 +1,62 @@
+{# Custom widget for SponsorLogoType: the Sponsor Logo builder (2026-11-02 design) in the admin.
+   Mark / fill / accent thumbnail grids, colour swatches, initials, Randomise, and a live
+   preview at the four sizes the game draws (lead, square, wide, board).
+
+   As in trophy_config.html.twig, the real Symfony fields stay in the DOM, visually hidden,
+   and sponsor-logo-widget.js drives them and dispatches `change`, which render() below
+   listens for. The company name comes from the Sponsor form's own `company` field, so the
+   preview and the initials follow a rename as it is typed. #}
+<div class="appearance-editor appearance-editor-v2" data-sponsor-logo-editor>
+    {% for child in form.children %}
+        {{ form_label(child, null, {'label_attr': {'class': 'visually-hidden'}}) }}
+        {{ form_widget(child, {'attr': {'class': 'visually-hidden'}}) }}
+        {{ form_errors(child) }}
+    {% endfor %}
+
+    <div class="ap-preview-col">
+        <div data-sl-preview class="ap-preview-panel" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px"></div>
+        <small class="text-muted">Live preview: lead · square · wide · board</small>
+        <button type="button" class="ap-randomise-btn" data-sl-randomise>Randomise</button>
+    </div>
+
+    <div class="ap-fields-col">
+        <div class="ap-section">
+            <div class="ap-section-label">Mark</div>
+            <div data-sl-field="mark" data-sl-mode="grid"></div>
+        </div>
+        <div class="ap-section">
+            <div class="ap-section-label">Fill</div>
+            <div data-sl-field="fill" data-sl-mode="grid"></div>
+        </div>
+        <div class="ap-section">
+            <div class="ap-section-label">Accent</div>
+            <div data-sl-field="accent" data-sl-mode="grid"></div>
+        </div>
+        <div class="ap-section">
+            <div class="ap-section-label">Colour</div>
+            <div data-sl-field="colour" data-sl-mode="swatch"></div>
+        </div>
+        <div class="ap-section">
+            <div class="ap-section-label">Initials (0–3, A–Z / 0–9)</div>
+            <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" maxlength="3" class="form-control" style="max-width:90px;text-transform:uppercase" data-sl-initials>
+                <button type="button" class="ap-tab-btn" style="padding:2px 8px" data-sl-initials-from-name>From company name</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% set cacheBust = 'now'|date('YmdHis') %}
+<link rel="stylesheet" href="{{ asset('admin-appearance-widget.css') }}?v={{ cacheBust }}">
+<script src="{{ asset('assets/sponsor-compositor.js') }}?v={{ cacheBust }}"></script>
+<script src="{{ asset('assets/sponsor-logo-widget.js') }}?v={{ cacheBust }}"></script>
+<script>
+(function () {
+    var root = document.currentScript.closest('[data-sponsor-logo-editor]')
+        || document.querySelector('[data-sponsor-logo-editor]');
+    if (!root) return;
+    if (typeof window.initSponsorLogoWidget === 'function') {
+        window.initSponsorLogoWidget(root);
+    }
+})();
+</script>
