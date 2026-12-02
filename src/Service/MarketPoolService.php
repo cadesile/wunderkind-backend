@@ -652,7 +652,8 @@ class MarketPoolService
 
     // ── Business name generation ──────────────────────────────────────────────
 
-    private function generateCompanyName(CompanySize $size, string $nationality): string
+    /** A company name in the style of its size (and, for MEDIUM, its nationality's business towns). */
+    public function generateCompanyName(CompanySize $size, string $nationality): string
     {
         return match ($size) {
             CompanySize::SMALL  => $this->generateSmallCompanyName(),
