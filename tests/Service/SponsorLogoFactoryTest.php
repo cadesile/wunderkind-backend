@@ -49,6 +49,15 @@ class SponsorLogoFactoryTest extends TestCase
         );
     }
 
+    /** Never a plain logo: a solid fill always comes with an accent. */
+    public function testGenerateNeverRollsAPlainLogo(): void
+    {
+        for ($i = 0; $i < 500; $i++) {
+            $l = SponsorLogoFactory::generate('seed-' . $i);
+            self::assertFalse($l['fill'] === 'solid' && $l['accent'] === 'none', 'seed-' . $i);
+        }
+    }
+
     /** Every generated colour is one of the 12 kit colours, so the admin swatches can always show it. */
     public function testGenerateOnlyPicksKitColours(): void
     {
