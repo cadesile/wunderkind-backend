@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Service\Location\Suggestion;
 
 use App\Service\ClubNameNormalizer;
+use App\Service\LatinScript;
 
 /**
  * Decides which suggested towns are worth trying to import, and in what order.
  *
  * DELIBERATELY NOT A PLAUSIBILITY CHECK. There is no "does this look like a town name" rule
- * here and there should not be: nine of the twenty-five countries write their place names in
- * a non-Latin script, and a regex tuned on English towns would reject real Japanese, Korean,
- * Arabic and Hindi ones while still admitting a confident English-looking invention. Whether
- * a town is REAL is settled downstream, by enrichment checking its coordinates against the
- * country's bounding box.
+ * here: whether a town is REAL is settled downstream, by enrichment checking its coordinates
+ * against the country's bounding box.
+ *
+ * IT DOES REQUIRE THE LATIN ALPHABET (Courtney, 2026-12-02). Countries that write place names
+ * in another script get them transliterated — Nanjing, not 南京; Alexandria, not الإسكندرية —
+ * because town names become club and stadium names that every player has to read.
  *
  * What it does check is what this layer can actually know: that a name is non-empty, that it
  * fits the column, and that the reply does not repeat itself.
@@ -48,6 +50,11 @@ final class TownSuggestionValidator
                 // Keyed by name so the operator sees which one; an empty name keys as the
                 // placeholder rather than colliding with every other empty.
                 $rejected[$name === '' ? '(blank)' : $name] = 'empty after trimming';
+                continue;
+            }
+
+            if (!LatinScript::isLatin($name)) {
+                $rejected[$name] = 'not in the Latin alphabet — towns must be transliterated';
                 continue;
             }
 

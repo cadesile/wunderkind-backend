@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\CountryContent;
 
+use App\Service\LatinScript;
+
 /**
  * Decides whether an operator-authored or model-suggested name pool is safe to store.
  *
@@ -127,6 +129,14 @@ final class NamePoolValidator
 
             if (mb_strlen($name) > self::NAME_MAX_LENGTH) {
                 $notes[] = sprintf("'%s…' is longer than %d characters and was dropped", mb_substr($name, 0, 20), self::NAME_MAX_LENGTH);
+
+                continue;
+            }
+
+            // Latin alphabet only, transliterated (Courtney, 2026-12-02). Diacritics are Latin
+            // and stay.
+            if (!LatinScript::isLatin($name)) {
+                $notes[] = LatinScript::rejection($name);
 
                 continue;
             }

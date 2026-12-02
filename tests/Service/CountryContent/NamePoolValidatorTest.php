@@ -124,6 +124,14 @@ class NamePoolValidatorTest extends TestCase
         return $out;
     }
 
+    public function testNonLatinNamesAreDroppedAndNoted(): void
+    {
+        $verdict = $this->validate(first: array_merge(['伟', 'محمد', 'Иван'], $this->names('A', 12)));
+
+        self::assertCount(12, $verdict->accepted['firstNames']);
+        self::assertStringContainsString('Latin alphabet', implode(' ', $verdict->notes['firstNames']));
+    }
+
     /** @param list<mixed>|null $first @param list<mixed>|null $last */
     private function validate(?array $first = null, ?array $last = null)
     {

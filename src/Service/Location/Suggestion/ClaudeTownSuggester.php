@@ -29,7 +29,7 @@ use App\Service\Ai\AnthropicJsonClient;
 final class ClaudeTownSuggester implements TownSuggesterInterface
 {
     /** Bumped on ANY change to the prompt text or the schema below. */
-    private const PROMPT_VERSION = 'towns-claude-v2';
+    private const PROMPT_VERSION = 'towns-claude-v3';
 
     /**
      * Roughly 25 tokens per town plus JSON overhead, with headroom.
@@ -217,7 +217,7 @@ final class ClaudeTownSuggester implements TownSuggesterInterface
                     'items'       => [
                         'type'       => 'object',
                         'properties' => [
-                            'name'       => ['type' => 'string', 'description' => 'The town name as locally written, no country or region suffix.'],
+                            'name'       => ['type' => 'string', 'description' => 'The town name in the Latin alphabet (romanised if the country uses another script), no country or region suffix.'],
                             'population' => ['type' => ['integer', 'null'], 'description' => 'People in the town or its urban area. Used only for ordering.'],
                             'region'     => ['type' => ['string', 'null'], 'description' => 'Administrative region, county or state.'],
                         ],
@@ -275,8 +275,12 @@ final class ClaudeTownSuggester implements TownSuggesterInterface
             Rules:
             - Real settlements only. A town that does not exist is worse than a short list — it
               will be caught later and thrown away, having cost us the lookup.
-            - The settlement's own name, as locally written. No country, region or administrative
+            - The settlement's own name, as locally known. No country, region or administrative
               suffix appended, and no disambiguation in brackets.
+            - LATIN ALPHABET ONLY. If {$name} writes place names in another script, give the
+              standard romanisation used on English-language maps — Nanjing not 南京, Alexandria
+              not الإسكندرية, Novosibirsk not Новосибирск. Local diacritics in Latin script stay
+              (Kraków, São Paulo). A name with a non-Latin letter is discarded.
             - Somewhere a football club could plausibly be based. Towns, cities and large
               suburbs; not hamlets, villages of a few hundred, or neighbourhoods of a city you
               have already listed separately.

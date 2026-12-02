@@ -34,7 +34,7 @@ use App\Service\CountryContent\NamingContentValidator;
 final class ClaudeNamingContentSuggester implements NamingContentSuggesterInterface
 {
     /** Bumped on ANY change to the prompt text or the schema below. */
-    private const PROMPT_VERSION = 'naming-content-claude-v1';
+    private const PROMPT_VERSION = 'naming-content-claude-v2';
 
     /** Roughly 45 short tokens is a few hundred output tokens; the rest is thinking headroom. */
     private const MAX_TOKENS = 4_096;
@@ -117,17 +117,17 @@ final class ClaudeNamingContentSuggester implements NamingContentSuggesterInterf
             'properties' => [
                 'prestigeSuffixes' => [
                     'type'        => 'array',
-                    'description' => 'Club-name words and abbreviations a big-city club carries, as locally written.',
+                    'description' => 'Club-name words and abbreviations a big-city club carries, as locally said, written in the Latin alphabet (romanised if needed).',
                     'items'       => ['type' => 'string'],
                 ],
                 'genericSuffixes' => [
                     'type'        => 'array',
-                    'description' => 'The same, for ordinary lower-division and small-town clubs.',
+                    'description' => 'The same, for ordinary lower-division and small-town clubs. Latin alphabet only.',
                     'items'       => ['type' => 'string'],
                 ],
                 'stadiumFormats' => [
                     'type'        => 'array',
-                    'description' => 'sprintf templates. Each MUST contain the two characters %s exactly once, '
+                    'description' => 'sprintf templates in the Latin alphabet. Each MUST contain the two characters %s exactly once, '
                         . 'and no other percent sign anywhere.',
                     'items'       => ['type' => 'string'],
                 ],
@@ -162,10 +162,18 @@ final class ClaudeNamingContentSuggester implements NamingContentSuggesterInterf
             3. stadiumFormats — about {$formats} templates for what a ground is called.
 
             THE NAMES MUST BE LOCAL. Give the abbreviations and words a football supporter in
-            {$name} would actually recognise, in the local language and script, with diacritics
-            intact. Do NOT translate them to English, and do NOT fall back to United, City or FC
+            {$name} would actually recognise, in the local language, with diacritics intact.
+            Do NOT translate them to English, and do NOT fall back to United, City or FC
             where a local word exists. This is the whole point of the request: the generic
             answer is one the game already has.
+
+            LATIN ALPHABET ONLY. Every entry must be written in Latin letters. If {$name}
+            writes in another script (Chinese, Arabic, Cyrillic, Greek, Japanese, Korean,
+            Hebrew, Thai, Devanagari...), give the standard romanisation football media use —
+            Pinyin for Chinese, the usual English-press spelling for Arabic — so "Al Ahly",
+            "Zamalek" and "Shenhua", never "الأهلي" or "申花". Stadium templates too: "%s
+            Stadium" or "Estad %s", never a template in another script. Any entry with a
+            non-Latin letter is discarded.
 
             DO NOT INCLUDE:
             - town, city or region names

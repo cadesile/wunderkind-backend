@@ -94,20 +94,22 @@ class TownSuggestionValidatorTest extends TestCase
         $this->assertSame(['Mendoza'], $this->names($verdict['accepted']));
     }
 
-    public function testNonLatinNamesSurvive(): void
+    public function testNonLatinNamesAreRejected(): void
     {
-        // The reason there is no "looks like a town name" heuristic. Nine of the twenty-five
-        // countries write their place names in a non-Latin script, and a regex tuned on
-        // English towns would throw all of these away while still admitting a confident
-        // English-looking invention.
+        // Latin alphabet only (Courtney, 2026-12-02): towns become club and stadium names, so
+        // a country in another script gets transliterated names. Diacritics are still Latin.
         $verdict = $this->validator()->validate([
             new SuggestedTown('横浜', 3_700_000),
             new SuggestedTown('대구', 2_400_000),
             new SuggestedTown('الإسكندرية', 5_200_000),
             new SuggestedTown('बेंगलुरु', 8_400_000),
+            new SuggestedTown('Yokohama', 3_700_000),
+            new SuggestedTown('Kraków', 800_000),
         ], max: 10);
 
-        $this->assertCount(4, $verdict['accepted']);
+        $this->assertSame(['Yokohama', 'Kraków'], $this->names($verdict['accepted']));
+        $this->assertArrayHasKey('横浜', $verdict['rejected']);
+        $this->assertArrayHasKey('الإسكندرية', $verdict['rejected']);
     }
 
     public function testAZeroCapAcceptsNothingRatherThanEverything(): void
