@@ -99,16 +99,16 @@ class CountryWorldPackCacheRepository extends ServiceEntityRepository
      */
     public function deletePayloadsForWorldsInitialisedBefore(\DateTimeImmutable $before): int
     {
-        // The set's free agent list (pack v16) goes with its tiers: once the world has loaded,
+        // The set's free agent list (pack v16) and companies (2026-12-02) go with its tiers: once the world has loaded,
         // the device holds it and the server keeps nothing.
         $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
             UPDATE world_pack_set s
-               SET free_agents_json = NULL
+               SET free_agents_json = NULL, companies_json = NULL
               FROM club c
              WHERE c.id = s.claimed_by_club_id
                AND s.status = 'claimed'
-               AND s.free_agents_json IS NOT NULL
+               AND (s.free_agents_json IS NOT NULL OR s.companies_json IS NOT NULL)
                AND c.world_initialized_at IS NOT NULL
                AND c.world_initialized_at < :before
             SQL,
@@ -154,9 +154,9 @@ class CountryWorldPackCacheRepository extends ServiceEntityRepository
         $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
             UPDATE world_pack_set
-               SET free_agents_json = NULL
+               SET free_agents_json = NULL, companies_json = NULL
              WHERE status = 'claimed'
-               AND free_agents_json IS NOT NULL
+               AND (free_agents_json IS NOT NULL OR companies_json IS NOT NULL)
                AND claimed_at IS NOT NULL
                AND claimed_at < :before
             SQL,
