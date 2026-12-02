@@ -87,6 +87,17 @@ class WorldPackSet
     private ?array $freeAgentsJson = null;
 
     /**
+     * The set's own sponsor and investor companies (Courtney 2026-12-02, no version bump):
+     * `{sponsors: [...], investors: [...]}`, served by GET /api/initialize/companies and kept on
+     * the device in its local sponsors and investors tables. Cleared with the free agent list,
+     * once the world has loaded. Null on sets built before 2026-12-02 and after the sweep.
+     *
+     * @var array{sponsors: list<array<string, mixed>>, investors: list<array<string, mixed>>}|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $companiesJson = null;
+
+    /**
      * How many tiers this set is expected to hold, recorded at creation from the
      * country's League rows. Stored rather than counted so "ready" is verifiable
      * against an intent — a country that loses a League mid-run would otherwise make
@@ -137,6 +148,7 @@ class WorldPackSet
     public function getStatus(): WorldPackSetStatus { return $this->status; }
     public function getStarterPackJson(): ?array { return $this->starterPackJson; }
     public function getFreeAgentsJson(): ?array { return $this->freeAgentsJson; }
+    public function getCompaniesJson(): ?array { return $this->companiesJson; }
     public function getTierCount(): int { return $this->tierCount; }
     public function getErrorMessage(): ?string { return $this->errorMessage; }
     public function getGeneratedAt(): \DateTimeImmutable { return $this->generatedAt; }
@@ -147,6 +159,7 @@ class WorldPackSet
     public function setStatus(WorldPackSetStatus $status): static { $this->status = $status; return $this; }
     public function setStarterPackJson(?array $pack): static { $this->starterPackJson = $pack; return $this; }
     public function setFreeAgentsJson(?array $players): static { $this->freeAgentsJson = $players; return $this; }
+    public function setCompaniesJson(?array $companies): static { $this->companiesJson = $companies; return $this; }
     public function setTierCount(int $count): static { $this->tierCount = $count; return $this; }
     public function setErrorMessage(?string $message): static { $this->errorMessage = $message; return $this; }
     public function setReadyAt(?\DateTimeImmutable $at): static { $this->readyAt = $at; return $this; }

@@ -55,6 +55,7 @@ class WorldPackSetTopUpService
         private readonly WorldPackSetService        $setService,
         private readonly StarterPackService         $starterPackService,
         private readonly \App\Service\FreeAgentGenerationService $freeAgentGenerator,
+        private readonly WorldPackCompanyGenerationService $companyGenerator,
         private readonly StarterConfigRepository    $starterConfigRepository,
         private readonly LeagueRepository           $leagueRepository,
         private readonly WorldInitializationService $worldInitializationService,
@@ -241,6 +242,7 @@ class WorldPackSetTopUpService
             count($tiers),
         );
         $set->setFreeAgentsJson($this->freeAgentGenerator->generateForPack($country));
+        $set->setCompaniesJson($this->companyGenerator->generateForPack($country));
         $this->em->persist($set);
         $this->em->flush();
 

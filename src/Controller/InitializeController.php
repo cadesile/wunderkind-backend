@@ -38,6 +38,7 @@ class InitializeController extends AbstractController
         private readonly EntityManagerInterface     $em,
         private readonly LoggerInterface            $logger,
         private readonly \App\Service\FreeAgentGenerationService $freeAgentGenerator,
+        private readonly \App\Service\WorldPack\WorldPackCompanyGenerationService $companyGenerator,
     ) {}
 
     /**
@@ -273,6 +274,55 @@ class InitializeController extends AbstractController
             'country'       => $country,
             'servedFromSet' => $servedFromSet,
             'players'       => $players,
+        ]);
+    }
+
+    /**
+     * GET /api/initialize/companies
+     *
+     * The world's sponsors and investors (Courtney, 2026-12-02): the claimed set's own companies,
+     * which the device writes into its local sponsors and investors tables and draws every club's
+     * deals from. Called once, at new game, or once at boot by a save that has no companies yet.
+     * Never polled.
+     *
+     *  - Claimed set holding companies → those, `servedFromSet: true`.
+     *  - Anything else (set built before 2026-12-02, swept, or no set) → generated now for the
+     *    club's country. Unlike tiers, a fresh list cannot mix a world: companies carry no
+     *    structure, and the device only takes one list.
+     */
+    #[Route('/companies', name: 'api_initialize_companies', methods: ['GET'])]
+    public function companies(): JsonResponse
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        $club = $this->clubResolver->resolveFromRequest($user);
+
+        if ($club === null) {
+            return $this->json(['error' => 'Club not found.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $country   = (string) $club->getCountry();
+        $set       = $club->getWorldPackSet();
+        $companies = $set?->getCompaniesJson();
+        $servedFromSet = $companies !== null;
+
+        if ($companies === null) {
+            $companies = $this->companyGenerator->generateForPack($country);
+        }
+
+        $this->logger->info('initialize.companies.served', [
+            'clubId'        => (string) $club->getId(),
+            'country'       => $country,
+            'servedFromSet' => $servedFromSet,
+            'sponsors'      => count($companies['sponsors'] ?? []),
+            'investors'     => count($companies['investors'] ?? []),
+        ]);
+
+        return $this->json([
+            'country'       => $country,
+            'servedFromSet' => $servedFromSet,
+            'sponsors'      => $companies['sponsors'] ?? [],
+            'investors'     => $companies['investors'] ?? [],
         ]);
     }
 

@@ -318,6 +318,12 @@ class WorldInitializationService
      *   the starter pack gains `squads.{low,mid,high}` and `staffOptions` (3 per setup role),
      *   and every starter staff member now matches the pack nationality. `players` is still
      *   the Mid squad and `staff` still the auto-assigned roster, so older builds are unchanged.
+     *
+     * NOT a version (2026-12-02, Courtney) — **the pack's own sponsors and investors.**
+     *   Sets built from now on carry `companiesJson` (served by GET /api/initialize/companies),
+     *   which the device keeps in local sponsors/investors tables. Deliberately no bump: a bump
+     *   makes every stocked v16 set unclaimable, and the endpoint already copes with a set that
+     *   has no list by generating one, so the stock does not need rebuilding for this.
      */
     public const WORLD_PACK_VERSION = 16;
 

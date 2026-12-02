@@ -48,6 +48,7 @@ class WorldPackGenerationOrchestrator
         private readonly WorldPackSetService              $setService,
         private readonly StarterPackService               $starterPackService,
         private readonly \App\Service\FreeAgentGenerationService $freeAgentGenerator,
+        private readonly WorldPackCompanyGenerationService $companyGenerator,
         private readonly StarterConfigRepository          $starterConfigRepository,
         private readonly LeagueRepository                 $leagueRepository,
         private readonly MessageBusInterface              $messageBus,
@@ -179,6 +180,7 @@ class WorldPackGenerationOrchestrator
             $tierCount,
         );
         $set->setFreeAgentsJson($this->freeAgentGenerator->generateForPack($country));
+        $set->setCompaniesJson($this->companyGenerator->generateForPack($country));
 
         $this->em->persist($set);
         $this->em->flush();
