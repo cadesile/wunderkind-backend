@@ -167,13 +167,19 @@ final class TownNameMatcher
      *
      * @return array<string, list<array<string, mixed>>>
      */
-    public function townsByCountry(?array $countryCodes = null): array
+    public function townsByCountry(?array $countryCodes = null, bool $excludeReviewQueue = false): array
     {
         $sql    = "SELECT id, country_code, town, town_normalised, region, city_size,
                           population, is_capital, land_pence
                      FROM location WHERE status = 'active'";
         $params = [];
         $types  = [];
+
+        // For NPC club linking: a FAILED / NEEDS_REVIEW town can be deleted from the review
+        // queue, so no NPC club is linked to one (Courtney, 2026-12-02). Valuation still sees it.
+        if ($excludeReviewQueue) {
+            $sql .= " AND enrichment_status NOT IN ('needs_review', 'failed')";
+        }
 
         if ($countryCodes !== null && $countryCodes !== []) {
             $sql .= ' AND country_code IN (:countries)';

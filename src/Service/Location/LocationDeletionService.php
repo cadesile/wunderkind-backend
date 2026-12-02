@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Location;
 
+use App\Enum\Location\EnrichmentStatus;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
@@ -40,7 +41,7 @@ use Doctrine\DBAL\Connection;
 final class LocationDeletionService
 {
     /** The enrichment statuses the review queue lists, and so the only ones deletable here. */
-    public const DELETABLE_STATUSES = ['failed', 'needs_review'];
+    public const DELETABLE_STATUSES = EnrichmentStatus::REVIEW_QUEUE_VALUES;
 
     public function __construct(
         private readonly Connection                    $connection,
