@@ -10,6 +10,7 @@ use App\Controller\Admin\Batch\PersonListTrait;
 use App\Entity\Sponsor;
 use App\Enum\SponsorStatus;
 use App\Filter\Admin\MarketPoolFilter;
+use App\Form\Type\SponsorLogoType;
 use App\Filter\Admin\PenceRangeFilter;
 use App\Twig\BmcAdminExtension;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +29,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
@@ -73,6 +75,7 @@ class SponsorCrudController extends AbstractCrudController
             ->setDefaultSort(['company' => 'ASC'])
             ->setPaginatorPageSize(25)
             ->showEntityActionsInlined()
+            ->addFormTheme('admin/form/sponsor_logo_theme.html.twig')
             ->setSearchFields(['company', 'nationality', 'club.name'])
             ->overrideTemplate('crud/index', 'admin/crud/bmc_index.html.twig');
     }
@@ -156,6 +159,7 @@ class SponsorCrudController extends AbstractCrudController
         yield TextField::new('company', 'Company')
             ->setTemplatePath('admin/field/bmc_cell.html.twig')
             ->formatValue(fn ($v, Sponsor $s) => [
+                'logo' => $s->getLogoConfig(),
                 'flag' => self::flagFor($s->getNationality()),
                 'text' => $s->getCompany(),
                 'sub'  => $s->getNationality(),
@@ -220,6 +224,16 @@ class SponsorCrudController extends AbstractCrudController
                 CompanySize::cases()
             ));
         yield BooleanField::new('isActive');
+
+        // The sponsor16 pixel logo, edited with the Sponsor Logo builder. A sponsor with no stored
+        // logo opens on the one it already shows (generated from its id), and saving stores it.
+        $sponsor = $this->getContext()?->getEntity()?->getInstance();
+        yield Field::new('logo', 'Logo')
+            ->setFormType(SponsorLogoType::class)
+            ->setFormTypeOption('fallback_logo', $sponsor instanceof Sponsor ? $sponsor->getLogoConfig() : null)
+            ->setRequired(false)
+            ->hideOnIndex()
+            ->setHelp('Drawn by the same sprite the app uses: in sponsor lists, offers, and on the kit of the club it pays most.');
         yield DateTimeField::new('createdAt')->hideOnForm();
     }
 }

@@ -190,6 +190,10 @@ jobs:
             # thousands of rows rather than the tens of thousands that broke appearances.
             docker compose -f docker-compose.prod.yml exec -T -u www-data app \
               php bin/console app:backfill-scout-wages
+            # Store a logo on sponsors created before the logo column (2026-12-02). Idempotent: only
+            # null rows, batched, and the value is what the API already derives from the id.
+            docker compose -f docker-compose.prod.yml exec -T -u www-data app \
+              php bin/console app:sponsors:backfill-logos
             # NOTE: app:backfill-appearances is deliberately NOT run here. It
             # hydrates every matching row in one findBy(), which exhausted the
             # 128MB container limit on prod's 36,569 appearance-less Staff rows

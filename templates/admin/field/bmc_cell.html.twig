@@ -14,6 +14,7 @@
     sub       second line           subTone  as above
     big       render text at VT323 28 (leaderboard positions)
     img       kit/badge config, encoded into data-kit for bmc-admin.js
+    logo      sponsor logo config, encoded into data-sponsor-logo for bmc-admin.js
     imgs      [{kit, title}, …] for a row of up to three badges
     more      "+2" trailing a badge row
     flag      2-letter country code (any case; the file names are lowercase).
@@ -71,7 +72,7 @@
         {% endif %}
     {% endset %}
 
-    {% set needsRow = c.img is defined or c.flag is defined or c.tag is defined or c.lead is defined %}
+    {% set needsRow = c.img is defined or c.logo is defined or c.flag is defined or c.tag is defined or c.lead is defined %}
 
     {% if needsRow %}
         <div class="bmc-cell">
@@ -81,6 +82,10 @@
             {% if c.img is defined and c.img %}
                 <span class="bmc-sprite" role="img" aria-label="{{ c.text|default('') }} badge"
                       data-kit="{{ c.img|json_encode|e('html_attr') }}"></span>
+            {% endif %}
+            {% if c.logo is defined and c.logo %}
+                <span class="bmc-sprite" role="img" aria-label="{{ c.text|default('') }} logo"
+                      data-sponsor-logo="{{ c.logo|json_encode|e('html_attr') }}"></span>
             {% endif %}
             {% if c.flag is defined and c.flag %}
                 <span class="bmc-flag" style="background-image:url('{{ asset('assets/flags/' ~ c.flag|lower ~ '.svg') }}')"></span>

@@ -158,6 +158,7 @@ class MarketDataService
             'nationality'              => $s->getNationality(),
             'size'                     => $s->getSize()->value,
             'expectedReturnPercentage' => $s->getExpectedReturnPercentage(),
+            'logo'                     => $s->getLogoConfig(),
         ];
     }
 }

@@ -150,6 +150,7 @@ class FinanceController extends AbstractController
             'reputationBonusThreshold' => $sponsor->getReputationBonusThreshold(),
             'bonusMultiplier'         => $sponsor->getBonusMultiplier(),
             'earlyTerminationFee'     => $sponsor->getEarlyTerminationFee(),
+            'logo'                    => $sponsor->getLogoConfig(),
         ];
     }
 }
