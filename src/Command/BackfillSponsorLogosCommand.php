@@ -71,8 +71,21 @@ final class BackfillSponsorLogosCommand extends Command
             $logo = $sponsor->getLogo();
             $old  = self::legacyInitials($sponsor->getCompany());
             $new  = SponsorLogoFactory::initialsFrom($sponsor->getCompany());
+            $changed = $logo;
             if ($logo !== null && $old !== $new && ($logo['initials'] ?? null) === $old) {
-                $sponsor->setLogo(['initials' => $new] + $logo);
+                $changed['initials'] = $new;
+            }
+            // 2026-12-02: generate() no longer rolls a plain logo (solid fill, no accent). A stored
+            // plain logo whose mark and colour are still the generated ones was never edited, so
+            // it takes the accent the generator now gives it.
+            if ($logo !== null && ($logo['fill'] ?? null) === 'solid' && ($logo['accent'] ?? null) === 'none') {
+                $gen = SponsorLogoFactory::generate($sponsor->getId()->toRfc4122(), $sponsor->getCompany());
+                if ($gen['fill'] === 'solid' && $gen['mark'] === ($logo['mark'] ?? null) && $gen['colour'] === ($logo['colour'] ?? null)) {
+                    $changed['accent'] = $gen['accent'];
+                }
+            }
+            if ($logo !== null && $changed !== $logo) {
+                $sponsor->setLogo($changed);
                 if (++$fixed % self::BATCH_SIZE === 0) {
                     $this->em->flush();
                     $this->em->clear();
@@ -82,7 +95,7 @@ final class BackfillSponsorLogosCommand extends Command
         $this->em->flush();
         $this->em->clear();
         if ($fixed > 0) {
-            $io->success(sprintf('%d sponsor logo(s) re-lettered (apostrophe rule).', $fixed));
+            $io->success(sprintf('%d sponsor logo(s) updated (apostrophe initials, plain logos given an accent).', $fixed));
         }
 
         return Command::SUCCESS;

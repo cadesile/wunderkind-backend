@@ -45,13 +45,20 @@ final class SponsorLogoFactory
     {
         $rng = new SeededRng(SeededRng::hashId($seed));
 
-        return self::validate([
+        $logo = [
             'mark'     => $rng->pick(self::MARKS),
             'fill'     => $rng->pick(self::FILLS),
             'accent'   => $rng->pick(self::ACCENTS),
             'colour'   => $rng->pick(array_map(static fn (KitColor $c): string => $c->value, KitColor::cases())),
             'initials' => self::initialsFrom($company),
-        ]);
+        ];
+        // Never a plain logo (2026-12-02): a solid fill with no accent is just a flat shape, so it
+        // takes an accent from one more draw, AFTER the colour, so every other logo is unchanged.
+        if ($logo['fill'] === 'solid' && $logo['accent'] === 'none') {
+            $logo['accent'] = $rng->pick(array_slice(self::ACCENTS, 1));
+        }
+
+        return self::validate($logo);
     }
 
     /** "Pellow & Sons Builders" → "PB". Port of sponsor16's initialsFromCompany(). */
