@@ -6,6 +6,7 @@ namespace App\Service\PersonalAssistant;
 
 use App\Entity\User;
 use App\Repository\GameConfigRepository;
+use App\Repository\PaAdviceUsageRepository;
 use App\Repository\PersonalAssistantRepository;
 use Psr\Log\LoggerInterface;
 
@@ -23,16 +24,21 @@ use Psr\Log\LoggerInterface;
  * one. A bad request, an unknown PA, an unsupported locale or an unconfigured provider costs
  * the owner nothing.
  *
+ * THE DAILY ALLOWANCE (Courtney, 2026-12-01). `paAdviceDailyRequestLimit` (default 6) is how
+ * many advice requests one ACCOUNT, guest or confirmed, may make per UTC day. It is counted in
+ * the database against the account (`pa_advice_usage`), so it survives a deploy, a cache clear
+ * and an app restart, and it is back to zero the moment the UTC date changes. Every valid
+ * request that would reach the AI path spends one, server-cached replies included; the one
+ * exception is the `welcome` greeting, which is free (but is refused like anything else once
+ * the allowance is spent). Once it is
+ * spent the answer is `rate_limited` until tomorrow, and the app shows the PA as out.
+ * Replies say what is left (`remaining`, `resetsAt`) so the app can show that without asking.
+ *
  * CACHE HITS DON'T SPEND A PAID CALL (2026-11-27). An identical request (PaAdviceCache) returns
- * the stored reply before the paid-call cap is consumed, so it never counts toward
- * `paAdviceDailyCallLimit` or the global cap.
+ * the stored reply before the global cap is consumed. `paAdviceGlobalDailyCallLimit` is the
+ * spend ceiling: paid calls across all accounts per day (still a rolling window in the cache).
  *
- * EVERY REQUEST COUNTS TOWARD THE REQUEST CAP (2026-11-30, before AI wording goes live on prod).
- * `paAdviceDailyRequestLimit` is spent by every valid request that would reach the AI path,
- * cached replies included, so one owner can't hammer the endpoint even with repeat requests.
- * `paAdviceGlobalDailyCallLimit` is the spend ceiling: paid calls across all owners per day.
- *
- * Any of the three limits at 0 turns AI wording off entirely, cached replies included.
+ * Either limit at 0 turns AI wording off entirely, cached replies included.
  */
 final class PaAdviceService
 {
@@ -42,6 +48,7 @@ final class PaAdviceService
         private readonly PaAdvicePromptBuilder $promptBuilder,
         private readonly PaAdviceGeneratorInterface $generator,
         private readonly PaAdviceRateLimiter $rateLimiter,
+        private readonly PaAdviceUsageRepository $usage,
         private readonly PaAdviceCache $replyCache,
         private readonly LoggerInterface $logger,
     ) {}
@@ -73,31 +80,40 @@ final class PaAdviceService
             return self::unavailable('not_configured');
         }
 
-        $callLimit    = $config->getPaAdviceDailyCallLimit();
         $requestLimit = $config->getPaAdviceDailyRequestLimit();
         $globalLimit  = $config->getPaAdviceGlobalDailyCallLimit();
-        if ($callLimit <= 0 || $requestLimit <= 0 || $globalLimit <= 0) {
+        if ($requestLimit <= 0 || $globalLimit <= 0) {
             return self::unavailable('rate_limited');
         }
 
-        $userKey = (string) $user->getId();
-
-        // Every request counts here, before the cache, so repeats are capped too.
-        $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::REQUESTS, $userKey, $requestLimit);
-        if ($retryAfter !== null) {
-            return $this->rateLimited($retryAfter, 'requests', $pa->getSlug());
+        // The account's daily allowance. Every request counts here, before the cache, so repeats
+        // are counted too. The day is the UTC calendar day: tomorrow starts from zero.
+        $now      = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $tomorrow = $now->modify('tomorrow');
+        $resetsAt = $tomorrow->format(\DateTimeInterface::ATOM);
+        // The greeting is free (Courtney, 2026-12-01): the PA says hello without it costing one of
+        // the owner's questions. It is still refused once the allowance is spent, because the PA
+        // is out for the rest of the day, greeting included.
+        if (\in_array($request->topic, PaAdviceRequestParser::FREE_TOPICS, true)) {
+            $used = $this->usage->used($user, $now);
+            $used = $used >= $requestLimit ? null : $used;
+        } else {
+            $used = $this->usage->consume($user, $now, $requestLimit);
         }
+        if ($used === null) {
+            return $this->rateLimited(max(1, $tomorrow->getTimestamp() - $now->getTimestamp()), 'requests', $pa->getSlug())
+                + ['remaining' => 0, 'resetsAt' => $resetsAt];
+        }
+        $allowance = ['remaining' => max(0, $requestLimit - $used), 'resetsAt' => $resetsAt];
 
+        // Who the PA is talking to comes from the account, never the request. It shapes the reply
+        // (the PA uses the name), so it is part of the cache key as well as the prompt.
+        $owner    = PaAdviceOwner::fromUser($user);
         $system   = $this->promptBuilder->system($pa, $request->topic);
-        $cacheKey = $this->replyCache->key($system, $request);
+        $cacheKey = $this->replyCache->key($system, $request, $owner);
         $cached   = $this->replyCache->get($cacheKey);
         if ($cached !== null) {
-            return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $cached];
-        }
-
-        $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::CALLS, $userKey, $callLimit);
-        if ($retryAfter !== null) {
-            return $this->rateLimited($retryAfter, 'calls', $pa->getSlug());
+            return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $cached] + $allowance;
         }
 
         $retryAfter = $this->rateLimiter->consume(PaAdviceRateLimiter::GLOBAL, PaAdviceRateLimiter::GLOBAL_KEY, $globalLimit);
@@ -114,7 +130,7 @@ final class PaAdviceService
         try {
             $message = $this->generator->generate(
                 $system,
-                $this->promptBuilder->user($request),
+                $this->promptBuilder->user($request, $owner),
                 $this->promptBuilder->schema(),
                 $config->getPaAdviceTimeoutSeconds(),
             );
@@ -141,12 +157,13 @@ final class PaAdviceService
 
         $this->replyCache->set($cacheKey, $message);
 
-        return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $message];
+        return ['status' => 'ok', 'personalityId' => $pa->getSlug(), 'message' => $message] + $allowance;
     }
 
     /**
      * Same body shape the app already reads (`rate_limited` + `retryAfterSeconds`), whichever cap
-     * was hit; the app shows the PA's out-of-office message. Which cap is logged, not sent.
+     * was hit; the app shows the PA as out. Which cap is logged, not sent. The caller adds
+     * `remaining` and `resetsAt` when it was the account's own allowance.
      *
      * @return array{status: string, reason: string, retryAfterSeconds: int}
      */

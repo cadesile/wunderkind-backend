@@ -653,8 +653,7 @@ class DashboardController extends AbstractDashboardController
         $config->setPlayerTransferWagePremiumPerTier((float) $request->request->get('playerTransferWagePremiumPerTier', 1.0));
         $config->setPlayerContractMaxYears((int) $request->request->get('playerContractMaxYears', 5));
         $config->setPlayerContractRenewalCooldownWeeks((int) $request->request->get('playerContractRenewalCooldownWeeks', 8));
-        $config->setPaAdviceDailyCallLimit((int) $request->request->get('paAdviceDailyCallLimit', 5));
-        $config->setPaAdviceDailyRequestLimit((int) $request->request->get('paAdviceDailyRequestLimit', 15));
+        $config->setPaAdviceDailyRequestLimit((int) $request->request->get('paAdviceDailyRequestLimit', 6));
         $config->setPaAdviceGlobalDailyCallLimit((int) $request->request->get('paAdviceGlobalDailyCallLimit', 500));
         $config->setPaCheatsEnabled((bool) $request->request->get('paCheatsEnabled', false));
         $config->setPaAdviceTimeoutSeconds((int) $request->request->get('paAdviceTimeoutSeconds', 8));

@@ -31,12 +31,16 @@ final class PaAdviceRequestParser
     /**
      * `invest` is the fifth ADVICE chip (2026-11-27). `sponsor_pitch` is HIDDEN: no chip shows it;
      * only the app's sham-sponsor pitch dialog sends it, and PaAdviceService refuses it while
-     * `GameConfig::paCheatsEnabled` is off.
+     * `GameConfig::paCheatsEnabled` is off. `welcome` (2026-12-01) is hidden too: the app sends it
+     * when the owner opens the PA's office, for a greeting rather than advice. It is not a cheat.
      */
-    public const TOPICS = ['finances', 'squad', 'transfers', 'general', 'invest', 'sponsor_pitch'];
+    public const TOPICS = ['finances', 'squad', 'transfers', 'general', 'invest', 'sponsor_pitch', 'welcome'];
 
     /** Topics that only exist while the PA cheat switch is on. */
     public const CHEAT_TOPICS = ['sponsor_pitch'];
+
+    /** Topics that do not spend one of the account's daily requests: the PA's own greeting. */
+    public const FREE_TOPICS = ['welcome'];
 
     public const SEVERITIES = ['low', 'medium', 'high'];
 
@@ -62,6 +66,8 @@ final class PaAdviceRequestParser
         'SPONSOR_PITCH_TABLE',
         'SPONSOR_PITCH_ACCEPTED',
         'SPONSOR_PITCH_DECLINED',
+        // The greeting when the owner opens the PA's office (topic welcome)
+        'WELCOME_SUMMARY',
     ];
 
     private const SEVERITY_RANK = ['high' => 0, 'medium' => 1, 'low' => 2];

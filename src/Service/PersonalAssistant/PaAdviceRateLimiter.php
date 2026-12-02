@@ -17,10 +17,11 @@ use Symfony\Component\RateLimiter\Storage\CacheStorage;
  * deploy. The window state lives in the shared app cache and only stores the hit count, so a
  * changed limit applies to the current window immediately.
  *
- * Three buckets (2026-11-30, tightened before AI wording goes live on prod):
- *   - REQUESTS:    every advice request one owner makes, cached replies included.
- *   - CALLS:       paid provider calls one owner makes (cache misses only).
- *   - GLOBAL:      paid provider calls across ALL owners, one shared key; the spend ceiling.
+ * ONE bucket is still in use (2026-12-01): GLOBAL, paid provider calls across ALL owners under
+ * one shared key, the spend ceiling. The per-owner limit moved out of the cache into the
+ * database (`pa_advice_usage`, PaAdviceUsageRepository), where it is held against the account
+ * and follows the UTC calendar day. REQUESTS and CALLS are the names of the retired per-owner
+ * buckets, kept only so any window still in the cache can be named.
  *
  * A fixed one-day window per key. 0 is handled by the caller (AI wording off), never here.
  */
