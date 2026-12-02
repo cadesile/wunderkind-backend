@@ -69,45 +69,7 @@ final class FacilityConfigBuilder
             $levelBySlug[$facility->getFacilitySlug()] = $facility->getLevel();
         }
 
-        // FacilityTemplate levels run 1-5; every StadiumConfig level field runs
-        // 1-10, so each level is doubled, with a floor of 1 so an unbuilt stand
-        // still renders rather than vanishing.
-        //
-        // The stands always ran 1-10. The shop/museum/car park ran 1-5 in the v1
-        // sprite and were passed through raw; v2 redrew all three for 10 levels
-        // with size proportional to sqrt(cost), so an un-doubled level 5 shop
-        // would now draw at roughly half the size it used to.
-        // Clamped as well as doubled now — see spriteLevel()'s own note on why a
-        // raw doubling could hand the renderer a level past the end of its table.
-        $spriteLevel = static fn (string $slug): int => self::spriteLevel($levelBySlug[$slug] ?? 0);
-        $isBuilt     = static fn (string $slug): bool => ($levelBySlug[$slug] ?? 0) > 0;
-
-        $config = [
-            'north' => $spriteLevel('north_stand'),
-            'east'  => $spriteLevel('east_stand'),
-            'south' => $spriteLevel('south_stand'),
-            'west'  => $spriteLevel('west_stand'),
-            'shopLevel'     => $spriteLevel('club_shop'),
-            'museumLevel'   => $spriteLevel('museum'),
-            'carparkLevel'  => $spriteLevel('car_park'),
-            // The levels are floored at 1 above so the renderer never indexes a
-            // size table out of range, which is exactly why these booleans have
-            // to carry "not built at all" on their own.
-            'shop'          => $isBuilt('club_shop'),
-            'museum'        => $isBuilt('museum'),
-            'carpark'       => $isBuilt('car_park'),
-        ];
-
-        $kit = $club->getHomeKitConfig() ?? [];
-        // shade() indexes a 7-char #rrggbb directly, so a 3-digit shorthand or a
-        // named colour would render as garbage — leave the default in that case.
-        // (homeKitConfig is client-supplied verbatim and never validated server-side.)
-        if (self::isHexColor($kit['primary'] ?? null)) {
-            $config['seat'] = $kit['primary'];
-        }
-        if (self::isHexColor($kit['secondary'] ?? null)) {
-            $config['roof'] = $kit['secondary'];
-        }
+        $config = self::stadiumFromLevels($levelBySlug, $club->getHomeKitConfig());
 
         $homeResult = null;
         foreach ($recentResults as $result) {
@@ -126,6 +88,63 @@ final class FacilityConfigBuilder
         }
 
         $config['surrounds'] = self::surroundsFor($club);
+
+        return $config;
+    }
+
+    /**
+     * The stand, shop, museum and car park part of the stadium config, from a slug => template
+     * level map (1-5) and a home kit. Shared by buildStadium() and by clubs that hold their
+     * levels as a plain map rather than as ClubFacility rows: NPC clubs on the homepage's
+     * country panel (CountryClubShowcaseService). No scoreboard or surrounds here; the caller
+     * decides those.
+     *
+     * @param array<string, int>  $levelBySlug
+     * @param array<string, mixed>|null $homeKit
+     *
+     * @return array<string, int|bool|string>
+     */
+    public static function stadiumFromLevels(array $levelBySlug, ?array $homeKit): array
+    {
+        // FacilityTemplate levels run 1-5; every StadiumConfig level field runs
+        // 1-10, so each level is doubled, with a floor of 1 so an unbuilt stand
+        // still renders rather than vanishing.
+        //
+        // The stands always ran 1-10. The shop/museum/car park ran 1-5 in the v1
+        // sprite and were passed through raw; v2 redrew all three for 10 levels
+        // with size proportional to sqrt(cost), so an un-doubled level 5 shop
+        // would now draw at roughly half the size it used to.
+        // Clamped as well as doubled now — see spriteLevel()'s own note on why a
+        // raw doubling could hand the renderer a level past the end of its table.
+        $spriteLevel = static fn (string $slug): int => self::spriteLevel((int) ($levelBySlug[$slug] ?? 0));
+        $isBuilt     = static fn (string $slug): bool => (int) ($levelBySlug[$slug] ?? 0) > 0;
+
+        $config = [
+            'north' => $spriteLevel('north_stand'),
+            'east'  => $spriteLevel('east_stand'),
+            'south' => $spriteLevel('south_stand'),
+            'west'  => $spriteLevel('west_stand'),
+            'shopLevel'     => $spriteLevel('club_shop'),
+            'museumLevel'   => $spriteLevel('museum'),
+            'carparkLevel'  => $spriteLevel('car_park'),
+            // The levels are floored at 1 above so the renderer never indexes a
+            // size table out of range, which is exactly why these booleans have
+            // to carry "not built at all" on their own.
+            'shop'          => $isBuilt('club_shop'),
+            'museum'        => $isBuilt('museum'),
+            'carpark'       => $isBuilt('car_park'),
+        ];
+
+        $kit = $homeKit ?? [];
+        // shade() indexes a 7-char #rrggbb directly, so a 3-digit shorthand or a
+        // named colour would render as garbage — leave the default in that case.
+        // (homeKitConfig is client-supplied verbatim and never validated server-side.)
+        if (self::isHexColor($kit['primary'] ?? null)) {
+            $config['seat'] = $kit['primary'];
+        }
+        if (self::isHexColor($kit['secondary'] ?? null)) {
+            $config['roof'] = $kit['secondary'];
+        }
 
         return $config;
     }
@@ -157,8 +176,12 @@ final class FacilityConfigBuilder
      */
     public static function surroundsFor(Club $club): string
     {
-        $tier = $club->getCurrentLeague()?->getTier();
+        return self::surroundsForTier($club->getCurrentLeague()?->getTier());
+    }
 
+    /** surroundsFor() by league tier alone, for clubs that are not a Club entity (NPC clubs). */
+    public static function surroundsForTier(?int $tier): string
+    {
         return match (true) {
             $tier === null      => 'parkland',
             $tier <= 2          => 'city',

@@ -21,6 +21,15 @@
    (.pmap-pop--left) and downwards for ones in the top third (.pmap-pop--down), so it stays on
    the map. Long lists scroll inside it. On phones it becomes a sheet at the screen's bottom.
 
+   COUNTRY PANEL (#leagues, Courtney, 2026-12-02, thread "Merge league pyramid into homepage
+   map"): the former League System section now lives here. Pick a lit country (on the map or
+   by its chip) and the panel below shows THAT country's pyramid and what each tier pays
+   (world.tiersByCountry, so a 4-tier Scotland draws 4 bars), beside a random NPC club from it
+   (countryClubs: badge, home kit, stadium, a few per country re-sampled each request, with an
+   "Another club" button). England is selected first when it is live, else the first live
+   country with leagues. Every country's panel is server-rendered and all but one are hidden,
+   so switching is instant and the page works without JS (England only).
+
    DATA is plotMap (10-minute cache): owner in-game names ('Anonymous' when unset), club and
    town names only, spoof accounts left out. An empty map still renders, with a "be the first"
    line, because the section explains plot ownership as much as it lists it.
@@ -29,6 +38,10 @@
 {% set ownedCodes = owned|map(c => c.countryCode) %}
 {% set live = liveCountries.countries ?? [] %}
 {% set grid = liveCountries.grid ?? { cols: 480, rows: 189 } %}
+{% set tiersByCountry = world.tiersByCountry ?? {} %}
+{% set pyramidLive = live|filter(c => (tiersByCountry[c.code] ?? []) is not empty) %}
+{% set pyramidCodes = pyramidLive|map(c => c.code) %}
+{% set defaultCode = 'EN' in pyramidCodes ? 'EN' : (pyramidCodes|first ?: null) %}
 <section class="pmap-section" id="plot-map" aria-labelledby="pmap-title">
     <div class="wrap">
         <div class="section-label">Owned ground</div>
@@ -47,11 +60,11 @@
                 {% if live is not empty or owned is not empty %}
                     <svg class="pmap-live" viewBox="0 0 {{ grid.cols }} {{ grid.rows }}" preserveAspectRatio="none" shape-rendering="crispEdges">
                         {% for c in live|filter(c => c.fill and c.code not in ownedCodes) %}
-                            <g class="pmap-live-country" aria-hidden="true"><title>{{ c.name }}, open to play</title><path class="pmap-live-fill" d="{{ c.fill }}"/><path class="pmap-live-edge" d="{{ c.edge }}"/></g>
+                            <g class="pmap-live-country{{ c.code in pyramidCodes ? ' is-pickable' }}{{ c.code == defaultCode ? ' is-selected' }}" data-code="{{ c.code }}" aria-hidden="true"><title>{{ c.name }}, open to play</title><path class="pmap-live-fill" d="{{ c.fill }}"/><path class="pmap-live-edge" d="{{ c.edge }}"/></g>
                         {% endfor %}
                         {% for c in owned %}
                             {% set shape = ownedShapes[c.countryCode] %}
-                            <g class="pmap-own" data-code="{{ c.countryCode }}" tabindex="0" role="button" aria-expanded="false" aria-controls="pmap-pop-{{ c.countryCode|lower }}" aria-label="{{ c.countryName }}: {{ c.plotCount }} owned {{ c.plotCount == 1 ? 'plot' : 'plots' }}"><path class="pmap-own-fill" d="{{ shape.fill }}"/><path class="pmap-own-edge" d="{{ shape.edge }}"/></g>
+                            <g class="pmap-own{{ c.countryCode == defaultCode ? ' is-selected' }}" data-code="{{ c.countryCode }}" tabindex="0" role="button" aria-expanded="false" aria-controls="pmap-pop-{{ c.countryCode|lower }}" aria-label="{{ c.countryName }}: {{ c.plotCount }} owned {{ c.plotCount == 1 ? 'plot' : 'plots' }}"><path class="pmap-own-fill" d="{{ shape.fill }}"/><path class="pmap-own-edge" d="{{ shape.edge }}"/></g>
                         {% endfor %}
                     </svg>
                 {% endif %}
@@ -85,11 +98,21 @@
                     {% endif %}
                     {% if live is not empty %}
                     <h3 class="pmap-live-title pixel"><span class="pmap-live-key" aria-hidden="true"></span>OPEN TO PLAY // {{ live|length }} {{ live|length == 1 ? 'COUNTRY' : 'COUNTRIES' }}</h3>
+                    {% if pyramidLive is not empty %}<p class="pmap-pick-hint">Pick a country to see its league pyramid and clubs.</p>{% endif %}
                     <ul class="pmap-live-chips">
                         {% for c in live %}
-                            <li class="pmap-live-chip">
-                                <img class="pmap-flag" src="/assets/flags/{{ c.flag }}.svg" width="24" height="17" alt="" loading="lazy">
-                                <span>{{ c.name }}</span>
+                            <li>
+                                {% if c.code in pyramidCodes %}
+                                    <button type="button" class="pmap-live-chip is-pickable{{ c.code == defaultCode ? ' is-selected' }}" data-code="{{ c.code }}" aria-controls="lg-country-{{ c.code|lower }}" aria-pressed="{{ c.code == defaultCode ? 'true' : 'false' }}">
+                                        <img class="pmap-flag" src="/assets/flags/{{ c.flag }}.svg" width="24" height="17" alt="" loading="lazy">
+                                        <span>{{ c.name }}</span>
+                                    </button>
+                                {% else %}
+                                    <span class="pmap-live-chip">
+                                        <img class="pmap-flag" src="/assets/flags/{{ c.flag }}.svg" width="24" height="17" alt="" loading="lazy">
+                                        <span>{{ c.name }}</span>
+                                    </span>
+                                {% endif %}
                             </li>
                         {% endfor %}
                     </ul>
@@ -98,5 +121,9 @@
             {% endif %}
             <p class="pmap-credit">Map data: Natural Earth.</p>
         </div>
+
+        {% if pyramidLive is not empty %}
+            {% include 'landing/sections/_country_league.html.twig' with { countries: pyramidLive, tiersByCountry: tiersByCountry, defaultCode: defaultCode, countryClubs: countryClubs ?? {} } only %}
+        {% endif %}
     </div>
 </section>
