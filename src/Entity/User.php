@@ -72,6 +72,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $appearance = null;
 
+    /**
+     * The owner's default currency (ISO 4217, a `Currency.code`), set via POST /api/owner-avatar
+     * (Courtney, 2026-12-01). The app's hub draws owner-level money in it; each save draws in its
+     * club's country's currency. DISPLAY ONLY: every amount stays GBP pence. Null = GBP.
+     */
+    #[ORM\Column(length: 3, nullable: true)]
+    private ?string $defaultCurrency = null;
+
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $isVerified = false;
 
@@ -227,6 +235,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getAppearance(): ?array { return $this->appearance; }
     public function setAppearance(?array $appearance): void { $this->appearance = $appearance; }
+
+    public function getDefaultCurrency(): ?string { return $this->defaultCurrency; }
+    public function setDefaultCurrency(?string $code): void
+    {
+        $code = $code === null ? null : strtoupper(trim($code));
+        $this->defaultCurrency = $code === '' ? null : $code;
+    }
 
     public function isVerified(): bool { return $this->isVerified; }
     public function setIsVerified(bool $isVerified): void { $this->isVerified = $isVerified; }

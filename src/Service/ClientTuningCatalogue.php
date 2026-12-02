@@ -22,7 +22,8 @@ namespace App\Service;
  * ⚠️ **Every default must equal the app's `DEFAULT_GAME_CONFIG`.** They were generated from it
  * on 2026-11-25, so serving them changes nothing in game until an admin moves a dial.
  *
- * Types: `int`, `float`, `bool`, `json` (an array or object, edited as JSON in the admin).
+ * Types: `int`, `float`, `bool`, `json` (an array or object, edited as JSON in the admin),
+ * `choice` (one of the key's `options` strings, edited as a select).
  */
 final class ClientTuningCatalogue
 {
@@ -84,6 +85,9 @@ final class ClientTuningCatalogue
         'staffSeverancePercent' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 50, 'label' => 'STAFF SEVERANCE PERCENT', 'help' => '% of remaining contract value paid as severance on early release.'],
         'staffBuyoutCompensationPercent' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 100, 'label' => 'STAFF BUYOUT COMPENSATION PERCENT', 'help' => '% of remaining contract value paid to an NPC club as compensation when their staff is poached (Office > Hire).'],
         'npcStaffDefaultContractWeeks' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 104, 'label' => 'NPC STAFF DEFAULT CONTRACT WEEKS', 'help' => 'Default contract length (weeks) synthesized for NPC pyramid staff, since the backend worldpack doesn\'t send salary/contract data for them yet.'],
+        'clubSaleMinSeasons' => ['group' => 'economy', 'type' => 'int', 'default' => 0, 'label' => 'CLUB SALE MIN SEASONS', 'help' => 'Completed seasons a club must have before its owner may sell it (Office > Club and the hub LOCATIONS card show SELL CLUB only from then). 0 = any club can be sold.'],
+        'clubSaleValueDecreasePercent' => ['group' => 'economy', 'type' => 'int', 'default' => 30, 'label' => 'CLUB SALE VALUE DECREASE PERCENT', 'help' => 'Taken off the club value when an owner sells their club, so a rushed sale is no easy profit (Courtney, 2026-12-01). The plot (land) value is never decreased: price = land + (club value - land) x (100 - this)%, never below the land. Clubs at or above CLUB SALE FULL VALUE REPUTATION are paid the full club value. 0 = no decrease.'],
+        'clubSaleFullValueReputation' => ['group' => 'economy', 'type' => 'choice', 'options' => ['local', 'regional', 'national', 'elite'], 'default' => 'elite', 'label' => 'CLUB SALE FULL VALUE REPUTATION', 'help' => 'Club reputation tier from which a sold club is paid its full value, with no CLUB SALE VALUE DECREASE PERCENT (local, regional, national or elite; club reputation 15+ is regional, 40+ national, 75+ elite).'],
         'pyramidTaxPercent' => ['group' => 'economy', 'type' => 'float', 'default' => 20, 'label' => 'PYRAMID TAX PERCENT', 'help' => 'Percentage of season profit taken from every club (AMP + NPC) that ended the season in profit, pooled and redistributed evenly across every club in the pyramid at season end.'],
         'investorPremiumSmallMin' => ['group' => 'economy', 'type' => 'float', 'default' => 1.0, 'label' => 'INVESTOR PREMIUM SMALL MIN', 'help' => 'Lowest multiplier a small investor pays over the value of the stake they take. An offer = stake % x club value x a multiplier drawn between the small min and max, spread over the 3-season contract (e.g. 10% of a 10M club is 1M; at 1.0-1.2 a small investor offers 1M-1.2M). Size also scales the yearly performance bonus.'],
         'investorPremiumSmallMax' => ['group' => 'economy', 'type' => 'float', 'default' => 1.2, 'label' => 'INVESTOR PREMIUM SMALL MAX', 'help' => 'Highest multiplier a small investor pays over the value of the stake they take. An offer = stake % x club value x a multiplier drawn between the small min and max, spread over the 3-season contract (e.g. 10% of a 10M club is 1M; at 1.0-1.2 a small investor offers 1M-1.2M). Size also scales the yearly performance bonus.'],
@@ -151,6 +155,8 @@ final class ClientTuningCatalogue
         'gametimePromiseBrokenRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -25, 'label' => 'GAMETIME PROMISE BROKEN RELATIONSHIP DELTA', 'help' => 'Relationship delta with manager when promise broken.'],
         'gametimePromiseKeptRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 15, 'label' => 'GAMETIME PROMISE KEPT RELATIONSHIP DELTA', 'help' => 'Bond delta with manager when promise is kept.'],
         'gametimePromiseGrantMotivationDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 10, 'label' => 'GAMETIME PROMISE GRANT MOTIVATION DELTA', 'help' => 'Superseded by playerPromiseGrantMotivationMin/Max, which apply to every promise made to a player.'],
+        'fmRequestAcceptedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 3, 'label' => 'FM REQUEST ACCEPTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM (duty "Handle upgrade requests") acts on a facility upgrade request or condition complaint from the manager or the squad.'],
+        'fmRequestRejectedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -3, 'label' => 'FM REQUEST REJECTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM has to turn such a request down because the Facility Manager pot cannot cover it.'],
         'staffOverrideMoralePenalty' => ['group' => 'relationships', 'type' => 'int', 'default' => -10, 'label' => 'STAFF OVERRIDE MORALE PENALTY', 'help' => 'Morale applied to every staff member when the manager renews a contract the DOF advised against.'],
     ];
 
@@ -172,15 +178,18 @@ final class ClientTuningCatalogue
     {
         $out = self::defaults();
         foreach ($stored as $key => $value) {
-            if (isset(self::KEYS[$key]) && self::fits(self::KEYS[$key]['type'], $value)) {
+            if (isset(self::KEYS[$key]) && self::fits(self::KEYS[$key]['type'], $value, $key)) {
                 $out[$key] = $value;
             }
         }
         return $out;
     }
 
-    public static function fits(string $type, mixed $value): bool
+    public static function fits(string $type, mixed $value, ?string $key = null): bool
     {
+        if ($type === 'choice') {
+            return is_string($value) && $key !== null && in_array($value, self::KEYS[$key]['options'] ?? [], true);
+        }
         return match ($type) {
             'int'   => is_int($value),
             'float' => is_int($value) || is_float($value),
@@ -206,6 +215,9 @@ final class ClientTuningCatalogue
             return [true, in_array($raw, ['1', 1, true, 'true', 'on'], true)];
         }
         $raw = is_string($raw) ? trim($raw) : $raw;
+        if ($type === 'choice') {
+            return is_string($raw) && in_array($raw, self::KEYS[$key]['options'] ?? [], true) ? [true, $raw] : [false, null];
+        }
         if ($type === 'int') {
             return filter_var($raw, FILTER_VALIDATE_INT) !== false ? [true, (int) $raw] : [false, null];
         }

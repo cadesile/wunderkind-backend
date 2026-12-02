@@ -62,6 +62,7 @@ final class ClubSaleService
         private readonly ClubScrubService      $scrubService,
         private readonly UserLedgerService     $ledgerService,
         private readonly OwnerSpotlightService $ownerSpotlight,
+        private readonly PlayerClubNpcConversionService $npcConversion,
         private readonly EntityManagerInterface $em,
         private readonly LoggerInterface       $logger,
     ) {}
@@ -135,6 +136,14 @@ final class ClubSaleService
         $counts = $club !== null
             ? $this->scrubService->scrub($club)
             : ['club' => 0, 'note_already_absent' => 1];
+
+        // STEP 2b — a sale the PLAYER made from the app (POST /api/club/sell): the club joins the
+        // NPC club list in place of an NPC club in its division, seated on the plot the scrub
+        // just released. After the scrub so the plot is free; idempotent on the sale id, so the
+        // crash-between-steps retry above re-runs it safely.
+        if (PlayerClubNpcConversionService::isPlayerSale($sale)) {
+            $counts = array_merge($counts, $this->npcConversion->apply($sale));
+        }
 
         // STEP 3 — the receipt.
         $sale->markCompleted($counts);
