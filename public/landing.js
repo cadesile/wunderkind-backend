@@ -2309,3 +2309,102 @@ var Scenes = (function () {
         if (e.key === 'Escape') closeAll(null);
     });
 }());
+
+/* Country panel under the plot map (#leagues, Courtney, 2026-12-02): picking a lit country
+   on the map, or its chip under it, shows that country's pyramid and a rival NPC club.
+   Every country's block is server-rendered; this only swaps `hidden`, marks the picked
+   country on the map and chips, and draws the club card (badge, home kit, stadium) from
+   its data-clubs list, stepping to the next club on "Another club". Gold (owned) countries
+   still open their owner overlay from the handler above; a click on one also picks it. */
+(function () {
+    var panel = document.getElementById('leagues');
+    var section = document.getElementById('plot-map');
+    if (!panel || !section || !panel.querySelector('.lg-country')) return;
+
+    function block(code) { return panel.querySelector('.lg-country[data-code="' + code + '"]'); }
+
+    function mergedKit(club) {
+        var cfg = {};
+        var home = (club.badge && club.badge.home) || {};
+        var badge = (club.badge && club.badge.badge) || {};
+        var key;
+        for (key in home) if (Object.prototype.hasOwnProperty.call(home, key)) cfg[key] = home[key];
+        for (key in badge) if (Object.prototype.hasOwnProperty.call(badge, key)) cfg[key] = badge[key];
+        return cfg;
+    }
+
+    function drawClub(card, index) {
+        var clubs = jsonAttr(card, 'data-clubs', []);
+        if (!clubs.length) return;
+        var i = ((index % clubs.length) + clubs.length) % clubs.length;
+        var club = clubs[i];
+        card.setAttribute('data-index', String(i));
+
+        card.querySelector('.lg-club-name').textContent = club.name;
+        card.querySelector('.lg-club-league').textContent = 'T' + club.tier + (club.league ? ' · ' + club.league : '');
+        card.querySelector('.lg-club-ground').textContent = club.stadiumName || '';
+
+        if (typeof composeKitSvg === 'function') {
+            var cfg = mergedKit(club);
+            card.querySelector('.lg-club-badge').innerHTML = composeKitSvg(cfg, 'badge', null, 4);
+            card.querySelector('.lg-club-kit').innerHTML = composeKitSvg(cfg, 'kit', 'full', 3);
+        }
+        var slot = card.querySelector('.lg-club-stadium-slot');
+        if (slot && typeof composeStadiumSvg === 'function' && club.stadium) {
+            slot.innerHTML = composeStadiumSvg(club.stadium, { rotation: 0, time: 'day' }, 2);
+        }
+
+        // Highlight the club's division in this country's ladder.
+        var country = card.closest('.lg-country');
+        if (country) {
+            country.querySelectorAll('.ladder-row').forEach(function (row) {
+                row.classList.toggle('is-club', row.getAttribute('data-tier') === String(club.tier));
+            });
+        }
+    }
+
+    function ensureDrawn(code) {
+        var b = block(code);
+        var card = b && b.querySelector('.lg-club');
+        if (card && !card.hasAttribute('data-index')) drawClub(card, 0);
+    }
+
+    function select(code) {
+        var b = block(code);
+        if (!b) return false;
+        panel.querySelectorAll('.lg-country').forEach(function (el) { el.hidden = el !== b; });
+        section.querySelectorAll('.pmap-live-chip.is-pickable').forEach(function (chip) {
+            var on = chip.getAttribute('data-code') === code;
+            chip.classList.toggle('is-selected', on);
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        section.querySelectorAll('.pmap-live-country, .pmap-own').forEach(function (g) {
+            g.classList.toggle('is-selected', g.getAttribute('data-code') === code);
+        });
+        ensureDrawn(code);
+        return true;
+    }
+
+    section.addEventListener('click', function (e) {
+        var chip = e.target.closest('.pmap-live-chip.is-pickable');
+        if (chip) {
+            select(chip.getAttribute('data-code'));
+            return;
+        }
+        if (e.target.closest('.pmap-pop')) return;
+        var g = e.target.closest('.pmap-live-country.is-pickable, .pmap-own');
+        if (g) select(g.getAttribute('data-code'));
+    });
+
+    panel.addEventListener('click', function (e) {
+        var next = e.target.closest('.lg-club-next');
+        if (!next) return;
+        var card = next.closest('.lg-club');
+        drawClub(card, parseInt(card.getAttribute('data-index') || '0', 10) + 1);
+    });
+
+    var initial = panel.querySelector('.lg-country:not([hidden])');
+    if (initial) {
+        mountWhenVisible(initial, function () { ensureDrawn(initial.getAttribute('data-code')); });
+    }
+}());
