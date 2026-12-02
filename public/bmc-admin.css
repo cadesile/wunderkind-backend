@@ -187,6 +187,7 @@ input:focus-visible + .bmc-tile { outline: 2px solid var(--wk-accent); outline-o
 .bmc-sub { font: var(--text-data); color: var(--wk-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tone-dim { color: var(--wk-text-dim); } .tone-positive { color: var(--wk-positive); } .tone-warning { color: var(--wk-warning); } .tone-danger { color: var(--wk-danger); } .tone-accent { color: var(--wk-accent); }
 .bmc-sprite { width: 30px; height: 32px; display: block; flex-shrink: 0; background: center / 100% 100% no-repeat; image-rendering: pixelated; }
+.bmc-sprite.bmc-sponsor-logo { width: 40px; height: 40px; }
 .bmc-sprites { display: flex; align-items: center; gap: 4px; }
 .bmc-flag { width: 20px; height: 15px; display: block; flex-shrink: 0; border: 1px solid var(--wk-stroke); background: center / cover no-repeat; }
 .bmc-badge { display: inline-flex; padding: 3px 6px; border: 2px solid var(--wk-stroke); font: var(--text-label); letter-spacing: .5px; text-transform: uppercase; background: var(--wk-panel-raised); color: var(--wk-text); white-space: nowrap; }

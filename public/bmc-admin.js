@@ -42,11 +42,12 @@
     }
 
     // Sponsor logos: <span class="bmc-sprite" data-sponsor-logo='{…logo config…}'>,
-    // drawn the same way by the sponsor16 compositor (16×16 sprite px at 2×).
+    // drawn the same way by the sponsor16 compositor (20×20 sprite px at 2×: the smallest grid
+    // that keeps the initials; 16×16 drew the bare mark).
     if (typeof window.composeSponsorLogoSvg === 'function') {
         $$('[data-sponsor-logo]').forEach(function (el) {
             try {
-                var svg = window.composeSponsorLogoSvg(JSON.parse(el.getAttribute('data-sponsor-logo')), 16, 16, 2, {});
+                var svg = window.composeSponsorLogoSvg(JSON.parse(el.getAttribute('data-sponsor-logo')), 20, 20, 2, {});
                 el.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
             } catch (e) { /* leave the empty slot */ }
         });

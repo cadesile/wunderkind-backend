@@ -73,6 +73,9 @@ class SponsorLogoFactoryTest extends TestCase
         self::assertSame('PB', SponsorLogoFactory::initialsFrom('Pellow & Sons Builders'));
         self::assertSame('NMT', SponsorLogoFactory::initialsFrom('Northgate Motor Trading Company'));
         self::assertSame('', SponsorLogoFactory::initialsFrom('The Group Ltd'));
+        // An apostrophe joins its word: "Mick's" is one word, not MICK + S.
+        self::assertSame('MP', SponsorLogoFactory::initialsFrom("Mick's Plastering"));
+        self::assertSame('OB', SponsorLogoFactory::initialsFrom("O\u{2019}Brien Builders"));
     }
 
     public function testSponsorWithoutAStoredLogoSendsItsGeneratedOne(): void

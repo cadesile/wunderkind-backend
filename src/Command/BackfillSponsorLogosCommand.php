@@ -59,9 +59,41 @@ final class BackfillSponsorLogosCommand extends Command
         }
         $this->em->flush();
         $this->em->clear();
-
         $io->success(sprintf('%d sponsor logo(s) %s.', $n, $force ? 'regenerated' : 'backfilled'));
 
+        // 2026-12-02: the initials rule stopped splitting words at apostrophes ("Mick's Plastering"
+        // was MSP, now MP). Re-letter stored logos still carrying the old rule's initials; anything
+        // else was typed in the admin and is left alone. Idempotent, so it can stay in deploys.
+        $fixed = 0;
+        $qb = $this->em->createQueryBuilder()->select('s')->from(Sponsor::class, 's')->where('s.logo IS NOT NULL');
+        foreach ($qb->getQuery()->toIterable() as $sponsor) {
+            /** @var Sponsor $sponsor */
+            $logo = $sponsor->getLogo();
+            $old  = self::legacyInitials($sponsor->getCompany());
+            $new  = SponsorLogoFactory::initialsFrom($sponsor->getCompany());
+            if ($logo !== null && $old !== $new && ($logo['initials'] ?? null) === $old) {
+                $sponsor->setLogo(['initials' => $new] + $logo);
+                if (++$fixed % self::BATCH_SIZE === 0) {
+                    $this->em->flush();
+                    $this->em->clear();
+                }
+            }
+        }
+        $this->em->flush();
+        $this->em->clear();
+        if ($fixed > 0) {
+            $io->success(sprintf('%d sponsor logo(s) re-lettered (apostrophe rule).', $fixed));
+        }
+
         return Command::SUCCESS;
+    }
+
+    /** SponsorLogoFactory::initialsFrom() before 2026-12-02, which split words at apostrophes. */
+    private static function legacyInitials(string $company): string
+    {
+        $words = preg_split('/[^A-Z0-9]+/', strtoupper($company), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = array_values(array_filter($words, static fn (string $w): bool => !in_array($w, SponsorLogoFactory::STOP_WORDS, true)));
+
+        return substr(implode('', array_map(static fn (string $w): string => $w[0], array_slice($words, 0, 3))), 0, 3);
     }
 }
