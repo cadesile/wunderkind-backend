@@ -84,7 +84,7 @@
                       data-kit="{{ c.img|json_encode|e('html_attr') }}"></span>
             {% endif %}
             {% if c.logo is defined and c.logo %}
-                <span class="bmc-sprite" role="img" aria-label="{{ c.text|default('') }} logo"
+                <span class="bmc-sprite bmc-sponsor-logo" role="img" aria-label="{{ c.text|default('') }} logo"
                       data-sponsor-logo="{{ c.logo|json_encode|e('html_attr') }}"></span>
             {% endif %}
             {% if c.flag is defined and c.flag %}

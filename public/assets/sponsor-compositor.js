@@ -3,7 +3,7 @@
 // Regenerate:  bash scripts/build-sponsor-compositor.sh
 //
 // Source:      wunderkind-app/src/components/sponsor-sprite/sponsor16.ts
-// Source sha:  b53a3b3b0f3d6f63
+// Source sha:  8c937f9539dc68ae
 //
 // Everything below is that file passed through esbuild (type-stripping only)
 // plus scripts/sponsor-compositor/entry.ts. The build verifies the source
@@ -455,7 +455,7 @@
   }
   var STOP_WORDS = ["THE", "AND", "OF", "LTD", "LIMITED", "PLC", "GROUP", "CO", "INC", "LLC", "SONS"];
   function initialsFromCompany(company) {
-    const words = (company || "").toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w && !STOP_WORDS.includes(w));
+    const words = (company || "").replace(/['\u2019]/g, "").toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w && !STOP_WORDS.includes(w));
     return sanitiseInitials(words.slice(0, 3).map((w) => w[0]).join(""));
   }
   function sponsorLogoFromSeed(seed, company = "") {

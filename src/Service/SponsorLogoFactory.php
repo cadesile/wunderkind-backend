@@ -34,7 +34,7 @@ final class SponsorLogoFactory
         'initials' => '',
     ];
 
-    private const STOP_WORDS = ['THE', 'AND', 'OF', 'LTD', 'LIMITED', 'PLC', 'GROUP', 'CO', 'INC', 'LLC', 'SONS'];
+    public const STOP_WORDS = ['THE', 'AND', 'OF', 'LTD', 'LIMITED', 'PLC', 'GROUP', 'CO', 'INC', 'LLC', 'SONS'];
 
     /**
      * Seed = the sponsor's id. Draw order — mark, fill, accent, colour — is part of the contract.
@@ -57,7 +57,8 @@ final class SponsorLogoFactory
     /** "Pellow & Sons Builders" → "PB". Port of sponsor16's initialsFromCompany(). */
     public static function initialsFrom(string $company): string
     {
-        $words = preg_split('/[^A-Z0-9]+/', strtoupper($company), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Apostrophes join their word ("Mick's" is one word, not MICK + S), as in sponsor16.ts.
+        $words = preg_split('/[^A-Z0-9]+/', strtoupper(str_replace(["'", "\u{2019}"], '', $company)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $words = array_values(array_filter($words, static fn (string $w): bool => !in_array($w, self::STOP_WORDS, true)));
 
         return self::sanitiseInitials(implode('', array_map(static fn (string $w): string => $w[0], array_slice($words, 0, 3))));
