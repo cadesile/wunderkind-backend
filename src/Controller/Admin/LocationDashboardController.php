@@ -67,6 +67,7 @@ class LocationDashboardController extends AbstractController
         private readonly \App\Service\NpcClubGenerationService $npcClubGeneration,
         private readonly \App\Service\WorldPack\WorldPackGenerationOrchestrator $worldPackOrchestrator,
         private readonly \App\Repository\LeagueRepository $leagueRepository,
+        private readonly \App\Service\Location\LocationDeletionService $locationDeletion,
     ) {}
 
     #[Route('/admin/locations/dashboard', name: 'admin_locations_dashboard', methods: ['GET'])]
@@ -90,7 +91,15 @@ class LocationDashboardController extends AbstractController
             ? $this->npcClubGeneration->rebuildFromEconomy($selected, dryRun: true)
             : null;
 
+        // DELETE ALL TOWNS confirm step (Courtney, 2026-12-02): a dry run, only when asked for.
+        $wantsTownsPreview = $request->query->get('deleteTownsPreview')
+            ?? ($request->query->all('routeParams')['deleteTownsPreview'] ?? null);
+        $deleteTownsPreview = $selected !== null && $wantsTownsPreview !== null
+            ? $this->locationDeletion->previewDeleteAllTowns($selected)
+            : null;
+
         return $this->render('admin/location_dashboard.html.twig', [
+            'deleteTownsPreview' => $deleteTownsPreview,
             'countries'    => $countries,
             'plots'        => $plots,
             'selected'     => $selected,
@@ -728,6 +737,54 @@ class LocationDashboardController extends AbstractController
             'count'   => $result['added'],
             'message' => sprintf('+%d %s for %s.', $result['added'], $label, $profile->getName()),
         ]);
+    }
+
+    /**
+     * Delete every town in a country that no player holds, so the list can be rebuilt
+     * (Courtney, 2026-12-02). Reached only from the dashboard's preview, which lists what
+     * will be kept and why; the country code must be typed to confirm. Rules live in
+     * LocationDeletionService::deleteAllTowns().
+     */
+    #[Route('/admin/locations/dashboard/delete-all-towns', name: 'admin_locations_delete_all_towns', methods: ['POST'])]
+    public function deleteAllTowns(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_delete_all_towns_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token. Nothing was deleted.');
+
+            return $this->backToScreen($code);
+        }
+
+        if ($this->countryProfileRepository->findByCode($code) === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        if (strtoupper(trim((string) $request->request->get('confirmCode', ''))) !== $code) {
+            $this->addFlash('warning', sprintf('Type %s to confirm. Nothing was deleted.', $code));
+
+            return $this->redirect($this->generateUrl('admin', [
+                'routeName'   => 'admin_locations_dashboard',
+                'routeParams' => ['country' => $code, 'deleteTownsPreview' => 1],
+            ]));
+        }
+
+        $result = $this->locationDeletion->deleteAllTowns($code);
+
+        $this->addFlash($result['deleted'] > 0 ? 'success' : 'info', sprintf(
+            '%s: %d town(s) deleted, with their unclaimed plots.%s',
+            $code,
+            $result['deleted'],
+            $result['blocked'] === [] ? '' : sprintf(' %d kept because a player holds them.', \count($result['blocked'])),
+        ));
+
+        foreach ($result['blocked'] as $town => $why) {
+            $this->addFlash('warning', sprintf('Kept %s: %s.', $town, $why));
+        }
+
+        return $this->backToScreen($code);
     }
 
     /** Put a country back on the shipped name pools. */

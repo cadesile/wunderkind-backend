@@ -117,11 +117,54 @@
                             <span>TOWNS · {{ row.total|number_format }}</span>
                         </a>
                         <a class="bmc-btn bmc-btn--teal" href="{{ path('admin', {routeName: 'admin_location_enrichment', routeParams: {country: selected}}) }}"><span>ENRICHMENT</span></a>
+                        {% if profile and row.total > 0 %}
+                            <a class="bmc-btn bmc-btn--red" href="{{ path('admin', {routeName: 'admin_locations_dashboard', routeParams: {country: selected, deleteTownsPreview: 1}}) }}#delete-all-towns"
+                               title="Delete every town in {{ row.name }} so the list can be rebuilt. Shows what will happen first."><span>DELETE ALL TOWNS…</span></a>
+                        {% endif %}
                         {% if profile %}
                             <a class="bmc-btn" href="{{ ea_url().setController('App\\Controller\\Admin\\CountryProfileCrudController').setAction('edit').setEntityId(selected).generateUrl() }}"><span>EDIT COUNTRY</span></a>
                         {% endif %}
                     </div>
                 </div>
+
+                {# ── delete all towns: confirm step (Courtney, 2026-12-02) ── #}
+                {% if deleteTownsPreview is not null %}
+                    <div class="bmc-card__body" id="delete-all-towns" style="border-top:1px solid var(--bmc-line, #333)">
+                        <span class="bmc-card__title">DELETE ALL TOWNS: PREVIEW</span>
+                        <span class="bmc-data">
+                            <strong>{{ deleteTownsPreview.deletable|number_format }}</strong> of {{ deleteTownsPreview.total|number_format }} town(s)
+                            will be deleted, with their unclaimed plots, stadium estimates, rivals and enrichment history.
+                            {% if deleteTownsPreview.npcClubs > 0 %}
+                                <strong>{{ deleteTownsPreview.npcClubs }}</strong> NPC club(s) placed in them keep their names but lose their town and plot seat
+                                until they are rebuilt or re-seated.
+                            {% endif %}
+                            Towns a player holds (a claim, a home club or an open hold) are kept.
+                            Rebuild afterwards from Enrichment (suggest towns, then enrich).
+                        </span>
+                        {% if deleteTownsPreview.blocked is not empty %}
+                            <span class="bmc-lbl bmc-lbl--ink">KEPT ({{ deleteTownsPreview.blocked|length }})</span>
+                            <div class="bmc-rows bmc-rows--flush">
+                                {% for town, why in deleteTownsPreview.blocked %}
+                                    <div class="bmc-townrow"><span class="bmc-celltext">{{ town }}</span><span class="bmc-data">{{ why }}</span></div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if deleteTownsPreview.deletable > 0 %}
+                            <form method="post" action="{{ path('admin', {routeName: 'admin_locations_delete_all_towns'}) }}" class="bmc-row" style="gap:12px;align-items:center;flex-wrap:wrap">
+                                <input type="hidden" name="_token" value="{{ csrf_token('locations_delete_all_towns_' ~ selected) }}">
+                                <input type="hidden" name="country" value="{{ selected }}">
+                                <label class="bmc-lbl" style="flex-direction:row;gap:8px;align-items:center">
+                                    Type {{ selected }} to confirm
+                                    <input type="text" name="confirmCode" maxlength="2" required autocomplete="off" style="width:4em;text-transform:uppercase">
+                                </label>
+                                <button type="submit" class="bmc-btn bmc-btn--red"><span>DELETE {{ deleteTownsPreview.deletable|number_format }} TOWN(S)</span></button>
+                                <a class="bmc-btn" href="{{ path('admin', {routeName: 'admin_locations_dashboard', routeParams: {country: selected}}) }}"><span>CANCEL</span></a>
+                            </form>
+                        {% else %}
+                            <span class="bmc-data">Nothing can be deleted.</span>
+                        {% endif %}
+                    </div>
+                {% endif %}
             </section>
 
             {# ── economy ladder (Courtney, 2026-11-28) ───────────── #}
