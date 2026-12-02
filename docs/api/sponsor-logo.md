@@ -54,3 +54,13 @@ import SponsorLogo from '@/components/sponsor-sprite/SponsorLogo';
 ```
 
 Admin / landing: `window.composeSponsorLogoSvg(config, gridW, gridH, scale, { name, outline })`.
+
+## Sponsor lookup for old deals (2026-12-02)
+
+`GET /api/market/sponsors?ids=<uuid>,<uuid>` (ROLE_CLUB, at most 20 ids) returns
+`{ "sponsors": [{ "id", "company", "size", "logo" }] }` for the given sponsors, whether or not
+they are still in the market pool. Unknown or malformed ids are left out.
+
+The app saves a sponsor's name and logo on the deal when it is signed and reads them locally from
+then on. This endpoint exists only for the one-off boot backfill of deals signed before that
+(`src/engine/sponsorDealBackfill.ts` in the app). It is not polled.
