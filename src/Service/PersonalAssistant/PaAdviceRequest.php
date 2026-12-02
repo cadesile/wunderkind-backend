@@ -20,5 +20,7 @@ final readonly class PaAdviceRequest
         public string $locale,
         public array $context,
         public array $findings,
+        /** The wording the owner tapped, e.g. "Where should we invest next?" (2026-12-02). Null from older apps. */
+        public ?string $question = null,
     ) {}
 }

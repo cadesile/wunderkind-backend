@@ -1,0 +1,253 @@
+{% extends '@EasyAdmin/crud/edit.html.twig' %}
+
+{# PA edit form + "Test advice" panel (2026-12-02).                                           #}
+{# Overriding main (not the form) means the panel renders BELOW the real edit form, which stays #}
+{# untouched and still submits normally. The panel never saves anything: it posts JSON to      #}
+{# PersonalAssistantTestController and shows what PaAdviceTester returns.                      #}
+
+{% block main %}
+    {{ parent() }}
+
+    {% set pa = entity.instance %}
+    <div class="row g-3 mt-2" id="pa-advice-test"
+         data-url="{{ path('admin_personal_assistant_advice_test', {id: pa.id}) }}"
+         data-token="{{ csrf_token('pa_advice_test') }}"
+         data-slug="{{ pa.slug }}">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header py-2 d-flex align-items-center gap-2 flex-wrap">
+                    <i class="fa fa-flask text-muted" aria-hidden="true"></i>
+                    <span class="fw-semibold">Test advice</span>
+                    <span class="text-muted small">Runs a sample request through the live prompt builder and AI. It skips the reply cache and every daily cap, and saves nothing. Each run is a real, paid AI call.</span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-lg-5">
+                            <label class="form-label small fw-semibold mb-1" for="pa-test-preset">Question</label>
+                            <select class="form-select form-select-sm mb-1" id="pa-test-preset"></select>
+                            <div class="small text-muted mb-3" id="pa-test-question-note"></div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-7">
+                                    <label class="form-label small fw-semibold mb-1" for="pa-test-owner-name">Owner name</label>
+                                    <input type="text" class="form-control form-control-sm" id="pa-test-owner-name" value="Alex Taylor" maxlength="60">
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label small fw-semibold mb-1" for="pa-test-owner-gender">Owner gender</label>
+                                    <select class="form-select form-select-sm" id="pa-test-owner-gender">
+                                        <option value="">Not set</option>
+                                        <option value="male">Male</option>
+                                        <option value="female">Female</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="pa-test-use-form-prompt" checked>
+                                <label class="form-check-label small" for="pa-test-use-form-prompt">
+                                    Use the personality prompt as it is in the form above (unsaved edits included)
+                                </label>
+                            </div>
+
+                            <label class="form-label small fw-semibold mb-1" for="pa-test-payload">Sample payload (what the app sends)</label>
+                            <textarea class="form-control form-control-sm font-monospace" id="pa-test-payload" rows="18" spellcheck="false"></textarea>
+                            <div class="small text-muted mt-1">
+                                <code>personalityId</code> is always set to <code>{{ pa.slug }}</code>.
+                                Money facts are minor units (pence or cents) of <code>context.currency</code>.
+                                Fact values may only be numbers, true/false, dates or short lowercase tokens; anything else is dropped, as on the live endpoint.
+                                Known fact keys get a meaning line in the prompt's <code>&lt;fact_meanings&gt;</code> block.
+                            </div>
+
+                            <div class="d-flex gap-2 mt-3">
+                                <button type="button" class="btn btn-sm btn-primary" id="pa-test-run">
+                                    <i class="fa fa-play me-1" aria-hidden="true"></i>Run against the AI
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="pa-test-preview">
+                                    Preview prompt only
+                                </button>
+                                <button type="button" class="btn btn-sm btn-link" id="pa-test-reset">Reset sample</button>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-7">
+                            <div id="pa-test-empty" class="text-muted small">Pick a question and press Run. The reply, and the full prompt that was sent, show here.</div>
+                            <div id="pa-test-result" class="d-none">
+                                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                    <span class="badge" id="pa-test-status"></span>
+                                    <span class="small text-muted" id="pa-test-meta"></span>
+                                </div>
+                                <div class="alert alert-light border mb-2 d-none" id="pa-test-reply" style="white-space: pre-wrap"></div>
+                                <div class="alert alert-danger py-2 small mb-2 d-none" id="pa-test-error"></div>
+                                <ul class="small text-warning-emphasis mb-2 ps-3 d-none" id="pa-test-warnings"></ul>
+
+                                <details class="mb-2" open>
+                                    <summary class="small fw-semibold">System prompt</summary>
+                                    <pre class="small bg-body-tertiary border rounded p-2 mb-0" style="white-space: pre-wrap; max-height: 28rem; overflow: auto" id="pa-test-system"></pre>
+                                </details>
+                                <details class="mb-2" open>
+                                    <summary class="small fw-semibold">User message</summary>
+                                    <pre class="small bg-body-tertiary border rounded p-2 mb-0" style="white-space: pre-wrap; max-height: 28rem; overflow: auto" id="pa-test-user"></pre>
+                                </details>
+                                <details class="mb-2">
+                                    <summary class="small fw-semibold">Request after the server's clean-up</summary>
+                                    <pre class="small bg-body-tertiary border rounded p-2 mb-0" style="white-space: pre-wrap; max-height: 20rem; overflow: auto" id="pa-test-request"></pre>
+                                </details>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="pa-test-copy">Copy prompt</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        const root = document.getElementById('pa-advice-test');
+        if (!root) return;
+
+        // Sample payloads shaped like the app's own (wunderkind-app src/engine/AssistantAdvice.ts,
+        // AssistantEngine.ts memo facts, AssistantPitch.ts). The label is the chip the owner taps,
+        // sent as `question` since 2026-12-02.
+        const context = { currency: 'GBP', clubName: 'Harbour Town', tier: 5, gameDate: '2027-02-12' };
+        const PRESETS = [
+            { key: 'finances', label: 'Any advice on our finances?', findings: [
+                { code: 'FINANCIAL_BLEED', severity: 'high', facts: { currentBalance: 4250000, projectedBalanceInFourWeeks: -1180000 } },
+                { code: 'SUPPORTER_CRISIS', severity: 'high', facts: { fanScore: 31, fanScoreThreeWeeksAgo: 48, ticketPrice: 2800 } },
+                { code: 'FINANCE_SUMMARY', severity: 'low', facts: { currentBalance: 4250000, weeklyIncome: 610000, weeklyCosts: 1967500, weeklyNet: -1357500, weeksOfRunway: 3 } },
+            ] },
+            { key: 'squad', label: 'How is the squad looking?', findings: [
+                { code: 'DRESSING_ROOM_SCHISM', severity: 'high', facts: { cohesion: 28, tension: 44, detectedCliques: 2, cohesionLevel: 'low' } },
+                { code: 'PHYSICAL_BURNOUT', severity: 'medium', facts: { exhaustedStarters: 4, regularStarters: 11 } },
+                { code: 'SQUAD_SUMMARY', severity: 'low', facts: { squadSize: 24, regularStarters: 11, averageCondition: 71, cohesion: 28 } },
+            ] },
+            { key: 'transfers', label: 'What should we do in the transfer market?', findings: [
+                { code: '5_STAR_UNDERPERFORMANCE', severity: 'medium', facts: { leaguePosition: 17, leagueSize: 24, averageCondition: 82, cohesion: 55 } },
+                { code: 'SCOUTING_PRIMER', severity: 'medium', facts: { scoutingCenterLevel: 1, scoutCount: 1, scoutCap: 3 } },
+                { code: 'TRANSFER_SUMMARY', severity: 'low', facts: { transferBudget: 15000000, squadSize: 22, squadSizeMax: 30, scoutCount: 1 } },
+            ] },
+            { key: 'general', label: 'How are we doing overall?', findings: [
+                { code: 'STAFF_MORALE_SLUMP', severity: 'medium', facts: { staffRole: 'manager', staffMorale: 34, moraleThreshold: 40, lowMoraleStaff: 2 } },
+                { code: 'GENERAL_SUMMARY', severity: 'low', facts: { leaguePosition: 6, leagueSize: 24, matchesPlayed: 28, fanScore: 62, currentBalance: 18400000 } },
+            ] },
+            { key: 'invest', label: 'Where should we invest next?', findings: [
+                { code: 'INVEST_SUMMARY', severity: 'low', facts: { currentBalance: 18400000, weeklyNet: 215000, facilitiesBudget: 4500000, transferBudget: 9000000, lowestFacility: 'scouting_center', lowestFacilityLevel: 1, facilitiesAtMax: 0, ownerInvestedThisSeason: false } },
+            ] },
+            { key: 'welcome', label: '(hidden) Greeting when the owner opens the office', findings: [
+                { code: 'WELCOME_SUMMARY', severity: 'low', facts: { matchesPlayed: 28, leaguePosition: 6, leagueSize: 24, form: 'wwdlw', currentBalance: 18400000, weekNumber: 33 } },
+            ] },
+            { key: 'sponsor_pitch', label: '(hidden) Sham sponsor pitch', findings: [
+                { code: 'SPONSOR_PITCH_BLEED', severity: 'high', facts: { weeklyPayment: 450000, contractWeeks: 26, suspicion: 35, projectedBalanceInFourWeeks: -1180000 } },
+            ] },
+        ];
+
+        const $ = (id) => document.getElementById(id);
+        const select = $('pa-test-preset');
+        const payload = $('pa-test-payload');
+
+        PRESETS.forEach((p) => {
+            const o = document.createElement('option');
+            o.value = p.key;
+            o.textContent = p.key + ' — ' + p.label;
+            select.appendChild(o);
+        });
+
+        function loadPreset() {
+            const p = PRESETS.find((x) => x.key === select.value) || PRESETS[0];
+            const hidden = p.key === 'welcome' || p.key === 'sponsor_pitch';
+            const body = { personalityId: root.dataset.slug, topic: p.key, locale: 'en' };
+            if (!hidden) body.question = p.label;
+            Object.assign(body, { context, findings: p.findings });
+            payload.value = JSON.stringify(body, null, 2);
+            $('pa-test-question-note').textContent = hidden
+                ? 'No chip in the app: the app sends this topic itself, with no question.'
+                : 'Edit "question" in the payload to try other wording. Apps from before this change send no question; delete the line to see that.';
+        }
+        select.addEventListener('change', loadPreset);
+        $('pa-test-reset').addEventListener('click', loadPreset);
+        loadPreset();
+
+        function formPrompt() {
+            const field = document.querySelector('textarea[name$="[personalityPrompt]"]');
+            return field ? field.value : null;
+        }
+
+        const STATUS = {
+            ok:             ['bg-success', 'Reply accepted'],
+            rejected:       ['bg-warning text-dark', 'Reply refused by the server checks'],
+            unavailable:    ['bg-danger', 'AI unavailable'],
+            not_configured: ['bg-secondary', 'AI not configured'],
+            invalid:        ['bg-danger', 'Payload refused'],
+            preview:        ['bg-info text-dark', 'Prompt preview (no AI call)'],
+        };
+
+        function show(r) {
+            $('pa-test-empty').classList.add('d-none');
+            $('pa-test-result').classList.remove('d-none');
+            const [cls, label] = STATUS[r.status] || ['bg-secondary', r.status || 'error'];
+            const badge = $('pa-test-status');
+            badge.className = 'badge ' + cls;
+            badge.textContent = label;
+
+            const meta = [];
+            if (r.model) meta.push('model ' + r.model);
+            if (typeof r.elapsedMs === 'number') meta.push((r.elapsedMs / 1000).toFixed(1) + ' s');
+            if (typeof r.length === 'number') meta.push(r.length + ' / ' + r.maxLength + ' characters');
+            if (r.reason) meta.push('reason ' + r.reason);
+            $('pa-test-meta').textContent = meta.join(' · ');
+
+            const reply = $('pa-test-reply');
+            reply.classList.toggle('d-none', !r.message);
+            reply.textContent = r.message || '';
+
+            const err = $('pa-test-error');
+            const errText = r.error ? (r.code ? '[' + r.code + '] ' : '') + r.error : '';
+            err.classList.toggle('d-none', !errText);
+            err.textContent = errText;
+
+            const warn = $('pa-test-warnings');
+            warn.innerHTML = '';
+            (r.warnings || []).forEach((w) => { const li = document.createElement('li'); li.textContent = w; warn.appendChild(li); });
+            warn.classList.toggle('d-none', !(r.warnings || []).length);
+
+            $('pa-test-system').textContent = r.system || '';
+            $('pa-test-user').textContent = r.user || '';
+            $('pa-test-request').textContent = r.request ? JSON.stringify(r.request, null, 2) : '';
+        }
+
+        async function run(callAi) {
+            const buttons = [$('pa-test-run'), $('pa-test-preview')];
+            buttons.forEach((b) => { b.disabled = true; });
+            if (callAi) { $('pa-test-run').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Asking the AI…'; }
+            try {
+                const res = await fetch(root.dataset.url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': root.dataset.token },
+                    body: JSON.stringify({
+                        payload: payload.value,
+                        personalityPrompt: $('pa-test-use-form-prompt').checked ? formPrompt() : null,
+                        ownerName: $('pa-test-owner-name').value,
+                        ownerGender: $('pa-test-owner-gender').value || null,
+                        callAi,
+                    }),
+                });
+                let body;
+                try { body = await res.json(); } catch (e) { body = { status: 'invalid', error: 'HTTP ' + res.status + ': the server did not return JSON.' }; }
+                show(body);
+            } catch (e) {
+                show({ status: 'invalid', error: 'Network error: ' + e.message });
+            } finally {
+                buttons.forEach((b) => { b.disabled = false; });
+                $('pa-test-run').innerHTML = '<i class="fa fa-play me-1" aria-hidden="true"></i>Run against the AI';
+            }
+        }
+
+        $('pa-test-run').addEventListener('click', () => run(true));
+        $('pa-test-preview').addEventListener('click', () => run(false));
+        $('pa-test-copy').addEventListener('click', () => {
+            const text = 'SYSTEM:\n' + $('pa-test-system').textContent + '\n\nUSER:\n' + $('pa-test-user').textContent;
+            navigator.clipboard && navigator.clipboard.writeText(text);
+        });
+    })();
+    </script>
+{% endblock %}
