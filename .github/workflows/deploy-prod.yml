@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - master
+  # Manual re-deploy: merges made through the GitHub API (a bot token) do not fire push
+  # workflows, so a release merged that way needs this button to go out.
+  workflow_dispatch:
 
 # Both stacks live on the same Hetzner box and share one Docker daemon, so the
 # `docker system prune` each deploy runs can delete layer blobs the *other* one is
