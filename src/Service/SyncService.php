@@ -21,6 +21,8 @@ use App\Enum\TransferType;
 use App\Repository\ClubFacilityRepository;
 use App\Repository\FacilityTemplateRepository;
 use App\Repository\GameConfigRepository;
+use App\Repository\InboxMessageRepository;
+use App\Repository\UserLedgerRepository;
 use App\Repository\LeaderboardEntryRepository;
 use App\Repository\LeagueRepository;
 use App\Repository\NpcClubRepository;
@@ -63,6 +65,9 @@ class SyncService
         private readonly \App\Service\Economy\LeaguePayoutResolver    $leaguePayoutResolver,
         private readonly \App\Service\IllicitActivity\IllicitActivitySyncProcessor $illicitActivityProcessor,
         private readonly ClubWriteLock                   $clubWriteLock,
+        private readonly AdminMessageService             $adminMessageService,
+        private readonly InboxMessageRepository          $inboxMessageRepository,
+        private readonly UserLedgerRepository            $userLedgerRepository,
     ) {}
 
     /**
@@ -582,7 +587,33 @@ class SyncService
             'league'            => $this->buildLeagueSnapshot($club, $gameConfig),
             'syncedFixtureIds'  => $syncedFixtureIds,
             'achievements'      => $achievements,
+            ...$this->pendingSignals($user, $club),
         ];
+    }
+
+    /**
+     * No polling (2026-12-02): what the device would otherwise poll for. It fetches
+     * /api/messages/pending or /api/inbox only when these say there is something, and writes the
+     * owner balance straight into its cache. Never fails a sync: on error the keys are left out
+     * and the device falls back to its boot fetch.
+     *
+     * @return array<string, mixed>
+     */
+    private function pendingSignals(User $user, Club $club): array
+    {
+        try {
+            return [
+                'ownerBalancePence' => $this->userLedgerRepository->getCurrentBalance($user),
+                'pending'           => [
+                    'adminMessages'    => count($this->adminMessageService->findPendingForClub($club)),
+                    'competitionInbox' => $this->inboxMessageRepository->competitionInboxSummary($club),
+                ],
+            ];
+        } catch (\Throwable $e) {
+            $this->logger->warning('sync.pending_signals_failed', ['error' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     /**
