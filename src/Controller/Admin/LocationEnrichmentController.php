@@ -327,8 +327,9 @@ class LocationEnrichmentController extends AbstractController
      * The second button on the "Needs a human" form, posting the same checkbox list. It spends
      * no money but it cannot be undone, so it carries its own CSRF token (the re-enrich token
      * must not double as a delete token) and a confirm dialog in the template.
-     * LocationDeletionService decides what is safe: towns with claims, clubs, NPC clubs or an
-     * open hold are kept and the flash says why, rather than orphaning that data.
+     * LocationDeletionService decides what is safe: NPC clubs and free plots there are deleted
+     * with the town (Courtney, 2026-12-02); towns with a player claim, a player club or an open
+     * hold are kept and the flash says why, rather than destroying player data.
      */
     #[Route('/admin/locations/enrichment/delete', name: 'admin_location_delete_subset', methods: ['POST'])]
     public function deleteSubset(Request $request): Response
@@ -354,12 +355,16 @@ class LocationEnrichmentController extends AbstractController
 
         if ($result['deleted'] !== []) {
             $this->logger->info('Admin deleted unenrichable locations', [
-                'towns' => $result['deleted'],
-                'admin' => $this->currentAdmin()?->getUserIdentifier(),
+                'towns'    => $result['deleted'],
+                'npcClubs' => $result['npcClubs'],
+                'plots'    => $result['plots'],
+                'admin'    => $this->currentAdmin()?->getUserIdentifier(),
             ]);
             $this->addFlash('success', \sprintf(
-                'Deleted %d town(s): %s.',
+                'Deleted %d town(s), with %d free plot(s) and %d NPC club(s): %s.',
                 \count($result['deleted']),
+                $result['plots'],
+                $result['npcClubs'],
                 implode(', ', $result['deleted']),
             ));
         }
@@ -567,9 +572,19 @@ class LocationEnrichmentController extends AbstractController
             $params['country'] = $country;
         }
 
-        $sql .= ' ORDER BY l.enrichment_status, l.population DESC NULLS LAST LIMIT 100';
+        $sql .= ' ORDER BY l.enrichment_status, l.population DESC NULLS LAST LIMIT 500';
 
-        return $this->connection->fetchAllAssociative($sql, $params);
+        $rows = $this->connection->fetchAllAssociative($sql, $params);
+
+        // What DELETE SELECTED would take with each town, so it is visible before the click.
+        $impact = $this->deletionService->reviewQueueImpact(array_map(static fn (array $r): string => (string) $r['id'], $rows));
+
+        foreach ($rows as &$row) {
+            $row['impact'] = $impact[(string) $row['id']] ?? ['plots' => 0, 'npcClubs' => 0, 'playerClaims' => 0, 'playerClubs' => 0];
+        }
+        unset($row);
+
+        return $rows;
     }
 
 
