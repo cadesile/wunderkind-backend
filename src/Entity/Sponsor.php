@@ -4,11 +4,13 @@ namespace App\Entity;
 use App\Enum\CompanySize;
 use App\Enum\SponsorStatus;
 use App\Repository\SponsorRepository;
+use App\Service\SponsorLogoFactory;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\UuidV7;
 
 #[ORM\Entity(repositoryClass: SponsorRepository::class)]
 #[ORM\Index(columns: ['assigned_at'], name: 'idx_sponsor_assigned_at')]
+#[ORM\HasLifecycleCallbacks]
 class Sponsor
 {
     #[ORM\Id]
@@ -65,6 +67,16 @@ class Sponsor
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastPaymentAt = null;
 
+    /**
+     * The sponsor16 pixel logo: {mark, fill, accent, colour, initials}, stored verbatim and drawn by the
+     * app's SponsorLogo and the admin compositor (docs/api/sponsor-logo.md). Null = not generated yet;
+     * getLogoConfig() then derives the same logo from the id, so a sponsor never shows without one.
+     *
+     * @var array{mark:string,fill:string,accent:string,colour:string,initials:string}|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $logo = null;
+
     public function __construct(string $company = '')
     {
         $this->id        = new UuidV7();
@@ -77,6 +89,35 @@ class Sponsor
     public function getId(): UuidV7 { return $this->id; }
 
     public function getCompany(): string { return $this->company; }
+
+    /** @return array{mark:string,fill:string,accent:string,colour:string,initials:string}|null */
+    public function getLogo(): ?array { return $this->logo; }
+
+    /** Validated on the way in, so a stored logo is always one the sprite can draw. Null clears it. */
+    public function setLogo(?array $logo): void
+    {
+        $this->logo = $logo === null ? null : SponsorLogoFactory::validate($logo);
+    }
+
+    /**
+     * The logo to send and draw: the stored one, or the one generated from this sponsor's id —
+     * which is bit-identical with the app's sponsorLogoFromSeed(), so the two never disagree.
+     *
+     * @return array{mark:string,fill:string,accent:string,colour:string,initials:string}
+     */
+    public function getLogoConfig(): array
+    {
+        return $this->logo ?? SponsorLogoFactory::generate($this->id->toRfc4122(), $this->company);
+    }
+
+    /** Every new sponsor gets its generated logo stored, so the admin edits a real value. */
+    #[ORM\PrePersist]
+    public function generateLogoIfMissing(): void
+    {
+        if ($this->logo === null) {
+            $this->logo = SponsorLogoFactory::generate($this->id->toRfc4122(), $this->company);
+        }
+    }
     public function setCompany(string $company): void { $this->company = $company; }
 
     public function getNationality(): ?string { return $this->nationality; }

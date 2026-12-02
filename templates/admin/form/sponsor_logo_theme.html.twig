@@ -1,0 +1,7 @@
+{# Form theme for App\Form\Type\SponsorLogoType (block prefix "sponsor_logo").
+   Registered per-controller via $crud->addFormTheme('admin/form/sponsor_logo_theme.html.twig').
+   Replaces the default compound-widget rendering with the logo builder — see
+   templates/admin/field/sponsor_logo.html.twig, the sibling of trophy_config.html.twig. #}
+{% block sponsor_logo_widget %}
+    {{ include('admin/field/sponsor_logo.html.twig') }}
+{% endblock sponsor_logo_widget %}

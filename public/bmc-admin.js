@@ -41,6 +41,17 @@
         });
     }
 
+    // Sponsor logos: <span class="bmc-sprite" data-sponsor-logo='{…logo config…}'>,
+    // drawn the same way by the sponsor16 compositor (16×16 sprite px at 2×).
+    if (typeof window.composeSponsorLogoSvg === 'function') {
+        $$('[data-sponsor-logo]').forEach(function (el) {
+            try {
+                var svg = window.composeSponsorLogoSvg(JSON.parse(el.getAttribute('data-sponsor-logo')), 16, 16, 2, {});
+                el.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+            } catch (e) { /* leave the empty slot */ }
+        });
+    }
+
     var main = $('.bmc-main');
     var current = main ? main.getAttribute('data-bmc-page') : null;
 

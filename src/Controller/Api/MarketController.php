@@ -228,6 +228,7 @@ class MarketController extends AbstractController
                 'nationality'              => $s->getNationality(),
                 'size'                     => $s->getSize()->value,
                 'expectedReturnPercentage' => $s->getExpectedReturnPercentage(),
+                'logo'                     => $s->getLogoConfig(),
             ], $sponsors->findAllActive()),
         ]);
     }
