@@ -39,6 +39,20 @@ final class AnthropicJsonClient
     private const DEFAULT_TIMEOUT_SECONDS = 45;
 
     /**
+     * Sent as the system prompt on EVERY content call (Courtney, 2026-12-02).
+     *
+     * The game's fonts and players read the Latin alphabet only, so whatever any feature asks
+     * for — towns, regions, club words, stadium names, people, advice — comes back romanised.
+     * Each feature's own prompt says it too, and its validator checks it (App\Service\LatinScript);
+     * this is the floor for any caller that forgets.
+     */
+    public const LATIN_ALPHABET_RULE = 'Write every name and every piece of text in your answer in the Latin alphabet. '
+        . 'If a name is normally written in another script (Chinese, Arabic, Cyrillic, Greek, Japanese, Korean, '
+        . 'Hebrew, Thai, Devanagari or any other), give its standard romanisation as used by English-language '
+        . 'football media and maps, e.g. Nanjing not 南京, Al Ahly not الأهلي, Moskva or Moscow not Москва. '
+        . 'Accented Latin letters are fine. Never output characters from a non-Latin script.';
+
+    /**
      * How hard the model is allowed to think before answering.
      *
      * `output_config.effort` is generally available — no beta header — and defaults to HIGH when
@@ -94,6 +108,7 @@ final class AnthropicJsonClient
      */
     public function sendJson(string $prompt, array $schema, int $maxTokens, string $context, ?int $timeoutSeconds = null, ?string $effort = null, ?string $system = null): AnthropicJsonResponse
     {
+        $system  = self::LATIN_ALPHABET_RULE . ($system !== null && $system !== '' ? "\n\n" . $system : '');
         $payload = $this->send($prompt, $maxTokens, $schema, $timeoutSeconds, $effort, $system);
 
         $stopReason = (string) ($payload['stop_reason'] ?? 'unknown');
