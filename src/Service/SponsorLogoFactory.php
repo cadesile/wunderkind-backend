@@ -34,7 +34,7 @@ final class SponsorLogoFactory
         'initials' => '',
     ];
 
-    private const STOP_WORDS = ['THE', 'AND', 'OF', 'LTD', 'LIMITED', 'PLC', 'GROUP', 'CO', 'INC', 'LLC', 'SONS'];
+    public const STOP_WORDS = ['THE', 'AND', 'OF', 'LTD', 'LIMITED', 'PLC', 'GROUP', 'CO', 'INC', 'LLC', 'SONS'];
 
     /**
      * Seed = the sponsor's id. Draw order — mark, fill, accent, colour — is part of the contract.
@@ -45,19 +45,27 @@ final class SponsorLogoFactory
     {
         $rng = new SeededRng(SeededRng::hashId($seed));
 
-        return self::validate([
+        $logo = [
             'mark'     => $rng->pick(self::MARKS),
             'fill'     => $rng->pick(self::FILLS),
             'accent'   => $rng->pick(self::ACCENTS),
             'colour'   => $rng->pick(array_map(static fn (KitColor $c): string => $c->value, KitColor::cases())),
             'initials' => self::initialsFrom($company),
-        ]);
+        ];
+        // Never a plain logo (2026-12-02): a solid fill with no accent is just a flat shape, so it
+        // takes an accent from one more draw, AFTER the colour, so every other logo is unchanged.
+        if ($logo['fill'] === 'solid' && $logo['accent'] === 'none') {
+            $logo['accent'] = $rng->pick(array_slice(self::ACCENTS, 1));
+        }
+
+        return self::validate($logo);
     }
 
     /** "Pellow & Sons Builders" → "PB". Port of sponsor16's initialsFromCompany(). */
     public static function initialsFrom(string $company): string
     {
-        $words = preg_split('/[^A-Z0-9]+/', strtoupper($company), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Apostrophes join their word ("Mick's" is one word, not MICK + S), as in sponsor16.ts.
+        $words = preg_split('/[^A-Z0-9]+/', strtoupper(str_replace(["'", "\u{2019}"], '', $company)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $words = array_values(array_filter($words, static fn (string $w): bool => !in_array($w, self::STOP_WORDS, true)));
 
         return self::sanitiseInitials(implode('', array_map(static fn (string $w): string => $w[0], array_slice($words, 0, 3))));

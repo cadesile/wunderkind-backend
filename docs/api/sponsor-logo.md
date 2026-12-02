@@ -54,3 +54,34 @@ import SponsorLogo from '@/components/sponsor-sprite/SponsorLogo';
 ```
 
 Admin / landing: `window.composeSponsorLogoSvg(config, gridW, gridH, scale, { name, outline })`.
+
+## Sponsor lookup for old deals (2026-12-02)
+
+`GET /api/market/sponsors?ids=<uuid>,<uuid>` (ROLE_CLUB, at most 20 ids) returns
+`{ "sponsors": [{ "id", "company", "size", "logo" }] }` for the given sponsors, whether or not
+they are still in the market pool. Unknown or malformed ids are left out.
+
+The app saves a sponsor's name and logo on the deal when it is signed and reads them locally from
+then on. This endpoint exists only for the one-off boot backfill of deals signed before that
+(`src/engine/sponsorDealBackfill.ts` in the app). It is not polled.
+
+## World pack companies (2026-12-02)
+
+`GET /api/initialize/companies` (ROLE_CLUB) returns the world's own sponsors and investors:
+
+```json
+{ "country": "EN", "servedFromSet": true,
+  "sponsors":  [{ "id", "company", "size", "nationality", "logo" }],
+  "investors": [{ "id", "company", "size", "nationality", "expectedReturnPercentage" }] }
+```
+
+Each world pack set carries its own list (`world_pack_set.companies_json`, generated per set by
+`WorldPackCompanyGenerationService`: 40 sponsors and 15 investors per league tier, clamped to
+60–400 and 30–150, size mix 45/35/20 small/medium/large). A set built before this, a swept set,
+or no set gets a list generated on the spot. The device calls this once per save (new game, or
+once at boot for an older save) and keeps the companies in its own tables; every club signs from
+them, and one company may deal with several clubs. Not a pack version bump: stocked v16 sets stay
+claimable. The list is swept with the free agents once the world has loaded.
+
+`/api/market/data` still sends sponsors and investors for older app builds; current builds ignore
+them.

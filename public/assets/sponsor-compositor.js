@@ -3,7 +3,7 @@
 // Regenerate:  bash scripts/build-sponsor-compositor.sh
 //
 // Source:      wunderkind-app/src/components/sponsor-sprite/sponsor16.ts
-// Source sha:  b53a3b3b0f3d6f63
+// Source sha:  4d26389384c5100c
 //
 // Everything below is that file passed through esbuild (type-stripping only)
 // plus scripts/sponsor-compositor/entry.ts. The build verifies the source
@@ -455,19 +455,21 @@
   }
   var STOP_WORDS = ["THE", "AND", "OF", "LTD", "LIMITED", "PLC", "GROUP", "CO", "INC", "LLC", "SONS"];
   function initialsFromCompany(company) {
-    const words = (company || "").toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w && !STOP_WORDS.includes(w));
+    const words = (company || "").replace(/['\u2019]/g, "").toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w && !STOP_WORDS.includes(w));
     return sanitiseInitials(words.slice(0, 3).map((w) => w[0]).join(""));
   }
   function sponsorLogoFromSeed(seed, company = "") {
     const next = seededRng(hashSeed(seed));
     const pick = (xs) => xs[Math.floor(next() * xs.length)];
-    return {
+    const logo = {
       mark: pick(SPONSOR_MARKS).id,
       fill: pick(SPONSOR_FILLS).id,
       accent: pick(SPONSOR_ACCENTS).id,
       colour: pick(KIT_COLORS),
       initials: initialsFromCompany(company)
     };
+    if (logo.fill === "solid" && logo.accent === "none") logo.accent = pick(SPONSOR_ACCENTS.slice(1)).id;
+    return logo;
   }
 
   // scripts/sponsor-compositor/entry.ts

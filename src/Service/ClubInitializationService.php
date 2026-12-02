@@ -13,6 +13,7 @@ use App\Exception\ClubNameTakenException;
 use App\Exception\InvalidCountryCodeException;
 use App\Exception\Location\PlotUnavailableException;
 use App\Repository\ClubRepository;
+use App\Repository\LeagueRepository;
 use App\Repository\Location\LocationRepository;
 use App\Repository\Location\PlotClaimRepository;
 use App\Repository\NpcClubRepository;
@@ -43,6 +44,7 @@ class ClubInitializationService
         private readonly ClubRepository          $clubRepository,
         private readonly LocationRepository      $locationRepository,
         private readonly PlotClaimRepository     $plotClaimRepository,
+        private readonly LeagueRepository        $leagueRepository,
     ) {}
 
     /**
@@ -135,6 +137,18 @@ class ClubInitializationService
             // country is the caller's business and is validated above.
             if ($club->getCountry() === null) {
                 $club->setCountry($location->getCountryCode());
+            }
+        }
+
+        // SEAT THE CLUB IN ITS STARTER LEAGUE NOW, not on the first week sync (2026-12-02).
+        // Anything the device fetches between START GAME and that sync reads the league's tier:
+        // owner season investment had no tier, answered a £0 ceiling, and the app cached it.
+        // Same rule as SyncService::maybeAutoAssignLeague() (the country's real bottom
+        // division), which stays as the safety net for clubs created before this.
+        if ($club->getCountry() !== null) {
+            $league = $this->leagueRepository->findLowestTierForCountry($club->getCountry());
+            if ($league !== null) {
+                $club->setCurrentLeague($league);
             }
         }
 

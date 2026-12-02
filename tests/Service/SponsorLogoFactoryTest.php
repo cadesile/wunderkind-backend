@@ -49,6 +49,15 @@ class SponsorLogoFactoryTest extends TestCase
         );
     }
 
+    /** Never a plain logo: a solid fill always comes with an accent. */
+    public function testGenerateNeverRollsAPlainLogo(): void
+    {
+        for ($i = 0; $i < 500; $i++) {
+            $l = SponsorLogoFactory::generate('seed-' . $i);
+            self::assertFalse($l['fill'] === 'solid' && $l['accent'] === 'none', 'seed-' . $i);
+        }
+    }
+
     /** Every generated colour is one of the 12 kit colours, so the admin swatches can always show it. */
     public function testGenerateOnlyPicksKitColours(): void
     {
@@ -73,6 +82,9 @@ class SponsorLogoFactoryTest extends TestCase
         self::assertSame('PB', SponsorLogoFactory::initialsFrom('Pellow & Sons Builders'));
         self::assertSame('NMT', SponsorLogoFactory::initialsFrom('Northgate Motor Trading Company'));
         self::assertSame('', SponsorLogoFactory::initialsFrom('The Group Ltd'));
+        // An apostrophe joins its word: "Mick's" is one word, not MICK + S.
+        self::assertSame('MP', SponsorLogoFactory::initialsFrom("Mick's Plastering"));
+        self::assertSame('OB', SponsorLogoFactory::initialsFrom("O\u{2019}Brien Builders"));
     }
 
     public function testSponsorWithoutAStoredLogoSendsItsGeneratedOne(): void

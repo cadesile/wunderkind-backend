@@ -189,6 +189,36 @@ class MarketController extends AbstractController
         return $this->json(['deleted' => $deleted]);
     }
 
+    /**
+     * GET /api/market/sponsors?ids=a,b — name and logo of specific sponsors, in or out of the pool.
+     *
+     * One-off use (2026-12-02): a device signed deals before it stored the sponsor's name and logo
+     * on the deal, so its boot step looks those deals up once and writes them into the save. After
+     * that the device reads them locally and never calls this again. Unknown or malformed ids are
+     * left out. At most 20 ids.
+     */
+    #[Route('/sponsors', name: 'api_market_sponsor_lookup', methods: ['GET'])]
+    #[IsGranted('ROLE_CLUB')]
+    public function sponsorLookup(Request $request, SponsorRepository $sponsors): JsonResponse
+    {
+        $ids = array_slice(array_filter(array_map('trim', explode(',', (string) $request->query->get('ids', '')))), 0, 20);
+        $found = [];
+        foreach ($ids as $id) {
+            // find() per id (at most 20): the repository's own uuid conversion, no IN-list typing.
+            $s = Uuid::isValid($id) ? $sponsors->find(Uuid::fromString($id)) : null;
+            if ($s instanceof Sponsor) {
+                $found[] = $s;
+            }
+        }
+
+        return $this->json(['sponsors' => array_map(static fn (Sponsor $s): array => [
+            'id'      => $s->getId()->toRfc4122(),
+            'company' => $s->getCompany(),
+            'size'    => $s->getSize()->value,
+            'logo'    => $s->getLogoConfig(),
+        ], $found)]);
+    }
+
     // -------------------------------------------------------------------------
     // Legacy endpoint (backward compat)
     // -------------------------------------------------------------------------
