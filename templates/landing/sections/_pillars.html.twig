@@ -1,11 +1,15 @@
 {#
-   The Owner's Seat (#pillars) — new in the redesign. Three cards stating the
-   pitch in the order the page then proves it: you run the club, you delegate the
-   football, it runs offline.
+   The Owner's Seat (#pillars). Five cards stating the pitch in the order a new owner
+   lives it (Courtney, 2026-12-02): buy the land, build the club, hire the staff who
+   run it, play other owners in tournaments, and keep playing offline.
 
-   Pure copy, no data and no sprites: it sits between the live telemetry feed and
-   the Club Spotlight, both of which are dense and data-driven, and its job is to
-   say what the reader is looking at before the spotlight shows them one.
+   Pure copy, no data and no sprites: it sits between the world map and the Club
+   Spotlight, both of which are dense and data-driven, and its job is to say what the
+   reader is looking at before the spotlight shows them one.
+
+   Five across on wide screens, two per row below that (the fifth spans both), one on
+   phones; see .pillars-grid in landing.css. The roles in card 03 are the four setup
+   staff seats a new club fills.
 #}
 <section class="pillars-section" id="pillars" aria-labelledby="pillars-title">
     <div class="wrap">
@@ -13,19 +17,35 @@
 
         <div class="pillars-grid">
             <article class="pillar-card">
-                <div class="pillar-index pixel">01 · OWNERSHIP</div>
-                <h3 class="pillar-title">YOU RUN THE CLUB</h3>
-                <p>Finances, facilities, fans and long-term strategy are yours. This is a game about building something, not picking a starting eleven.</p>
+                <div class="pillar-index pixel">01 · YOUR GROUND</div>
+                <h3 class="pillar-title">PICK A COUNTRY, BUY THE LAND</h3>
+                <p>Choose where your club is born and buy a plot within your budget. Think about population: a bigger town means a bigger fan base to grow into.</p>
             </article>
             <article class="pillar-card">
-                <div class="pillar-index pixel">02 · DELEGATION</div>
-                <h3 class="pillar-title">HIRE A DIRECTOR OF FOOTBALL</h3>
-                <p>Hand the football decisions to someone you trust and keep the big calls for yourself. Pick well, because they will shape your squad.</p>
+                <div class="pillar-index pixel">02 · OWNERSHIP</div>
+                <h3 class="pillar-title">BUILD YOUR CLUB</h3>
+                <p>Develop the stadium, the training ground and everything around them. Finances, facilities, fans and long-term strategy are yours. This is a game about building something, not picking a starting eleven.</p>
             </article>
             <article class="pillar-card">
-                <div class="pillar-index pixel">03 · OFFLINE FIRST</div>
+                <div class="pillar-index pixel">03 · DELEGATION</div>
+                <h3 class="pillar-title">HIRE STAFF TO RUN THE CLUB</h3>
+                <p>Put people you trust in the key seats and keep the big calls for yourself. Pick well, because they shape everything.</p>
+                <ul class="pillar-roles">
+                    <li><strong>Director of Football</strong> builds the squad</li>
+                    <li><strong>Chairman</strong> guards the money</li>
+                    <li><strong>Manager</strong> picks the team and tactics</li>
+                    <li><strong>Facility Manager</strong> keeps the ground running</li>
+                </ul>
+            </article>
+            <article class="pillar-card">
+                <div class="pillar-index pixel">04 · TOURNAMENTS</div>
+                <h3 class="pillar-title">PLAY OTHER OWNERS</h3>
+                <p>Enter tournaments against other players' clubs. Every round you win pays prize money to put back into developing your club.</p>
+            </article>
+            <article class="pillar-card">
+                <div class="pillar-index pixel">05 · OFFLINE FIRST</div>
                 <h3 class="pillar-title">PLAY ANYWHERE</h3>
-                <p>The whole simulation runs on your phone. Train, tunnel or flight mode, your club keeps ticking along.</p>
+                <p>The whole simulation runs on your phone. Train, tunnel or flight mode, your club keeps ticking along, and your progress syncs back the moment you are online again.</p>
             </article>
         </div>
     </div>

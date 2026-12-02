@@ -12,6 +12,7 @@ use App\Service\Competition\CupResultsBoardService;
 use App\Service\Competition\CupTelemetryService;
 use App\Service\Leaderboard\PeriodAwardsBoardService;
 use App\Service\LiveTelemetryService;
+use App\Service\Location\CountryClubShowcaseService;
 use App\Service\Location\LiveCountriesMapService;
 use App\Service\Location\OwnedPlotsMapService;
 use App\Service\OwnerSpotlightService;
@@ -50,6 +51,7 @@ class LandingController extends AbstractController
         private readonly CupTelemetryService $cupTelemetryService,
         private readonly OwnedPlotsMapService $ownedPlotsMapService,
         private readonly LiveCountriesMapService $liveCountriesMapService,
+        private readonly CountryClubShowcaseService $countryClubShowcase,
     ) {}
 
     #[Route('/', name: 'landing_home', methods: ['GET'])]
@@ -63,6 +65,7 @@ class LandingController extends AbstractController
         }
 
         $plotMap = $this->ownedPlotsMapService->getMap();
+        $liveCountries = $this->liveCountriesMapService->getMap();
 
         return $this->render('landing/index.html.twig', [
             'world'      => $this->worldOverviewService->getOverview(),
@@ -99,7 +102,10 @@ class LandingController extends AbstractController
             // Their cells on the pixel map plus an overlay anchor, so the map can colour them.
             'ownedShapes' => $this->liveCountriesMapService->shapesFor(array_column($plotMap['countries'], 'countryCode')),
             // LIVE countries (flags + their cells on the same pixel map), lit up under them.
-            'liveCountries' => $this->liveCountriesMapService->getMap(),
+            'liveCountries' => $liveCountries,
+            // A few random NPC clubs per LIVE country for the country panel under the map
+            // (badge, kit, stadium). Re-sampled every request, like `archetypes`.
+            'countryClubs' => $this->countryClubShowcase->sample(array_column($liveCountries['countries'], 'code')),
         ]);
     }
 

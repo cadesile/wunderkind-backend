@@ -197,6 +197,10 @@ jobs:
             # thousands of rows rather than the tens of thousands that broke appearances.
             docker compose -f docker-compose.dev.yml exec -T -u www-data app \
               php bin/console app:backfill-scout-wages
+            # Store a logo on sponsors created before the logo column (2026-12-02). Idempotent: only
+            # null rows, batched, and the value is what the API already derives from the id.
+            docker compose -f docker-compose.dev.yml exec -T -u www-data app \
+              php bin/console app:sponsors:backfill-logos
             # Seat NPC clubs on free plots in priced towns. Idempotent (a seated club never
             # moves, a town never exceeds its NPC cap). Added 2026-11-27: US NPC clubs were all
             # unseated, so none had a plot price for the device's club valuation.
