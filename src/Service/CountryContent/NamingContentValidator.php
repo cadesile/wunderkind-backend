@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\CountryContent;
 
 use App\Service\ClubNameNormalizer;
+use App\Service\LatinScript;
 
 /**
  * Decides whether operator-authored club-naming content is safe to store.
@@ -145,6 +146,15 @@ final class NamingContentValidator
 
             if (mb_strlen($token) > $maxLength) {
                 $notes[] = sprintf("'%s…' is longer than %d characters and was dropped", mb_substr($token, 0, 20), $maxLength);
+
+                continue;
+            }
+
+            // Latin alphabet only (Courtney, 2026-12-02): a club in China is "Nanjing
+            // Shanggang", not "南京 上港". Dropped with a note, so the floor below still refuses
+            // a list that was all non-Latin.
+            if (!LatinScript::isLatin($token)) {
+                $notes[] = LatinScript::rejection($token);
 
                 continue;
             }

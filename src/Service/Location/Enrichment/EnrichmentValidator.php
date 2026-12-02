@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Location\Enrichment;
 
 use App\Entity\Location\Location;
+use App\Service\LatinScript;
 
 /**
  * Decides, field by field, whether a provider's answer is believable enough to store.
@@ -311,6 +312,12 @@ final class EnrichmentValidator
         $region = trim($result->region);
 
         if ($region === '') {
+            return;
+        }
+
+        if (!LatinScript::isLatin($region)) {
+            $rejected['region'] = 'region is not in the Latin alphabet';
+
             return;
         }
 

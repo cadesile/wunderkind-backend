@@ -184,6 +184,21 @@ class NamingContentValidatorTest extends TestCase
         self::assertCount(6, $verdict->accepted['prestigeSuffixes']);
     }
 
+    public function testNonLatinTokensAreDroppedAndNoted(): void
+    {
+        $verdict = $this->validate(prestige: ['上港', 'الأهلي', 'Shanggang', 'Al Ahly', 'Zamalek', 'Shenhua', 'Guoan', 'Ismaily']);
+
+        self::assertSame(['Shanggang', 'Al Ahly', 'Zamalek', 'Shenhua', 'Guoan', 'Ismaily'], $verdict->accepted['prestigeSuffixes']);
+        self::assertStringContainsString('Latin alphabet', implode(' ', $verdict->notes['prestigeSuffixes']));
+    }
+
+    public function testAnAllNonLatinListIsRefused(): void
+    {
+        $verdict = $this->validate(formats: ['%s体育场', '%s体育中心', 'استاد %s']);
+
+        self::assertArrayHasKey('stadiumFormats', $verdict->rejected);
+    }
+
     /**
      * @param list<mixed>|null $prestige
      * @param list<mixed>|null $generic

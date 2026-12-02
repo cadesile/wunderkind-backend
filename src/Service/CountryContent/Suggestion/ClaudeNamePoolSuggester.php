@@ -35,7 +35,7 @@ use App\Service\CountryContent\NamePoolValidator;
 final class ClaudeNamePoolSuggester implements NamePoolSuggesterInterface
 {
     /** Bumped on ANY change to the prompt text or the schema below. */
-    private const PROMPT_VERSION = 'name-pool-claude-v1';
+    private const PROMPT_VERSION = 'name-pool-claude-v2';
 
     /**
      * Roughly four tokens a name plus JSON overhead, with room for the model to think.
@@ -122,7 +122,7 @@ final class ClaudeNamePoolSuggester implements NamePoolSuggesterInterface
             'properties' => [
                 'names' => [
                     'type'        => 'array',
-                    'description' => $what . ' One name per entry, no titles, no initials.',
+                    'description' => $what . ' One name per entry, in the Latin alphabet (romanised if needed), no titles, no initials.',
                     'items'       => ['type' => 'string'],
                 ],
             ],
@@ -164,9 +164,15 @@ final class ClaudeNamePoolSuggester implements NamePoolSuggesterInterface
             {$kind}
 
             THE NAMES MUST BE LOCAL AND REAL. Give the names an ordinary squad list from
-            {$name} would contain, in the local language and script, with diacritics intact.
-            Do NOT anglicise them, do NOT transliterate away accents, and do NOT fall back on
-            internationally familiar names unless they are genuinely common there. The generic
+            {$name} would contain, with diacritics intact. Do NOT anglicise them, do NOT strip
+            accents, and do NOT fall back on internationally familiar names unless they are
+            genuinely common there.
+
+            LATIN ALPHABET ONLY. Every name must be written in Latin letters. If {$name}
+            writes names in another script (Chinese, Arabic, Cyrillic, Greek, Japanese, Korean,
+            Hebrew, Thai, Devanagari...), give the romanisation a football squad list or shirt
+            would use — Pinyin for Chinese (Wei, Zhang), the usual English-press spelling for
+            Arabic (Mohamed, El Shenawy). Any name with a non-Latin letter is discarded. The generic
             answer is the one the game already has, and it is what this request exists to
             replace.
 

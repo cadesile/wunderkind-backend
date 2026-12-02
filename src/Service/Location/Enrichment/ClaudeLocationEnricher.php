@@ -46,7 +46,7 @@ final class ClaudeLocationEnricher implements LocationEnricherInterface
      * Stored on every attempt row, so a batch of odd answers can be traced to the prompt that
      * produced them instead of being guessed at from timestamps.
      */
-    private const PROMPT_VERSION = 'claude-v1';
+    private const PROMPT_VERSION = 'claude-v2';
 
     /** Small — the reply is five short fields. Generous enough that a thinking model has room. */
     private const MAX_TOKENS = 2_048;
@@ -158,7 +158,7 @@ final class ClaudeLocationEnricher implements LocationEnricherInterface
                         . 'plot of developable land in this town. Not per acre, not per square metre '
                         . '— the whole site.',
                 ],
-                'region'         => ['type' => ['string', 'null'], 'description' => 'Administrative region, county or state.'],
+                'region'         => ['type' => ['string', 'null'], 'description' => 'Administrative region, county or state, in the Latin alphabet.'],
             ],
             'required'             => ['lat', 'lng', 'population', 'land_value_gbp', 'region'],
             'additionalProperties' => false,
@@ -211,7 +211,9 @@ final class ClaudeLocationEnricher implements LocationEnricherInterface
                developable land in this town would plausibly cost to buy. The whole site, not a
                rate per acre. Reflect local land values: the same plot should cost far more in an
                expensive city than in a cheap small town.
-            4. region — the administrative region, county or state the town sits in.
+            4. region — the administrative region, county or state the town sits in, in the
+               Latin alphabet (romanised if the country uses another script, e.g. Jiangsu,
+               Alexandria Governorate).
 
             ACCURACY BAR: believable realism, not precision. A player comparing two towns must
             find the bigger or more expensive one more expensive, and every number must survive
