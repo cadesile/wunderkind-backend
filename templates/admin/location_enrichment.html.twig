@@ -388,15 +388,23 @@
             <input type="hidden" name="_token" value="{{ csrf_token('location_enrichment_subset') }}">
             <input type="hidden" name="_delete_token" value="{{ csrf_token('location_enrichment_delete') }}">
             <div style="overflow-x:auto">
-                <table class="bmc-minitable" style="min-width:720px">
+                <table class="bmc-minitable" style="min-width:960px">
                     <thead><tr>
-                        <th style="width:44px"></th>
+                        <th style="width:44px">
+                            <label class="bmc-check" style="padding:0" title="Select all">
+                                <input type="checkbox" id="bmc-review-all" aria-label="Select all flagged towns">
+                                <span class="bmc-tile"></span>
+                            </label>
+                        </th>
                         <th>TOWN</th>
                         <th>COUNTRY</th>
                         <th>STATUS</th>
                         <th>COORDS</th>
                         <th class="is-right">LAND VALUE</th>
                         <th class="is-right">ATTEMPTS</th>
+                        <th class="is-right" title="Free plots deleted with the town">PLOTS</th>
+                        <th class="is-right" title="NPC clubs deleted with the town">NPC CLUBS</th>
+                        <th title="A player claim or player club keeps the town">PLAYER</th>
                         <th>LAST ERROR / REASON</th>
                     </tr></thead>
                     <tbody>
@@ -404,7 +412,7 @@
                         <tr>
                             <td>
                                 <label class="bmc-check" style="padding:0">
-                                    <input type="checkbox" name="locations[]" value="{{ row.id }}" aria-label="Select {{ row.town }}">
+                                    <input type="checkbox" name="locations[]" value="{{ row.id }}" class="bmc-review-row" aria-label="Select {{ row.town }}">
                                     <span class="bmc-tile"></span>
                                 </label>
                             </td>
@@ -414,6 +422,13 @@
                             <td><span class="bmc-data">{{ row.lat is null ? '—' : 'set' }}</span></td>
                             <td class="is-right bmc-cellnum">{{ row.land_pence is null ? '—' : '£' ~ (row.land_pence / 100)|number_format(2) }}</td>
                             <td class="is-right bmc-cellnum">{{ row.enrichment_attempts }}</td>
+                            <td class="is-right bmc-cellnum">{{ row.impact.plots ?: '—' }}</td>
+                            <td class="is-right bmc-cellnum">{{ row.impact.npcClubs ?: '—' }}</td>
+                            <td>
+                                {%- if row.impact.playerClaims > 0 or row.impact.playerClubs > 0 -%}
+                                    <span class="bmc-badge bmc-badge--warning" title="Kept on delete">{{ row.impact.playerClaims }} claim(s) · {{ row.impact.playerClubs }} club(s)</span>
+                                {%- else -%}<span class="bmc-data">—</span>{%- endif -%}
+                            </td>
                             <td><span class="bmc-data">{{ row.enrichment_error ?: '—' }}</span></td>
                         </tr>
                     {% endfor %}
@@ -425,7 +440,7 @@
                 <button type="submit" class="bmc-btn bmc-btn--red"
                         formaction="{{ path('admin', {routeName: 'admin_location_delete_subset'}) }}"
                         data-bmc-dialog-title="DELETE THE SELECTED TOWNS?"
-                        data-bmc-dialog-message="This cannot be undone. Their unclaimed plots, enrichment attempts and rival rows go with them. Any town with a plot claim, a club, an NPC club or a live plot hold is kept, and you will be told why."
+                        data-bmc-dialog-message="This cannot be undone. Their free plots, the NPC clubs placed there, enrichment attempts and rival rows go with them. Any town with a player's plot claim, a player club or a live plot hold is kept, and you will be told why."
                         data-bmc-dialog-confirm="DELETE" data-bmc-dialog-variant="red"><span>DELETE SELECTED</span></button>
                 <span class="bmc-data">An explicit retry is the only path past the attempt cap. Delete is for towns that can never be placed.</span>
             </div>
@@ -536,6 +551,24 @@
 
 {% block body_javascript %}
 {{ parent() }}
+<script>
+// "Needs a human" select-all box (Courtney, 2026-12-02): ticks every flagged town on the page.
+(function () {
+    var all = document.getElementById('bmc-review-all');
+    if (!all) { return; }
+    var rows = Array.prototype.slice.call(document.querySelectorAll('input.bmc-review-row'));
+    all.addEventListener('change', function () {
+        rows.forEach(function (box) { box.checked = all.checked; });
+    });
+    rows.forEach(function (box) {
+        box.addEventListener('change', function () {
+            var ticked = rows.filter(function (b) { return b.checked; }).length;
+            all.checked = ticked === rows.length;
+            all.indeterminate = ticked > 0 && ticked < rows.length;
+        });
+    });
+})();
+</script>
 <script>
 // Keeps the download link's ?country= in step with the select, so the button exports what the
 // operator just chose rather than whatever the page loaded with.
