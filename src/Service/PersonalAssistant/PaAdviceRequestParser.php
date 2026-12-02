@@ -27,6 +27,7 @@ final class PaAdviceRequestParser
     public const MAX_FINDINGS      = 6;
     public const MAX_FACTS         = 10;
     public const SUPPORTED_LOCALES = ['en'];
+    public const MAX_QUESTION_CHARS = 120;
 
     /**
      * `invest` is the fifth ADVICE chip (2026-11-27). `sponsor_pitch` is HIDDEN: no chip shows it;
@@ -105,7 +106,26 @@ final class PaAdviceRequestParser
             locale: $locale,
             context: self::context($data['context'] ?? []),
             findings: self::findings($data['findings'] ?? []),
+            question: self::question($data['question'] ?? null),
         );
+    }
+
+    /**
+     * The question the owner tapped (2026-12-02), as the app showed it. Optional: older apps send
+     * none and the prompt falls back to the topic label. It is app-authored chip text, but anyone
+     * can call the endpoint, so it is treated like `clubName`: markup, quotes and control
+     * characters become spaces, whitespace collapses, and it is cut to MAX_QUESTION_CHARS. It
+     * reaches the model only as a quoted line in the user turn.
+     */
+    private static function question(mixed $raw): ?string
+    {
+        if (!\is_string($raw)) {
+            return null;
+        }
+        $q = trim((string) preg_replace('/[\p{C}<>{}\[\]`"\\\\]+/u', ' ', $raw));
+        $q = trim((string) preg_replace('/\s+/u', ' ', $q));
+
+        return $q === '' ? null : mb_substr($q, 0, self::MAX_QUESTION_CHARS);
     }
 
     /** @return array<string, scalar> */

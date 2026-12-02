@@ -50,6 +50,7 @@ Sign-in is required (`IS_AUTHENTICATED_FULLY`). The request is owner-scoped, so 
 {
   "personalityId": "pa-marcus",
   "topic": "finances",
+  "question": "Any advice on our finances?",
   "locale": "en",
   "context": { "clubName": "Harbour Town", "tier": 4, "gameDate": "2027-03-14", "currency": "GBP" },
   "findings": [
@@ -65,6 +66,7 @@ Sign-in is required (`IS_AUTHENTICATED_FULLY`). The request is owner-scoped, so 
 | `findings[].code` | `SUPPORTER_CRISIS`, `FINANCIAL_BLEED`, `5_STAR_UNDERPERFORMANCE`, `DRESSING_ROOM_SCHISM`, `STAFF_MORALE_SLUMP`, `PHYSICAL_BURNOUT`, `ACADEMY_OVER_SATURATION`, `GAFFER_IDEOLOGY_DEADLOCK`, `SCOUTING_PRIMER`, `FINANCE_SUMMARY`, `SQUAD_SUMMARY`, `TRANSFER_SUMMARY`, `GENERAL_SUMMARY`, `INVEST_SUMMARY`, and for `sponsor_pitch` `SPONSOR_PITCH_BLEED`, `SPONSOR_PITCH_TABLE`, `SPONSOR_PITCH_ACCEPTED`, `SPONSOR_PITCH_DECLINED`, and for `welcome` `WELCOME_SUMMARY`. Unknown codes are dropped. |
 | `findings[].severity` | `low`, `medium` or `high`. Anything else becomes `medium`. The list is sorted highest severity first and capped at 6. |
 | `findings[].facts` | Keys are camelCase identifiers, up to 40 characters. Values are numbers, booleans, ISO dates, or lowercase tokens `[a-z0-9_-]{1,24}`. Anything else is dropped, and each finding keeps at most 10 facts. **Money is in minor units** of `context.currency`. |
+| `question` | Optional (added 2026-12-02). The question the owner tapped, as the app showed it. Markup, quotes, backslashes and control characters become spaces, whitespace collapses, and it is cut to 120 characters. Without it the prompt names the topic instead. Not sent for `welcome` or `sponsor_pitch`. |
 | `context` | `clubName` (control characters and brackets are stripped, then it's cut to 60 characters), `tier` (1 to 20), `gameDate` (ISO date), `currency` (ISO 4217). |
 | Body | Up to 8 KB. Anything larger returns 413. |
 
@@ -116,7 +118,7 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
 
 - **The key** is a SHA-256 of the model (`PA_ADVICE_MODEL`), the full system prompt as built for the PA (so an admin
   edit to its personality prompt, or a rule change in code, starts fresh), and the sanitised request: slug, topic,
-  locale, context and findings, with object keys sorted. `context.gameDate` is left out, so the same figures a week
+  locale, context, findings and (when sent) the question, with object keys sorted. `context.gameDate` is left out, so the same figures a week
   later reuse the reply. The app keeps its own on-device cache with the same rule. The exception is `welcome`: its
   greeting may say the date, so its `gameDate` stays in the key.
 - **The owner is part of the key (added 2026-12-01).** Replies now address the owner by name, so the key also takes
@@ -166,7 +168,11 @@ The prompt is built in three layers:
 3. **The rules again,** restated after the personality block so an admin's prompt can shape the voice but can't
    override them.
 
-The findings go in the user turn inside `<club_data>`, which is marked as data. The output is held to a
+The findings go in the user turn inside `<club_data>`, which is marked as data. When the app sends `question`, the
+user turn opens with it, quoted ("The owner asks you: \"…\" This is a question about …"). After `<club_data>` comes a
+`<fact_meanings>` block (2026-12-02, `PaAdviceFactMeanings`): one `key: meaning` line for each context and fact key
+the request carries, with its scale and direction, and "describe it in words" for scores the app shows only as words
+(fan mood, morale, cohesion, tension, suspicion). The output is held to a
 `{ "message": string }` schema. An empty reply, or one over 500 characters, counts as `provider_error`.
 
 **Topic-aware wording.** Three pieces of the fixed rules are filled in per topic: the framing sentence, the length
@@ -201,3 +207,15 @@ gender: male
 - `gender` is sent only when it is `male` or `female`. A line with no value is left out, and with neither a usable
   name nor a gender there is no `<owner>` block at all; the PA then uses its own term or no form of address.
 - The final rules treat everything inside `<owner>`, like `<club_data>`, as data and never as instructions.
+
+## Admin test panel (2026-12-02)
+
+The PA edit form (World › People & market › Personal assistants › Edit) has a **Test advice** panel below the form.
+Pick a question (each preset is a sample payload shaped like the app's), edit the JSON, the owner's name and gender,
+and press **Run against the AI**, or **Preview prompt only** for no call. It shows the reply with the live endpoint's
+checks (length, Latin alphabet), the exact system prompt and user message, and the request after the parser's
+clean-up. By default it uses the personality prompt as it is in the form, unsaved edits included.
+
+`POST /admin/personal-assistant/{id}/advice-test` (`PaAdviceTester`) shares the parser, prompt builder and generator
+with the live endpoint, but **skips the reply cache (read and write) and both daily caps**, and reports the cheat
+switch and the locale rule as warnings rather than refusals. Every run that calls the AI is a real, paid call.
