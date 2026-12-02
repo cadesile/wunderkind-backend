@@ -3,7 +3,7 @@
 // Regenerate:  bash scripts/build-sponsor-compositor.sh
 //
 // Source:      wunderkind-app/src/components/sponsor-sprite/sponsor16.ts
-// Source sha:  4d26389384c5100c
+// Source sha:  c7f65a5c3a1ed5ef
 //
 // Everything below is that file passed through esbuild (type-stripping only)
 // plus scripts/sponsor-compositor/entry.ts. The build verifies the source
@@ -188,15 +188,23 @@
     });
     return out;
   }
+  function threeLineSets(text) {
+    const words = text.split(" ");
+    const sets = [];
+    for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++) {
+      sets.push([words.slice(0, i).join(" "), words.slice(i, j).join(" "), words.slice(j).join(" ")]);
+    }
+    return sets;
+  }
   function lineSets(text) {
     const words = text.split(" ");
     const sets = [[text]];
     for (let i = 1; i < words.length; i++) sets.push([words.slice(0, i).join(" "), words.slice(i).join(" ")]);
     return sets;
   }
-  function fitText(text, maxW, maxH) {
+  function fitText(text, maxW, maxH, sets = lineSets(text)) {
     let best = null;
-    for (const lines of lineSets(text)) {
+    for (const lines of sets) {
       const k = Math.floor(Math.min(maxW / blockW(lines, 1), maxH / blockH(lines, 1)));
       if (k < 1) continue;
       if (!best || k > best.k) best = { lines, k, w: blockW(lines, k), h: blockH(lines, k) };
@@ -277,6 +285,7 @@
       const gap = Math.max(1, Math.round(side / 6));
       const availW = boxW - side - gap;
       let fit = name ? fitText(name, availW, side * 0.7) : null;
+      if (!fit && name) fit = fitText(name, availW, side, threeLineSets(name));
       if (!fit && n > 0) {
         fit = fitText(text, availW, side * 0.62);
         initialsInMark = !fit;
