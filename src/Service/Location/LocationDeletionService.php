@@ -148,6 +148,94 @@ final class LocationDeletionService
         });
     }
 
+    /**
+     * Every town in a country, and which of them a player still holds (Courtney, 2026-12-02).
+     *
+     * The dry run behind the dashboard's DELETE ALL TOWNS confirm step: the same rule as
+     * deleteTown(), asked of every town, with nothing deleted.
+     *
+     * @return array{total: int, deletable: int, blocked: array<string, string>, npcClubs: int}
+     *         blocked = town name => reason; npcClubs = NPC clubs placed in deletable towns,
+     *         which lose their town (and so their seat) when it goes
+     */
+    public function previewDeleteAllTowns(string $countryCode): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT id, town FROM location WHERE country_code = :code ORDER BY town',
+            ['code' => $countryCode],
+        );
+
+        $blocked   = [];
+        $deletable = [];
+
+        foreach ($rows as $row) {
+            $reason = $this->takenReason($this->connection, (string) $row['id']);
+
+            if ($reason !== null) {
+                $blocked[(string) $row['town']] = $reason;
+            } else {
+                $deletable[] = (string) $row['id'];
+            }
+        }
+
+        $npcClubs = $deletable === [] ? 0 : (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM npc_club WHERE location_id IN (:ids)',
+            ['ids' => $deletable],
+            ['ids' => ArrayParameterType::STRING],
+        );
+
+        return [
+            'total'     => \count($rows),
+            'deletable' => \count($deletable),
+            'blocked'   => $blocked,
+            'npcClubs'  => $npcClubs,
+        ];
+    }
+
+    /**
+     * Delete every town in a country that no player holds, so the list can be rebuilt
+     * (Courtney, 2026-12-02 — e.g. China and Egypt after the Latin-alphabet fix).
+     *
+     * Same rule as deleteTown(): kept when a player has a claim there (active or released), a
+     * player club calls it home, or a plot is on hold. NPC clubs seated in a deleted town lose
+     * their town and seat through the FK's SET NULL, as with a single delete.
+     *
+     * @return array{deleted: int, blocked: array<string, string>} blocked = town name => reason
+     */
+    public function deleteAllTowns(string $countryCode): array
+    {
+        return $this->connection->transactional(function (Connection $c) use ($countryCode): array {
+            // Locked so a claim or hold cannot land between the check and the delete.
+            $rows = $c->fetchAllAssociative(
+                'SELECT id, town FROM location WHERE country_code = :code ORDER BY town FOR UPDATE',
+                ['code' => $countryCode],
+            );
+
+            $blocked   = [];
+            $deletable = [];
+
+            foreach ($rows as $row) {
+                $reason = $this->takenReason($c, (string) $row['id']);
+
+                if ($reason !== null) {
+                    $blocked[(string) $row['town']] = $reason;
+                } else {
+                    $deletable[] = (string) $row['id'];
+                }
+            }
+
+            foreach (array_chunk($deletable, 500) as $chunk) {
+                $this->deleteRows($c, $chunk);
+            }
+
+            if ($deletable !== [] && \count($deletable) < \count($rows)) {
+                $this->classificationService->reclassifyCountry($countryCode);
+            }
+
+            return ['deleted' => \count($deletable), 'blocked' => $blocked];
+        });
+    }
+
     /** Why a player still holds part of this town, or null. */
     private function takenReason(Connection $c, string $locationId): ?string
     {
