@@ -333,12 +333,8 @@ class LocationRepository extends ServiceEntityRepository
             // The backlog joins the percentile the moment enrichment gives it a population.
             ->andWhere('l.population IS NOT NULL')
             ->andWhere('l.population > 0')
-            // NEVER A REVIEW-QUEUE TOWN (Courtney, 2026-12-02): a FAILED or NEEDS_REVIEW town
-            // may be deleted from Enrichment > Needs a human, so no NPC club is born there.
-            ->andWhere('l.enrichmentStatus NOT IN (:reviewQueue)')
             ->setParameter('country', strtoupper($countryCode))
             ->setParameter('active', LocationStatus::ACTIVE)
-            ->setParameter('reviewQueue', EnrichmentStatus::REVIEW_QUEUE_VALUES)
             ->orderBy('l.population', 'DESC')
             ->addOrderBy('l.town', 'ASC')
             ->getQuery()
