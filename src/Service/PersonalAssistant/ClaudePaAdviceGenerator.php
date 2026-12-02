@@ -6,6 +6,7 @@ namespace App\Service\PersonalAssistant;
 
 use App\Service\Ai\AiUnavailableException;
 use App\Service\Ai\AnthropicJsonClient;
+use App\Service\LatinScript;
 use Symfony\Component\HttpClient\Exception\TimeoutException;
 
 /**
@@ -53,6 +54,12 @@ final class ClaudePaAdviceGenerator implements PaAdviceGeneratorInterface
         $message = $response->data['message'] ?? null;
         if (!\is_string($message)) {
             throw new PaAdviceUnavailableException(PaAdviceUnavailableException::PROVIDER_ERROR, 'The reply had no message string.');
+        }
+
+        // Latin alphabet only (Courtney, 2026-12-02). A reply in another script is refused,
+        // so the app falls back to its own template advice.
+        if (!LatinScript::isLatin($message)) {
+            throw new PaAdviceUnavailableException(PaAdviceUnavailableException::PROVIDER_ERROR, 'The reply was not in the Latin alphabet.');
         }
 
         return $message;

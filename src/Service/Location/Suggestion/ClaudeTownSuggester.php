@@ -6,6 +6,7 @@ namespace App\Service\Location\Suggestion;
 
 use App\Entity\Location\CountryProfile;
 use App\Service\Ai\AnthropicJsonClient;
+use App\Service\LatinScript;
 
 /**
  * Asks Claude for towns a country's catalogue is missing.
@@ -235,7 +236,14 @@ final class ClaudeTownSuggester implements TownSuggesterInterface
     private function prompt(CountryProfile $country, array $excludeNames, int $max): string
     {
         $name     = $country->getName();
-        $excluded = \array_slice($excludeNames, 0, self::MAX_EXCLUSIONS_IN_PROMPT);
+        // Held names in another script are left out of the prompt: listing them invites the
+        // model to answer in the same script. Their romanised twins are still caught downstream
+        // by LocationSeedService's duplicate check.
+        $excluded = \array_slice(
+            array_values(array_filter($excludeNames, static fn (string $n): bool => LatinScript::isLatin($n))),
+            0,
+            self::MAX_EXCLUSIONS_IN_PROMPT,
+        );
 
         $andMore = \count($excludeNames) > \count($excluded)
             ? \sprintf("\n(That list is truncated; we hold %d in total.)", \count($excludeNames))
