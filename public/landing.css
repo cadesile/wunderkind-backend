@@ -2672,6 +2672,32 @@ button:focus-visible,
     align-items: flex-start;
 }
 .pillar-card p { font-size: 14px; line-height: 1.7; }
+
+/* The Owner's Seat has five cards: one column on phones, two per row from 640px (the
+   fifth spans the row), and from 1000px three over two on a six-column grid, so every
+   card stays wide enough for its pixel-font title. */
+#pillars .pillars-grid { grid-template-columns: 1fr; gap: 24px; }
+@media (min-width: 640px) {
+    #pillars .pillars-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #pillars .pillar-card:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+    #pillars .pillars-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    #pillars .pillar-card { grid-column: span 2; }
+    #pillars .pillar-card:nth-child(n + 4) { grid-column: span 3; }
+}
+.pillar-roles {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.pillar-roles li { padding-left: 14px; position: relative; color: var(--text-muted); }
+.pillar-roles li::before { content: '>'; position: absolute; left: 0; color: var(--cyan); }
+.pillar-roles strong { color: var(--text); font-weight: 700; }
 .pillar-index {
     font-size: 10px;
     line-height: 1.6;
@@ -3207,28 +3233,11 @@ button:focus-visible,
 .dr-legend-row.is-unformed dt { color: var(--text-muted); }
 .dr-footer { margin-top: 24px; font-size: 14px; color: var(--text-muted); }
 
-/* ── Leagues (#leagues) ──────────────────────────────────────────────────── */
-
-.leagues-section {
-    background: var(--bg-mid);
-    border-top: 4px solid var(--border);
-    border-bottom: 4px solid var(--border);
-}
-/* Intro prose on the left, the decorative pitch scene beside it. */
-.leagues-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 32px 56px;
-    align-items: center;
-}
-.leagues-intro { flex: 1 1 480px; min-width: 0; }
-.leagues-intro .section-sub { margin-bottom: 0; }
-.leagues-scene { flex: 0 1 250px; min-width: 0; margin-inline: auto; }
-.leagues-scene .scene { max-width: 250px; }
+/* ── Leagues ladder (now inside #plot-map's country panel, #leagues) ──── */
 
 /* ── The ladder: pyramid bar + payouts on one row per tier ──────────────── */
 .ladder {
-    margin-top: 48px;
+    margin-top: 0;
     background: var(--dark);
     border: 4px solid var(--border);
     box-shadow: 6px 6px 0 var(--border);
@@ -3308,6 +3317,9 @@ button:focus-visible,
 .ladder-row:last-child .ladder-bar { border-bottom-width: 3px; }
 .ladder-bar.is-bright { color: var(--dark); }
 .ladder-row.is-start .ladder-bar { --fill: var(--mint); color: var(--dark); }
+/* The tier the club card's club plays in. */
+.ladder-row.is-club td { background: color-mix(in srgb, var(--cyan) 14%, transparent); }
+.ladder-row.is-club .ladder-bar { outline: 3px solid var(--cyan); outline-offset: -3px; }
 .ladder-num {
     font-family: 'Press Start 2P', monospace;
     font-size: 8px;
@@ -4395,4 +4407,104 @@ button:focus-visible,
         overflow-y: auto;
         z-index: 50;
     }
+}
+
+/* ── Country panel under the map (#leagues): pyramid + a rival club ─────────
+   One .lg-country per LIVE country, all but the picked one hidden; landing.js swaps
+   them when a lit country (map) or its chip is picked, and draws the club card. */
+.pmap-live-chip.is-pickable { cursor: pointer; font: inherit; font-size: 14px; }
+.pmap-live-chip.is-pickable:hover { border-color: var(--mint-dim); }
+.pmap-live-chip.is-selected {
+    background: var(--mint);
+    color: var(--dark);
+    box-shadow: 2px 2px 0 var(--border), inset 0 0 0 2px #8fe3bb;
+}
+.pmap-live-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pmap-pick-hint { margin: -4px 0 12px; font-size: 13px; color: var(--text-muted); }
+.pmap-live-country.is-pickable { cursor: pointer; }
+.pmap-live-country.is-selected .pmap-live-fill { fill: #8fe3bb; }
+.pmap-live-country.is-selected .pmap-live-edge { fill: #fff; }
+.pmap-own.is-selected .pmap-own-fill { fill: var(--gold); }
+.pmap-own.is-selected .pmap-own-edge { fill: #fff; }
+
+.lg-panel { margin-top: 48px; scroll-margin-top: 80px; }
+.lg-country[hidden] { display: none; }
+.lg-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 8px;
+}
+.lg-flag { width: 36px; height: auto; }
+.lg-title { margin: 0; font-size: clamp(16px, 2.4vw, 24px); line-height: 1.4; color: var(--text); }
+.lg-stats { font-size: 10px; line-height: 1.6; color: var(--mint); }
+.lg-sub { margin: 12px 0 24px; max-width: 760px; font-size: 15px; line-height: 1.7; color: var(--text-muted); }
+.lg-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    align-items: start;
+}
+.lg-body.is-solo { grid-template-columns: minmax(0, 1fr); }
+
+.lg-club {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 20px 18px 18px;
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-top: 4px solid var(--cyan);
+    box-shadow: 6px 6px 0 var(--border);
+    text-align: center;
+}
+.lg-club-tag { align-self: flex-start; font-size: 8px; line-height: 1.6; color: var(--cyan); }
+.lg-club-id {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 18px;
+    min-height: 120px;
+    margin-top: 6px;
+}
+.lg-club-badge svg { display: block; width: 84px; height: auto; }
+.lg-club-kit svg { display: block; width: 72px; height: auto; }
+.lg-club-name { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--text); }
+.lg-club-league { margin: 0; font-size: 13px; color: var(--mint); }
+.lg-club-stadium {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--dark);
+    border: 3px solid var(--border);
+    aspect-ratio: 4 / 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.lg-club-stadium-slot { display: block; width: 100%; }
+.lg-club-stadium-slot svg { display: block; width: 100%; height: auto; }
+.lg-club-ground { margin: 0; min-height: 1.4em; font-size: 13px; color: var(--text-muted); }
+.lg-club-next {
+    margin-top: 6px;
+    padding: 10px 14px;
+    font-size: 8px;
+    color: var(--dark);
+    background: var(--cyan);
+    border: 3px solid var(--border);
+    box-shadow: 3px 3px 0 var(--border);
+    cursor: pointer;
+}
+.lg-club-next:hover { filter: brightness(1.1); }
+.lg-club-next:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--border); }
+
+@media (max-width: 1000px) {
+    .lg-body { grid-template-columns: minmax(0, 1fr); }
+    .lg-club { max-width: 420px; width: 100%; justify-self: center; }
+}
+@media (max-width: 640px) {
+    .lg-panel { margin-top: 32px; }
+    .lg-sub { font-size: 14px; }
 }
