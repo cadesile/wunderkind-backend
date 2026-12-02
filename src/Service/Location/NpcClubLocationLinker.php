@@ -59,7 +59,7 @@ final class NpcClubLocationLinker
         int $sampleSize = 15,
     ): array {
         $clubs     = $this->fetchClubs($countryCodes, $relink);
-        $townsByCc = $this->matcher->townsByCountry($countryCodes);
+        $townsByCc = $this->matcher->townsByCountry($countryCodes, excludeReviewQueue: true);
 
         $result = [
             'considered'       => count($clubs),
