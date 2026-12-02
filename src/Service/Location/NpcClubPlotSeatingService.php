@@ -91,6 +91,8 @@ final class NpcClubPlotSeatingService
                   JOIN location l ON l.id = c.location_id
                  WHERE c.land_plot_id IS NULL
                    AND l.country_code = :code
+                   -- never seat a club in a review-queue town (Courtney, 2026-12-02)
+                   AND l.enrichment_status NOT IN ('needs_review', 'failed')
             )
             UPDATE npc_club
                SET land_plot_id = pairing.plot_id

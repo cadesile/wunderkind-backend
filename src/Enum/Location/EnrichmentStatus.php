@@ -21,6 +21,12 @@ enum EnrichmentStatus: string
     case NEEDS_REVIEW = 'needs_review';
     case FAILED       = 'failed';
 
+    /**
+     * The statuses on Enrichment > Needs a human. Towns in them can be deleted there, so NPC
+     * club generation, linking and plot seating never place a club in one (Courtney, 2026-12-02).
+     */
+    public const REVIEW_QUEUE_VALUES = ['needs_review', 'failed'];
+
     /** Statuses an admin sweep may re-queue; ENRICHED rows are never re-enriched. */
     public function isReEnrichable(): bool
     {

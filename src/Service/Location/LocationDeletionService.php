@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Location;
 
+use App\Enum\Location\EnrichmentStatus;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
@@ -22,12 +23,13 @@ use Doctrine\DBAL\Connection;
  *  - any plot_claim, released or not — claims carry real money and their history is the
  *    ledger's evidence; the FK is ON DELETE RESTRICT for that reason;
  *  - a user club with this as its home town (club.home_location_id would silently go NULL);
- *  - an NPC club placed in this town (npc_club.location_id would go NULL and world packs
- *    snapshot the town's name for it);
  *  - an open plot hold — a player is part-way through buying land here right now.
  *
- * WHAT GOES WITH IT, deliberately: its unclaimed plots, spent/expired holds on them, its
- * enrichment attempts, stadium estimates and rival rows. Holds go first, explicitly, because
+ * WHAT GOES WITH IT, deliberately: its unclaimed plots, spent/expired holds on them, the NPC
+ * clubs placed in it or seated on its plots (Courtney, 2026-12-02: review towns are deleted
+ * with their plots and clubs, not left with unseated NPC clubs behind), its enrichment
+ * attempts, stadium estimates and rival rows. An NPC club's match results and transfers keep
+ * their rows with the club link nulled (FK SET NULL); its world-pack generation rows cascade. Holds go first, explicitly, because
  * plot_hold → stadium_estimate is ON DELETE RESTRICT and would otherwise fight the location's
  * own cascade. Towns that listed the deleted town as a rival are marked stale so the next
  * rivals pass refills their set, and the country is re-banded so the city-size pyramid does
@@ -39,7 +41,7 @@ use Doctrine\DBAL\Connection;
 final class LocationDeletionService
 {
     /** The enrichment statuses the review queue lists, and so the only ones deletable here. */
-    public const DELETABLE_STATUSES = ['failed', 'needs_review'];
+    public const DELETABLE_STATUSES = EnrichmentStatus::REVIEW_QUEUE_VALUES;
 
     public function __construct(
         private readonly Connection                    $connection,
@@ -51,15 +53,17 @@ final class LocationDeletionService
      *
      * @param list<string> $ids location ids
      *
-     * @return array{deleted: list<string>, blocked: array<string, string>} deleted town names,
-     *         and town name => reason for each one kept
+     * @return array{deleted: list<string>, blocked: array<string, string>, npcClubs: int, plots: int}
+     *         deleted town names, town name => reason for each one kept, and how many NPC clubs
+     *         and free plots went with the deleted towns
      */
     public function deleteUnenrichable(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, static fn ($id): bool => \is_string($id) && $id !== '')));
+        $none = ['deleted' => [], 'blocked' => [], 'npcClubs' => 0, 'plots' => 0];
+        $ids  = array_values(array_unique(array_filter($ids, static fn ($id): bool => \is_string($id) && $id !== '')));
 
         if ($ids === []) {
-            return ['deleted' => [], 'blocked' => []];
+            return $none;
         }
 
         // Ids that are not valid uuids would make Postgres throw on the cast; drop them here.
@@ -69,7 +73,7 @@ final class LocationDeletionService
         )));
 
         if ($ids === []) {
-            return ['deleted' => [], 'blocked' => []];
+            return $none;
         }
 
         return $this->connection->transactional(function (Connection $c) use ($ids): array {
@@ -99,7 +103,16 @@ final class LocationDeletionService
                 $countries[(string) $row['country_code']] = true;
             }
 
+            $npcClubs = 0;
+            $plots    = 0;
+
             if ($deletable !== []) {
+                $npcClubs = $this->deleteNpcClubs($c, $deletable);
+                $plots    = (int) $c->fetchOne(
+                    'SELECT COUNT(*) FROM land_plot WHERE location_id IN (:ids)',
+                    ['ids' => $deletable],
+                    ['ids' => ArrayParameterType::STRING],
+                );
                 $this->deleteRows($c, $deletable);
             }
 
@@ -107,7 +120,7 @@ final class LocationDeletionService
                 $this->classificationService->reclassifyCountry((string) $country);
             }
 
-            return ['deleted' => $deleted, 'blocked' => $blocked];
+            return ['deleted' => $deleted, 'blocked' => $blocked, 'npcClubs' => $npcClubs, 'plots' => $plots];
         });
     }
 
@@ -292,11 +305,6 @@ final class LocationDeletionService
             return \sprintf('%d club(s) call it home — retire it instead', $clubs);
         }
 
-        $npcClubs = (int) $c->fetchOne('SELECT COUNT(*) FROM npc_club WHERE location_id = :id', $id);
-        if ($npcClubs > 0) {
-            return \sprintf('%d NPC club(s) are placed there — retire it instead', $npcClubs);
-        }
-
         $openHolds = (int) $c->fetchOne(
             'SELECT COUNT(*) FROM plot_hold h JOIN land_plot p ON p.id = h.plot_id
               WHERE p.location_id = :id
@@ -308,6 +316,68 @@ final class LocationDeletionService
         }
 
         return null;
+    }
+
+    /**
+     * Delete the NPC clubs placed in these towns or seated on their plots, and say how many.
+     *
+     * Raw delete, the same one CountryDeletionService uses: match_result.opponent_club_id and
+     * transfer.npc_club_id are ON DELETE SET NULL (the history rows stay), and
+     * world_pack_generation_club_run cascades. NPC squads live inside the club row.
+     *
+     * @param list<string> $ids location ids
+     */
+    private function deleteNpcClubs(Connection $c, array $ids): int
+    {
+        return (int) $c->executeStatement(
+            'DELETE FROM npc_club
+              WHERE location_id IN (:ids)
+                 OR land_plot_id IN (SELECT id FROM land_plot WHERE location_id IN (:ids))',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::STRING],
+        );
+    }
+
+    /**
+     * What deleting these review-queue towns would take with it, per town, for the queue's
+     * columns: free plots, NPC clubs, and what a player holds there (which keeps the town).
+     *
+     * @param list<string> $ids location ids
+     *
+     * @return array<string, array{plots: int, npcClubs: int, playerClaims: int, playerClubs: int}>
+     */
+    public function reviewQueueImpact(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT l.id,
+                    (SELECT COUNT(*) FROM land_plot p WHERE p.location_id = l.id) AS plots,
+                    (SELECT COUNT(*) FROM npc_club n
+                      WHERE n.location_id = l.id
+                         OR n.land_plot_id IN (SELECT p.id FROM land_plot p WHERE p.location_id = l.id)) AS npc_clubs,
+                    (SELECT COUNT(*) FROM plot_claim pc WHERE pc.location_id = l.id) AS player_claims,
+                    (SELECT COUNT(*) FROM club c WHERE c.home_location_id = l.id) AS player_clubs
+               FROM location l
+              WHERE l.id IN (:ids)',
+            ['ids' => $ids],
+            ['ids' => ArrayParameterType::STRING],
+        );
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $out[(string) $row['id']] = [
+                'plots'        => (int) $row['plots'],
+                'npcClubs'     => (int) $row['npc_clubs'],
+                'playerClaims' => (int) $row['player_claims'],
+                'playerClubs'  => (int) $row['player_clubs'],
+            ];
+        }
+
+        return $out;
     }
 
     /** @param list<string> $ids */
