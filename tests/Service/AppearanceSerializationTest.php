@@ -6,6 +6,9 @@ namespace App\Tests\Service;
 
 use App\Entity\Player;
 use App\Entity\Scout;
+use App\Entity\Staff;
+use App\EventSubscriber\AppearanceLifecycleSubscriber;
+use App\Service\Appearance\AppearanceGeneratorService;
 use App\Service\WorldPackSnapshotBuilder;
 use PHPUnit\Framework\TestCase;
 
@@ -47,6 +50,40 @@ class AppearanceSerializationTest extends TestCase
 
         $this->assertArrayHasKey('appearance', $snap);
         $this->assertSame($appearance, $snap['appearance']);
+    }
+
+    /**
+     * Pack people are never persisted, so the prePersist listener never gave them a look and
+     * they went out with `appearance: null` (2026-12-03). The builder now fills it, with the
+     * nationality's skin weights: Chinese = East Asia, which has no s5/s6.
+     */
+    public function testPackPeopleWithNoAppearanceGetOneWithTheirCountryMix(): void
+    {
+        $svc = new WorldPackSnapshotBuilder(
+            appearances: new AppearanceLifecycleSubscriber(new AppearanceGeneratorService()),
+        );
+        for ($i = 0; $i < 60; $i++) {
+            $staff = new Staff('Zhong', 'Qiu');
+            $staff->setNationality('Chinese');
+            $scout = new Scout('Chuan Sun');
+            $scout->setNationality('Chinese');
+            foreach ([$svc->buildStaffSnapshot($staff), $svc->buildScoutSnapshot($scout)] as $snap) {
+                $this->assertIsArray($snap['appearance']);
+                $this->assertContains($snap['appearance']['skin'], ['s1', 's2', 's3', 's4']);
+            }
+        }
+    }
+
+    public function testAStoredAppearanceIsNeverReplaced(): void
+    {
+        $svc = new WorldPackSnapshotBuilder(
+            appearances: new AppearanceLifecycleSubscriber(new AppearanceGeneratorService()),
+        );
+        $stored = ['skin' => 's6', 'hair' => 'afro'];
+        $staff = new Staff('A', 'B');
+        $staff->setNationality('Chinese');
+        $staff->setAppearance($stored);
+        $this->assertSame($stored, $svc->buildStaffSnapshot($staff)['appearance']);
     }
 
     private static function buildService(): WorldPackSnapshotBuilder
