@@ -2180,6 +2180,7 @@ class DashboardController extends AbstractDashboardController
         ]);
         yield MenuItem::subMenu('Comms', 'megaphone')->setSubItems([
             MenuItem::linkTo(AdminMessageCrudController::class, 'Announcements'),
+            MenuItem::linkTo(FeatureTipCrudController::class, 'Feature tips'),
             MenuItem::linkTo(AudienceGroupCrudController::class, 'Audience groups'),
             MenuItem::linkTo(NotificationLogCrudController::class, 'Notification logs'),
             MenuItem::linkToRoute('Social connections', null, 'admin_social_connections'),
