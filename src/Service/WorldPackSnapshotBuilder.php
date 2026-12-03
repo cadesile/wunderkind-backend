@@ -13,6 +13,7 @@ use App\Entity\Staff;
 use App\Enum\Country;
 use App\Enum\PlayerPosition;
 use App\Enum\Tier;
+use App\EventSubscriber\AppearanceLifecycleSubscriber;
 
 /**
  * Pure entity→array snapshot mappers plus the position/agent-distribution
@@ -53,8 +54,17 @@ class WorldPackSnapshotBuilder
     /** As above, one level down, inside the nested `agent` block. */
     private const MONEY_KEYS_STRIPPED_FROM_AGENTS = ['commissionRate'];
 
+    /**
+     * `$appearances` fills a look for anyone who has none yet (2026-12-03). Starter packs and
+     * world-pack clubs are built from entities that are never persisted, so the prePersist
+     * listener never ran for them and every pack person went out with `appearance: null`,
+     * leaving the device to invent one. Filling it here means the backend owns every look, with
+     * the country's skin mix, and the device generator stays a fallback only. Optional so
+     * `new WorldPackSnapshotBuilder()` in tests keeps working.
+     */
     public function __construct(
         private readonly PlayerSnapshotSerializer $playerSnapshots = new PlayerSnapshotSerializer(),
+        private readonly ?AppearanceLifecycleSubscriber $appearances = null,
     ) {}
 
     /**
@@ -225,6 +235,7 @@ class WorldPackSnapshotBuilder
      */
     public function buildPlayerSnapshot(Player $player): array
     {
+        $this->appearances?->fill($player);
         $snapshot = $this->playerSnapshots->serialize($player);
 
         foreach (self::MONEY_KEYS_STRIPPED_FROM_PACKS as $key) {
@@ -244,6 +255,7 @@ class WorldPackSnapshotBuilder
 
     public function buildStaffSnapshot(Staff $staff): array
     {
+        $this->appearances?->fill($staff);
         // getRole() returns StaffRole backed enum — use ->value
         return [
             'id'              => (string) $staff->getId(),
@@ -273,6 +285,7 @@ class WorldPackSnapshotBuilder
      */
     public function buildScoutSnapshot(Scout $scout): array
     {
+        $this->appearances?->fill($scout);
         return [
             'id'          => (string) $scout->getId(),
             'name'        => $scout->getName(),
