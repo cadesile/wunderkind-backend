@@ -28,6 +28,7 @@ class GameConfigController extends AbstractController
         private readonly NarrativeTranslationService $translationService,
         private readonly \App\Service\Economy\EconomyConfigPublisher $economyConfigPublisher,
         private readonly \App\Repository\PersonalAssistantRepository $personalAssistantRepository,
+        private readonly \App\Repository\FeatureTipRepository $featureTipRepository,
         private readonly \App\Repository\CurrencyRepository $currencyRepository,
         private readonly \App\Repository\Location\CountryProfileRepository $countryProfileRepository,
     ) {}
@@ -410,6 +411,14 @@ class GameConfigController extends AbstractController
             'personalAssistants' => array_map(
                 static fn ($pa) => $pa->toConfigArray(),
                 $this->personalAssistantRepository->findActiveOrdered(),
+            ),
+
+            // Feature tips (Courtney, 2026-12-03): PA lines that point players at features. Active
+            // and not yet ended, highest priority first; the app picks one on the device after a
+            // week advance and shows each once per player. See App\Entity\FeatureTip.
+            'featureTips' => array_map(
+                static fn ($tip) => $tip->toConfigArray(),
+                $this->featureTipRepository->findServable(new \DateTimeImmutable()),
             ),
 
             // Display currencies (Courtney, 2026-11-28). DISPLAY ONLY: every value above and

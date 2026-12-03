@@ -45,7 +45,7 @@ final class PaAdviceCache
             unset($context['gameDate']);
         }
 
-        $payload = self::sortKeys([
+        $parts = [
             'model'    => $this->model,
             'system'   => $systemPrompt,
             'pa'       => $request->personalityId,
@@ -58,7 +58,13 @@ final class PaAdviceCache
                 'lastName'  => $owner?->lastName,
                 'gender'    => $owner?->gender,
             ],
-        ]);
+        ];
+        // The owner's question shapes the reply, so it is part of the key; added only when sent,
+        // so requests from apps that send none keep the keys they already had.
+        if ($request->question !== null) {
+            $parts['question'] = $request->question;
+        }
+        $payload = self::sortKeys($parts);
 
         return 'pa_advice_reply.' . hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));
     }

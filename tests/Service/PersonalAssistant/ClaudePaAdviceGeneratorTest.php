@@ -44,7 +44,7 @@ final class ClaudePaAdviceGeneratorTest extends TestCase
         $text = $this->generator(self::reply('All good, boss.'))->generate('SYSTEM RULES', 'USER DATA', ['type' => 'object'], 8);
 
         self::assertSame('All good, boss.', $text);
-        self::assertSame('SYSTEM RULES', $this->sentBody['system']);
+        self::assertStringEndsWith("\n\nSYSTEM RULES", $this->sentBody['system']); // after the client's Latin-alphabet rule
         self::assertSame([['role' => 'user', 'content' => 'USER DATA']], $this->sentBody['messages']);
         self::assertSame('low', $this->sentBody['output_config']['effort']);
         self::assertSame('claude-haiku-5-5', $this->sentBody['model']);
