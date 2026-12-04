@@ -68,9 +68,16 @@ final class LandPlotProvisioner
      *
      * @return array{locations: int, plotsAdded: int}
      */
-    public function provisionCountry(string $countryCode, bool $dryRun = false): array
+    public function provisionCountry(string $countryCode, bool $dryRun = false, bool $clear = true): array
     {
         $code = strtoupper(trim($countryCode));
+
+        // THE STORED BAND, NOT THE ENTITY'S. LocationClassificationService re-bands with a plain
+        // UPDATE, so a Location already in the identity map (the town being enriched, say) still
+        // reports the size it had before. Reading the column is what stops a freshly banded BIG
+        // town being topped up to the SMALL target. Seen on dev 2026-12-04: every China town at
+        // the SMALL count, Beijing included.
+        $sizes = $this->storedCitySizes('l.country_code = :code', ['code' => $code]);
 
         // Current plot counts per town, in one query rather than one per location.
         $existing = [];
@@ -100,7 +107,7 @@ final class LandPlotProvisioner
                 continue;
             }
 
-            $target  = $config->plotsForCitySize($location->getCitySize());
+            $target  = $config->plotsForCitySize($sizes[(string) $location->getId()] ?? $location->getCitySize());
             $current = $existing[(string) $location->getId()] ?? ['plots' => 0, 'highest' => 0];
 
             if ($current['plots'] >= $target) {
@@ -125,7 +132,12 @@ final class LandPlotProvisioner
 
         if (!$dryRun && $plotsAdded > 0) {
             $this->em->flush();
-            $this->em->clear();
+
+            // A caller midway through its own unit of work (enrichment, via a reclassification)
+            // still holds entities it is about to use, so it opts out of the clear.
+            if ($clear) {
+                $this->em->clear();
+            }
         }
 
         return ['locations' => $locations, 'plotsAdded' => $plotsAdded];
@@ -143,7 +155,11 @@ final class LandPlotProvisioner
             return 0;
         }
 
-        $target  = $this->configRepository->getConfig()->plotsForCitySize($location->getCitySize());
+        // Stored band, for the same reason as provisionCountry(): a reclassification just before
+        // this call wrote the column without touching the entity.
+        $size    = $this->storedCitySizes('l.id = :id', ['id' => (string) $location->getId()])[(string) $location->getId()]
+            ?? $location->getCitySize();
+        $target  = $this->configRepository->getConfig()->plotsForCitySize($size);
         $row     = $this->em->getConnection()->fetchAssociative(
             'SELECT COUNT(*) AS plots, COALESCE(MAX(plot_number), 0) AS highest
                FROM land_plot WHERE location_id = :id',
@@ -306,6 +322,31 @@ final class LandPlotProvisioner
             $params,
             $types,
         );
+    }
+
+    /**
+     * city_size as stored, keyed by location id.
+     *
+     * @param array<string, string> $params
+     *
+     * @return array<string, CitySize>
+     */
+    private function storedCitySizes(string $where, array $params): array
+    {
+        $out = [];
+
+        foreach ($this->em->getConnection()->fetchAllAssociative(
+            "SELECT l.id, l.city_size FROM location l WHERE {$where}",
+            $params,
+        ) as $row) {
+            $size = CitySize::tryFrom((string) $row['city_size']);
+
+            if ($size !== null) {
+                $out[(string) $row['id']] = $size;
+            }
+        }
+
+        return $out;
     }
 
     /**
