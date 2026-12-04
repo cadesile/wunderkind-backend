@@ -142,6 +142,41 @@ class LandPlotProvisioningRulesTest extends KernelTestCase
         self::assertSame(4, $this->plotCount($big), 'and nothing taken away');
     }
 
+    // ── Re-banding up ──────────────────────────────────────────────────────
+
+    public function testTheStoredBandWinsOverAStaleEntity(): void
+    {
+        // Reclassification writes city_size with a plain UPDATE, so the managed entity still
+        // says SMALL. Seen on dev 2026-12-04: every China town at the SMALL count, Beijing too.
+        $town = $this->town('Promoted', CitySize::SMALL, priced: true);
+        $this->connection->executeStatement(
+            "UPDATE location SET city_size = 'BIG' WHERE id = :id",
+            ['id' => (string) $town->getId()],
+        );
+
+        self::assertSame(CitySize::SMALL, $town->getCitySize(), 'precondition: the entity is stale');
+        self::assertSame(4, $this->provisioner->provisionLocation($town));
+    }
+
+    public function testReclassifyingTopsUpATownThatMovedUp(): void
+    {
+        // Priced while the country was half-built, so it banded SMALL and got one plot.
+        $town = $this->town('Capital', CitySize::SMALL, priced: true);
+        $this->provisioner->provisionLocation($town);
+        self::assertSame(1, $this->activePlotCount($town));
+
+        $this->connection->executeStatement(
+            "UPDATE location SET city_size = 'BIG' WHERE id = :id",
+            ['id' => (string) $town->getId()],
+        );
+
+        $result = $this->provisioner->provisionCountry(self::COUNTRY, clear: false);
+
+        self::assertSame(3, $result['plotsAdded']);
+        self::assertSame(4, $this->activePlotCount($town));
+        self::assertTrue($this->em->contains($town), 'clear: false keeps the caller\'s entities managed');
+    }
+
     // ── Reaping the surplus ─────────────────────────────────────────────────
 
     public function testReBandingDownRetiresThePlotsNobodyHolds(): void
