@@ -45,7 +45,21 @@ final class AppearanceGeneratorService
      * The provider is optional so `new AppearanceGeneratorService()` keeps working (tests, the
      * spoof entrant service): without one, skin follows the built-in WorldRegion table as before.
      */
-    public function __construct(private readonly ?SkinWeightProvider $skinWeights = null) {}
+    public function __construct(
+        private readonly ?SkinWeightProvider $skinWeights = null,
+        private readonly ?AppearanceProfileProvider $profiles = null,
+    ) {}
+
+    /**
+     * The country's Appearance profile (Courtney, 2026-12-04): admin fields, else the region
+     * preset, else the global default. Without the provider (tests, spoof entrants) the built-in
+     * presets still apply, so a Chinese spoof entrant is not blond either.
+     */
+    public function profileFor(?string $nationality): AppearanceProfile
+    {
+        return $this->profiles?->forNationality($nationality)
+            ?? AppearanceProfileProvider::builtInForNationality($nationality);
+    }
 
     /** @return array<string, mixed> */
     public function generate(string $id, AppearanceRole $role, int $age, ?string $nationality = null): array
@@ -66,15 +80,20 @@ final class AppearanceGeneratorService
             ? $rng->pick($skinValues)
             : $rng->weightedPick($skinValues, $weights);
 
-        // Hair style — weighted by age band; mohawk/afro/cornrows stay rare at every age.
-        $hairWeights = $this->hairStyleWeights($age);
+        $profile = $this->profileFor($nationality);
+
+        // Hair style — weighted by age band, then by how well each style suits the country's
+        // hair texture mix for this skin tone (Courtney, 2026-12-04): afros, cornrows and locs
+        // follow coily hair rather than being a flat rare roll everywhere.
+        $hairWeights = $profile->hairStyleWeightsFor($this->hairStyleWeights($age), $skin);
         $hair        = $rng->weightedPick(array_keys($hairWeights), array_values($hairWeights));
 
-        // Hair color — older entities skew grey; ginger (orange) is rare at every age.
-        $hairColorWeights = $this->hairColorWeights();
-        $hairColor = ($age > 45 && $rng->chance(0.4))
-            ? HairColor::GREY->value
-            : $rng->weightedPick(array_keys($hairColorWeights), array_values($hairColorWeights));
+        // Hair colour — grey rises with age everywhere; otherwise the country's mix, nudged by
+        // skin tone (a dark-skinned player is rarely blond). Always two draws.
+        $greyRoll         = $rng->chance(AppearanceProfile::greyChance($age));
+        $hairColorWeights = $profile->hairColorWeightsFor($skin);
+        $pickedColor      = $rng->weightedPick(array_keys($hairColorWeights), array_values($hairColorWeights));
+        $hairColor        = $greyRoll ? HairColor::GREY->value : $pickedColor;
 
         // Face — pure cosmetic pick, no morale/personality coupling. Players
         // always default to neutral; only staff/scout/agent get a varied expression.
@@ -83,8 +102,8 @@ final class AppearanceGeneratorService
         // faces are the unhappy end of its morale ladder, and a uniform pick over
         // all fifteen would make roughly a fifth of every staff pool look
         // miserable or distraught for no reason — these are stored identity
-        // sprites, not a live mood readout. Same reasoning as GINGER's 5% in
-        // hairColorWeights().
+        // sprites, not a live mood readout. Same reasoning as red hair being
+        // rare in most countries' Appearance profiles.
         if ($isPlayer) {
             $face = Face::NEUTRAL->value;
         } else {
@@ -93,7 +112,7 @@ final class AppearanceGeneratorService
         }
 
         // Facial hair — age-gated by role; players skew later/rarer than staff.
-        $facial = $this->rollFacialHair($rng, $age, $isPlayer);
+        $facial = $this->rollFacialHair($rng, $age, $isPlayer, $profile);
 
         // Lip color — dark skin tones always get the reserved deep-brown lip;
         // everyone else picks uniformly from the rest of the palette.
@@ -145,7 +164,7 @@ final class AppearanceGeneratorService
             $glasses  = false;
         }
 
-        $extras = $this->rollExtras($rng, $age, $isPlayer, $outfit);
+        $extras = $this->rollExtras($rng, $age, $isPlayer, $outfit, $profile);
 
         return [
             'hair'      => $hair,
@@ -187,7 +206,7 @@ final class AppearanceGeneratorService
      *
      * @return array<string, bool|string|list<string>>
      */
-    private function rollExtras(SeededRng $rng, int $age, bool $isPlayer, string $outfit): array
+    private function rollExtras(SeededRng $rng, int $age, bool $isPlayer, string $outfit, AppearanceProfile $profile): array
     {
         $adult = $age >= 18;
 
@@ -228,10 +247,13 @@ final class AppearanceGeneratorService
         if ($adult) {
             // Only ink that this role and outfit actually leave on show — the same
             // rule the sprite draws by and the admin widget offers by.
-            $visible = Tattoo::visibleFor($isPlayer, Outfit::tryFrom($outfit));
+            // The per-site chance comes from the country's tattoo likelihood (Courtney,
+            // 2026-12-04); the old fixed 15% is the default's 62%.
+            $visible  = Tattoo::visibleFor($isPlayer, Outfit::tryFrom($outfit));
+            $siteOdds = $profile->tattooSiteChance();
 
             foreach ($visible as $tattoo) {
-                if ($rng->chance(0.15)) {
+                if ($rng->chance($siteOdds)) {
                     $extras['tattoos'][] = $tattoo->value;
                 }
             }
@@ -274,14 +296,6 @@ final class AppearanceGeneratorService
         );
     }
 
-    /**
-     * Percentage weights keyed by HairColor value, in HairColor enum order.
-     * Ginger (orange) is deliberately rare; the rest share the remainder
-     * roughly evenly. Independent of age — the separate age>45 grey-forcing
-     * chance in `generate()` runs first and short-circuits this entirely.
-     *
-     * @return array<string, int>
-     */
     /**
      * Percentage weights keyed by Face value, in Face enum order. Staff/scout/agent
      * only — players are always NEUTRAL.
@@ -326,38 +340,25 @@ final class AppearanceGeneratorService
         );
     }
 
-    public function hairColorWeights(): array
-    {
-        // [BLACK, DARK_BROWN, BROWN, GINGER, BLONDE, GREY]
-        $weights = [20, 20, 20, 5, 20, 15];
-
-        return array_combine(
-            array_map(static fn (HairColor $c) => $c->value, HairColor::cases()),
-            $weights,
-        );
-    }
-
     /**
      * Facial hair, age-gated by role. Players are newly eligible (they were
      * previously hardcoded to 'none') but at a higher minimum age and a lower
      * overall chance than staff/scout/agent, reflecting that it's an
      * occasional look rather than the norm.
      */
-    private function rollFacialHair(SeededRng $rng, int $age, bool $isPlayer): string
+    private function rollFacialHair(SeededRng $rng, int $age, bool $isPlayer, AppearanceProfile $profile): string
     {
         $minAge = $isPlayer ? 25 : 20;
         if ($age < $minAge) {
             return 'none';
         }
 
-        $growsFacialHair = $isPlayer ? 0.35 : 0.60;
-        if (!$rng->chance($growsFacialHair)) {
+        // The country's facial hair frequency and beard share (Courtney, 2026-12-04). Players
+        // keep growing it at 35/60 of the staff rate, the ratio this always had.
+        if (!$rng->chance($profile->facialHairChance($isPlayer))) {
             return 'none';
         }
 
-        $pool = $age > 45
-            ? ['stubble', 'beard', 'beard']
-            : ['stubble', 'stubble', 'beard'];
-        return $rng->pick($pool);
+        return $rng->chance($profile->beardChance($age)) ? 'beard' : 'stubble';
     }
 }

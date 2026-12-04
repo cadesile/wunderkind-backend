@@ -68,6 +68,7 @@ class LocationDashboardController extends AbstractController
         private readonly \App\Service\WorldPack\WorldPackGenerationOrchestrator $worldPackOrchestrator,
         private readonly \App\Repository\LeagueRepository $leagueRepository,
         private readonly \App\Service\Location\LocationDeletionService $locationDeletion,
+        private readonly \App\Service\Appearance\AppearanceProfileProvider $appearanceProfiles,
     ) {}
 
     #[Route('/admin/locations/dashboard', name: 'admin_locations_dashboard', methods: ['GET'])]
@@ -145,6 +146,16 @@ class LocationDashboardController extends AbstractController
                 : \App\Service\Appearance\SkinWeightProvider::builtIn($c),
             // What the six fields load with: the saved mix, else the built-in default.
             'skinDefault'  => $c === null ? null : \App\Service\Appearance\SkinWeightProvider::defaultFor($c),
+            // The APPEARANCE card (Courtney, 2026-12-04): the fields load with the resolved profile
+            // (saved fields, else the region preset); `appearancePreset` marks which are which.
+            'appearance'       => $c === null ? null : $this->appearanceProfiles->forCountry($c)->toArray(),
+            'appearancePreset' => $c === null ? null : \App\Service\Appearance\AppearanceProfileProvider::presetFor($c),
+            'hairColorSwatches' => array_map(
+                static fn (\App\Enum\Appearance\HairColor $h, string $label): array => ['color' => $h->value, 'label' => $label],
+                \App\Service\Appearance\AppearanceProfile::HAIR_COLORS,
+                \App\Service\Appearance\AppearanceProfile::HAIR_COLOR_LABELS,
+            ),
+            'textureLabels'    => \App\Service\Appearance\AppearanceProfile::TEXTURE_LABELS,
             'bmcGroup'     => 'Locations & land',
             'bmcTitle'     => 'Locations',
         ]);
@@ -437,6 +448,60 @@ class LocationDashboardController extends AbstractController
         $this->addFlash('success', $stored === null
             ? sprintf('%s skin tones follow the built-in table again.', $profile->getName())
             : sprintf('%s skin-tone mix saved (%s, lightest first). New people generated from now on use it.', $profile->getName(), implode(' / ', $stored)));
+
+        return $this->backToScreen($code);
+    }
+
+    /**
+     * Save this country's Appearance profile (Courtney, 2026-12-04): hair colour, hair texture,
+     * facial hair, beard share and tattoo likelihood. Only fields that differ from the region
+     * preset are stored, so saving the prefilled form unchanged stores nothing. REVERT clears all.
+     * Affects people generated from now on; existing people keep their look.
+     */
+    #[Route('/admin/locations/dashboard/appearance', name: 'admin_locations_save_appearance', methods: ['POST'])]
+    public function saveAppearance(Request $request): Response
+    {
+        $code = strtoupper(trim((string) $request->request->get('country', '')));
+
+        if (!$this->isCsrfTokenValid('locations_appearance_' . $code, $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+
+            return $this->backToScreen($code);
+        }
+
+        $profile = $this->countryProfileRepository->findByCode($code);
+        if ($profile === null) {
+            $this->addFlash('danger', sprintf('No country profile for %s.', $code ?: '(none given)'));
+
+            return $this->backToScreen(null);
+        }
+
+        $submitted = $request->request->get('revert') === '1' ? null : [
+            'hairColor'     => $request->request->all('hairColor'),
+            'hairTexture'   => $request->request->all('hairTexture'),
+            'facialHairPct' => $request->request->get('facialHairPct'),
+            'beardPct'      => $request->request->get('beardPct'),
+            'tattooPct'     => $request->request->get('tattooPct'),
+        ];
+        $country = Country::tryFrom($code);
+
+        try {
+            $profile->setAppearanceProfile($country === null || $submitted === null
+                ? $submitted
+                : \App\Service\Appearance\AppearanceProfileProvider::forStorage($submitted, $country));
+        } catch (\InvalidArgumentException $e) {
+            $this->addFlash('danger', 'Appearance not saved: ' . $e->getMessage());
+
+            return $this->backToScreen($code);
+        }
+        $this->em->flush();
+        $this->appearanceProfiles->forget();
+
+        $stored = $profile->getAppearanceProfile();
+        $this->addFlash('success', $stored === null
+            ? sprintf('%s appearance follows its regional preset.', $profile->getName())
+            : sprintf('%s appearance saved (%s set, the rest follow the preset). New people generated from now on use it.',
+                $profile->getName(), implode(', ', array_keys($stored))));
 
         return $this->backToScreen($code);
     }

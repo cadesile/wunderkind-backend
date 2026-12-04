@@ -85,4 +85,48 @@ enum WorldRegion
             $weights,
         );
     }
+
+    /**
+     * The region's appearance preset (Courtney, 2026-12-04): what a country's Appearance
+     * profile falls back to for every field an admin left blank. Same footballing-population
+     * reading as skinWeights(): a mix for the people who play and coach there, not a census.
+     *
+     * - hairColor: weights over AppearanceProfile::HAIR_COLORS (black, dark brown, brown, red,
+     *   blond). Grey is not in the mix: it rises with age on its own, see AppearanceProfile::greyChance().
+     * - hairTexture: weights over straight, wavy, curly, coily. It steers which hair STYLES are
+     *   likely (an afro, cornrows or locs need coily or curly hair), see AppearanceProfile::STYLE_TEXTURE.
+     * - facialHairPct: share of adult staff with facial hair (players get 35/60 of it, as before).
+     * - beardPct: of those, the share with a full beard rather than stubble (+20 over 45).
+     * - tattooPct: share of adults with at least one visible tattoo.
+     *
+     * @return array{hairColor: list<int>, hairTexture: list<int>, facialHairPct: int, beardPct: int, tattooPct: int}
+     */
+    public function appearancePreset(): array
+    {
+        //                                  hairColor                 hairTexture        facial beard tattoo
+        [$colour, $texture, $facial, $beard, $tattoo] = match ($this) {
+            self::BRITAIN_IRELAND   => [[12, 30, 30,  8, 20], [45, 30, 12, 13], 55, 40, 45],
+            self::WESTERN_EUROPE    => [[15, 32, 28,  3, 22], [40, 32, 13, 15], 55, 40, 40],
+            self::NORTHERN_EUROPE   => [[ 5, 20, 30,  5, 40], [55, 30,  8,  7], 55, 45, 45],
+            self::SOUTHERN_EUROPE   => [[30, 45, 18,  2,  5], [35, 40, 20,  5], 65, 45, 45],
+            self::EASTERN_EUROPE    => [[12, 38, 32,  3, 15], [60, 30,  8,  2], 50, 35, 30],
+            self::WEST_AFRICA       => [[90, 10,  0,  0,  0], [ 0,  0, 10, 90], 50, 35, 15],
+            self::BRAZIL            => [[40, 38, 15,  1,  6], [25, 30, 25, 20], 55, 40, 55],
+            self::SOUTHERN_CONE     => [[28, 42, 20,  2,  8], [40, 38, 17,  5], 65, 50, 50],
+            self::EAST_ASIA         => [[92,  8,  0,  0,  0], [88, 10,  2,  0], 25, 20, 10],
+            self::NORTH_AMERICA     => [[20, 32, 25,  4, 19], [40, 25, 15, 20], 50, 40, 55],
+            self::MESOAMERICA_ANDES => [[60, 32,  7,  0,  1], [55, 30, 12,  3], 50, 35, 40],
+            self::MIDDLE_EAST       => [[65, 30,  5,  0,  0], [30, 40, 27,  3], 80, 65, 10],
+            self::SOUTH_ASIA        => [[75, 23,  2,  0,  0], [45, 40, 13,  2], 70, 55, 15],
+            self::NORTH_AFRICA      => [[65, 30,  5,  0,  0], [20, 35, 35, 10], 75, 55, 15],
+        };
+
+        return [
+            'hairColor'     => $colour,
+            'hairTexture'   => $texture,
+            'facialHairPct' => $facial,
+            'beardPct'      => $beard,
+            'tattooPct'     => $tattoo,
+        ];
+    }
 }
