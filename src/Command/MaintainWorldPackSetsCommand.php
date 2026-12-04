@@ -69,6 +69,7 @@ class MaintainWorldPackSetsCommand extends Command
         private readonly WorldPackSetTopUpService $topUpService,
         private readonly WorldPackCacheService    $cacheService,
         private readonly MessageBusInterface      $messageBus,
+        private readonly \App\Service\PeoplePack\PeoplePackService $peoplePacks,
     ) {
         parent::__construct();
     }
@@ -204,6 +205,28 @@ class MaintainWorldPackSetsCommand extends Command
                 $cleared,
                 $finishedBefore->format('Y-m-d H:i'),
             ));
+        }
+
+        // Youth and staff packs ride the same hourly sweep (Courtney, 2026-12-04): drop stale
+        // versions, clear payloads served over an hour ago, top every live country back up. Its
+        // own failures are logged per country inside maintain() and never fail the world sweep.
+        if (!$dryRun) {
+            try {
+                $people = $this->peoplePacks->maintain();
+                $peopleBuilt = 0;
+                foreach ($people['built'] as $kinds) {
+                    $peopleBuilt += array_sum($kinds);
+                }
+                $io->text(sprintf(
+                    'People packs: built %d, cleared %d served payload(s), deleted %d stale ready pack(s). Target %d per kind per live country.',
+                    $peopleBuilt,
+                    $people['cleared'],
+                    $people['stale'],
+                    $this->peoplePacks->target(),
+                ));
+            } catch (\Throwable $e) {
+                $io->warning('People pack sweep failed: ' . $e->getMessage());
+            }
         }
 
         if ($dryRun) {

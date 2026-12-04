@@ -894,6 +894,10 @@ class DashboardController extends AbstractDashboardController
             max(1, (int) $request->request->get('worldPackClaimedRetentionDays', 7)),
         );
         $config->setStarterPlayerCount((int) $request->request->get('starterPlayerCount', 5));
+        $config->setYouthPackSize((int) $request->request->get('youthPackSize', $config->getYouthPackSize()));
+        $config->setStaffPackCoachCount((int) $request->request->get('staffPackCoachCount', $config->getStaffPackCoachCount()));
+        $config->setStaffPackScoutCount((int) $request->request->get('staffPackScoutCount', $config->getStaffPackScoutCount()));
+        $config->setPeoplePackTarget((int) $request->request->get('peoplePackTarget', $config->getPeoplePackTarget()));
         $config->setFreeAgentPackCount((int) $request->request->get('freeAgentPackCount', $config->getFreeAgentPackCount()));
         $config->setFreeAgentSeasonTopUpCount((int) $request->request->get('freeAgentSeasonTopUpCount', $config->getFreeAgentSeasonTopUpCount()));
         $config->setFreeAgentUpperTierPercent((int) $request->request->get('freeAgentUpperTierPercent', $config->getFreeAgentUpperTierPercent()));
@@ -1741,7 +1745,7 @@ class DashboardController extends AbstractDashboardController
 
     #[Route('/admin/worldpack-cache', name: 'admin_worldpack_cache')]
     #[IsGranted('ROLE_ADMIN')]
-    public function worldpackCache(): Response
+    public function worldpackCache(\App\Repository\CountryPeoplePackRepository $peoplePackRepository): Response
     {
         $summaries = $this->worldPackCacheRepository->findAllSummaries();
 
@@ -1832,6 +1836,8 @@ class DashboardController extends AbstractDashboardController
             'activeStale'      => $activeStale,
             'activeFresh'      => $activeFresh,
             'orphanPacks'      => $orphanPacks,
+            'peoplePackStock'  => $peoplePackRepository->stockByCountry(\App\Service\PeoplePack\PeoplePackService::PAYLOAD_VERSION),
+            'peoplePackTarget' => $this->starterConfigRepository->getConfig()->getPeoplePackTarget(),
         ]);
     }
 

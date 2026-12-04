@@ -286,6 +286,79 @@
         </section>
 
         {#
+          Youth and staff packs (Courtney, 2026-12-04). Pre-built per country, claimed whole by
+          one club, like world pack sets. Sizes apply to packs built from now on.
+        #}
+        <section class="bmc-card" data-domain="club">
+            <div class="bmc-card__head">
+                <i data-lucide="users"></i>
+                <span class="bmc-card__title">YOUTH &amp; STAFF PACKS</span>
+                <span class="bmc-card__meta">academy prospects and the hire market, by country</span>
+            </div>
+
+            <div class="bmc-setting" data-bmc-setting>
+                <div class="bmc-setting__text">
+                    <span class="bmc-setting__label">YOUTH PACK SIZE</span>
+                    <span class="bmc-setting__help">12&ndash;14 year olds in one youth pack, all the country&rsquo;s nationality. A save claims one whenever its academy pool runs low.</span>
+                    <span class="bmc-setting__hint" data-bmc-hint data-default="Default 500"></span>
+                </div>
+                <div class="bmc-setting__ctl">
+                    <label class="bmc-num bmc-num--60">
+                        <input name="youthPackSize" inputmode="numeric"
+                               value="{{ config.youthPackSize }}" data-saved="{{ config.youthPackSize }}"
+                               data-min="50" data-max="500" aria-label="youth pack size">
+                    </label>
+                    <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
+                </div>
+            </div>
+            <div class="bmc-setting" data-bmc-setting>
+                <div class="bmc-setting__text">
+                    <span class="bmc-setting__label">STAFF PACK COACHES</span>
+                    <span class="bmc-setting__help">Coaches of every role (coach, manager, DoF, facility manager, chairman) in one staff pack, spread across the country&rsquo;s tiers.</span>
+                    <span class="bmc-setting__hint" data-bmc-hint data-default="Default 400"></span>
+                </div>
+                <div class="bmc-setting__ctl">
+                    <label class="bmc-num bmc-num--60">
+                        <input name="staffPackCoachCount" inputmode="numeric"
+                               value="{{ config.staffPackCoachCount }}" data-saved="{{ config.staffPackCoachCount }}"
+                               data-min="20" data-max="500" aria-label="staff pack coaches">
+                    </label>
+                    <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
+                </div>
+            </div>
+            <div class="bmc-setting" data-bmc-setting>
+                <div class="bmc-setting__text">
+                    <span class="bmc-setting__label">STAFF PACK SCOUTS</span>
+                    <span class="bmc-setting__help">Scouts in one staff pack.</span>
+                    <span class="bmc-setting__hint" data-bmc-hint data-default="Default 100"></span>
+                </div>
+                <div class="bmc-setting__ctl">
+                    <label class="bmc-num bmc-num--60">
+                        <input name="staffPackScoutCount" inputmode="numeric"
+                               value="{{ config.staffPackScoutCount }}" data-saved="{{ config.staffPackScoutCount }}"
+                               data-min="5" data-max="200" aria-label="staff pack scouts">
+                    </label>
+                    <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
+                </div>
+            </div>
+            <div class="bmc-setting" data-bmc-setting>
+                <div class="bmc-setting__text">
+                    <span class="bmc-setting__label">READY PACKS PER KIND</span>
+                    <span class="bmc-setting__help">Ready packs of each kind kept per live country by the hourly sweep. 0 turns pre-building off (claims then generate on the spot).</span>
+                    <span class="bmc-setting__hint" data-bmc-hint data-default="Default 5"></span>
+                </div>
+                <div class="bmc-setting__ctl">
+                    <label class="bmc-num bmc-num--60">
+                        <input name="peoplePackTarget" inputmode="numeric"
+                               value="{{ config.peoplePackTarget }}" data-saved="{{ config.peoplePackTarget }}"
+                               data-min="0" data-max="20" aria-label="ready packs per kind">
+                    </label>
+                    <button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button>
+                </div>
+            </div>
+        </section>
+
+        {#
           Free agents (Courtney, 2026-11-27). Every world pack set carries a list of unattached
           players of the pack's nationality; the season transition asks for a fresh batch.
           Changing the pack size only affects sets built after the save.

@@ -120,12 +120,10 @@ security:
         - { path: ^/api/matches/[^/]+$,                  roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/friendlies/challenges$,          roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/admin/,   roles: ROLE_ADMIN }
-        - { path: ^/api/pool,             roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/sync,             roles: ROLE_CLUB }
         - { path: ^/api/competitions/[^/]+/(register|resubmit|withdraw)$, roles: ROLE_CLUB }
         - { path: ^/api/friendlies/,     roles: ROLE_CLUB }
         - { path: ^/api/market/data,     roles: ROLE_CLUB }
-        - { path: ^/api/market/assign,   roles: ROLE_CLUB }
         # Authentication-only, and it must stay ahead of ^/api/club/ below (first match wins).
         # The whole question this endpoint answers is "does this account have a club?", which an
         # account that has none has to be able to ask — gating it on ROLE_CLUB would be fine, but
@@ -143,6 +141,7 @@ security:
         - { path: ^/api/staff,           roles: ROLE_CLUB }
         - { path: ^/api/facilities,      roles: ROLE_CLUB }
         - { path: ^/api/initialize,      roles: ROLE_CLUB }
+        - { path: ^/api/packs/,          roles: ROLE_CLUB }
         - { path: ^/api,                 roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
