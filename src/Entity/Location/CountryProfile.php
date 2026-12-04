@@ -249,6 +249,16 @@ class CountryProfile
     /** Not mapped: a refused setSkinWeightsText() entry, see there. */
     private ?string $skinWeightsError = null;
 
+    /**
+     * Appearance profile beyond skin (Courtney, 2026-12-04): a PARTIAL map of hairColor (five
+     * weights), hairTexture (four), facialHairPct, beardPct and tattooPct. A missing field
+     * follows the country's WorldRegion preset. See App\Service\Appearance\AppearanceProfile.
+     *
+     * @var array<string, list<int>|int>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $appearanceProfile = null;
+
     /** Stamped when status first reaches LIVE. */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $locationsLiveAt = null;
@@ -557,6 +567,19 @@ class CountryProfile
     }
 
     public function getSkinWeightsError(): ?string { return $this->skinWeightsError; }
+
+    /** @return array<string, list<int>|int>|null the fields an admin set; the rest follow the preset */
+    public function getAppearanceProfile(): ?array { return $this->appearanceProfile; }
+
+    /**
+     * @param array<string, mixed>|null $profile
+     *
+     * @throws \InvalidArgumentException when a value is unusable (nothing is stored then)
+     */
+    public function setAppearanceProfile(?array $profile): void
+    {
+        $this->appearanceProfile = \App\Service\Appearance\AppearanceProfile::normalise($profile);
+    }
 
     public function getLocationsLiveAt(): ?\DateTimeImmutable { return $this->locationsLiveAt; }
     public function setLocationsLiveAt(?\DateTimeImmutable $at): void { $this->locationsLiveAt = $at; }
