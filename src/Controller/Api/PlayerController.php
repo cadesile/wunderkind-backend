@@ -70,8 +70,8 @@ class PlayerController extends AbstractController
     /**
      * GET /api/players/youth?country=<code>&limit=<n>
      *
-     * Draws youth players (aged 12-14) from the existing pool, weighted towards the given
-     * country and spread across all four reputation tiers so the device can match players
+     * Draws youth players (aged 12-14) of the given country's nationality ONLY from the
+     * existing pool, spread across all four reputation tiers so the device can match players
      * to any club in the pyramid itself. There is deliberately no `tier` parameter — see
      * YouthPoolService, and docs/api/players-youth.md for the full contract.
      *

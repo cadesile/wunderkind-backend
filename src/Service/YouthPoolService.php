@@ -6,7 +6,6 @@ namespace App\Service;
 
 use App\Enum\Tier;
 use App\Repository\PlayerRepository;
-use App\Repository\PoolConfigRepository;
 
 /**
  * Draws a youth pool (ages 12–14) out of the existing Player pool for GET /api/players/youth.
@@ -16,11 +15,11 @@ use App\Repository\PoolConfigRepository;
  * a usable spread of quality rather than a single tier the backend picked.
  *
  * ── Why the shape of the result is not guaranteed ────────────────────────────────────
- * Because this sources rather than generates, the quality and nationality spreads are
- * properties of whatever is in the pool, not knobs this service can turn. It can only
- * stratify the draw — ask for a target number per (tier, nationality) cell — and then
- * report what it actually got. When a cell is short it backfills from the remaining pool
- * rather than returning fewer than $limit, and the response carries the realised
+ * Because this sources rather than generates, the quality spread is a property of whatever
+ * is in the pool, not a knob this service can turn. It can only stratify the draw — ask for
+ * a target number per tier — and then report what it actually got. When a tier is short it
+ * backfills from the same nationality's other tiers; it NEVER backfills with another
+ * nationality (2026-12-04), so it may return fewer than $limit. The response carries the realised
  * distribution so an operator seeding the pool can see which cell is empty. A short or
  * skewed response is an empty shelf, not a bug, and must be legible as such.
  *
@@ -54,18 +53,12 @@ class YouthPoolService
     ];
 
     /**
-     * Share of each tier that should carry the requested country's nationality lives on
-     * PoolConfig (youthHomeNationalityPercents()), not here, so the intake mix can be
-     * retuned from the Player Pool admin screen without a deploy — same reasoning as the
-     * youth ability ceilings next to it.
-     *
-     * TIER_WEIGHTS above is still a constant: it is the shape of a football pyramid rather
+     * TIER_WEIGHTS above is a constant: it is the shape of a football pyramid rather
      * than a balance knob, and changing it changes what the four bands MEAN rather than how
-     * generous the draw is.
+     * generous the draw is. Every player drawn is the requested nationality.
      */
     public function __construct(
         private readonly PlayerRepository $players,
-        private readonly PoolConfigRepository $poolConfig,
     ) {}
 
     /**
@@ -85,7 +78,6 @@ class YouthPoolService
 
         $drawn      = [];
         $excludeIds = [];
-        $homePercent = $this->poolConfig->getConfig()->youthHomeNationalityPercents();
 
         foreach (self::TIER_WEIGHTS as $tierValue => $weight) {
             [$potMin, $potMax] = Tier::from($tierValue)->scoreRange();
@@ -95,41 +87,29 @@ class YouthPoolService
                 continue;
             }
 
-            $homeTarget = (int) round($tierTarget * ($homePercent[$tierValue] ?? 100) / 100);
+            $rows = $this->players->findYouthStratum(
+                $dobFrom,
+                $dobTo,
+                $potMin,
+                $potMax,
+                $tierTarget,
+                $nationality,
+                true,
+                $excludeIds,
+            );
 
-            foreach ([[$homeTarget, true], [$tierTarget - $homeTarget, false]] as [$cellTarget, $matchNationality]) {
-                if ($cellTarget <= 0) {
-                    continue;
-                }
-
-                $rows = $this->players->findYouthStratum(
-                    $dobFrom,
-                    $dobTo,
-                    $potMin,
-                    $potMax,
-                    $cellTarget,
-                    $nationality,
-                    $matchNationality,
-                    $excludeIds,
-                );
-
-                foreach ($rows as $row) {
-                    $drawn[]      = $row;
-                    $excludeIds[] = (string) $row->getId();
-                }
+            foreach ($rows as $row) {
+                $drawn[]      = $row;
+                $excludeIds[] = (string) $row->getId();
             }
         }
 
-        // Backfill: every cell above is a best-effort ask, so an under-supplied pool leaves
-        // the draw short. One unconstrained sweep over the whole age window tops it up with
-        // whatever exists, preferring the requested nationality first so a thin pool still
-        // honours the country weighting as far as it can.
-        foreach ([true, false] as $matchNationality) {
-            $shortfall = $limit - count($drawn);
-            if ($shortfall <= 0) {
-                break;
-            }
-
+        // Backfill from the same nationality only (Courtney, 2026-12-04). This used to top the
+        // draw up with ANY nationality when the country's shelf ran short, which is how a China
+        // save was handed Scottish and Irish academy prospects. A short draw is now simply short:
+        // the device treats it as a thin intake, not an error.
+        $shortfall = $limit - count($drawn);
+        if ($shortfall > 0) {
             $rows = $this->players->findYouthStratum(
                 $dobFrom,
                 $dobTo,
@@ -137,7 +117,7 @@ class YouthPoolService
                 null,
                 $shortfall,
                 $nationality,
-                $matchNationality,
+                true,
                 $excludeIds,
             );
 
