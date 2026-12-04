@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Enum\Country;
 use App\Enum\PeoplePackKind;
 use App\Service\ClubResolver;
 use App\Service\PeoplePack\PeoplePackService;
@@ -21,11 +22,13 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class PeoplePackController extends AbstractController
 {
     /**
-     * POST /api/packs/{kind}/claim   body: { "claimKey": "youth-s3-n120" } (optional)
+     * POST /api/packs/{kind}/claim   body: { "claimKey": "youth-s3-n120", "country": "SC" } (both optional)
      *
-     * Claims one pre-built pack for the calling club's own country (resolved on the server, never
-     * sent by the device). The same claimKey from the same club replays the same pack, so a retry
-     * after a lost response can never hand the device a second batch.
+     * Claims one pre-built pack for the save's country: `country` when the device sends a valid
+     * code, else the calling club's own country. The device sends it because a new game builds
+     * its hire market before its server club exists, when the resolved club is still the previous
+     * save's. The same claimKey from the same club for the same country replays the same pack, so
+     * a retry after a lost response can never hand the device a second batch.
      *
      * youth → { packId, country, kind, payloadVersion, amount, players: [...] }
      * staff → { packId, country, kind, payloadVersion, amount, coaches, scouts, agents }
@@ -51,7 +54,15 @@ class PeoplePackController extends AbstractController
             ? substr($body['claimKey'], 0, 64)
             : null;
 
-        $pack = $packs->claim($club, PeoplePackKind::from($kind), $claimKey);
+        $country = null;
+        if (is_array($body) && isset($body['country']) && is_string($body['country'])) {
+            $country = Country::tryFrom(strtoupper(trim($body['country'])))?->value;
+            if ($country === null) {
+                return $this->json(['error' => "Unknown country code '{$body['country']}'."], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+        }
+
+        $pack = $packs->claim($club, PeoplePackKind::from($kind), $claimKey, $country);
         if ($pack === null) {
             return $this->json(['error' => 'Club has no country.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
