@@ -42,8 +42,9 @@ use Doctrine\ORM\EntityManagerInterface;
  *
  * RE-BANDING HAS A CONSEQUENCE IN LAND. A town that moves down is a town whose plot target has
  * just fallen, so reclassifyCountry() ends by asking LandPlotProvisioner to retire the surplus.
- * Only free plots go; an owned one survives until its claim ends. That call lives here rather
- * than at each trigger so the two cannot come apart.
+ * Only free plots go; an owned one survives until its claim ends. A town that moves UP is topped
+ * up to its new target in the same place. Both calls live here rather than at each trigger so
+ * they cannot come apart.
  */
 final class LocationClassificationService
 {
@@ -64,6 +65,7 @@ final class LocationClassificationService
         private readonly LandPlotProvisioner      $plotProvisioner,
         private readonly LocationConfigRepository $configRepository,
         private readonly EntityManagerInterface   $em,
+        private readonly ?NpcClubPlotSeatingService $plotSeating = null,
     ) {}
 
     /**
@@ -218,6 +220,19 @@ final class LocationClassificationService
         // discrepancy would be invisible until somebody bought it. Occupied plots are left
         // alone and collected later, when their claim ends; see LandPlotProvisioner::reapSurplus().
         $this->plotProvisioner->reapSurplusForCountry($countryCode);
+
+        // AND RE-BANDING UP HAS TO ADD THEM. Only the reap used to run here, so a town promoted
+        // to BIG kept the plots it was given while it was still SMALL. That is every town in a
+        // country built through the AI town pull: each one is priced (and provisioned) while the
+        // set is half-built, when it bands SMALL, and the later re-bands never topped it up —
+        // China on dev, 2026-12-04, Beijing at the SMALL count. Top-up only, priced towns only,
+        // and no em->clear(): enrichment calls this midway through its own unit of work.
+        $topUp = $this->plotProvisioner->provisionCountry($countryCode, clear: false);
+
+        // New free plots are seats for clubs that had none; seating is idempotent per country.
+        if ($topUp['plotsAdded'] > 0) {
+            $this->plotSeating?->seatCountry($countryCode);
+        }
 
         return $distribution;
     }
