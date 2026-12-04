@@ -113,6 +113,58 @@ class WorldPackController extends AbstractController
         return $this->redirect($this->generateUrl('admin', ['routeName' => 'admin_worldpack_cache']));
     }
 
+    // ── Youth and staff packs (Courtney, 2026-12-04) ─────────────────────
+
+    /** Builds ONE pack of a kind for a country now (each pack is hundreds of people). */
+    #[Route('/admin/worldpack-cache/people-packs/build', name: 'admin_people_pack_build', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function buildPeoplePack(Request $request, \App\Service\PeoplePack\PeoplePackService $peoplePacks): Response
+    {
+        $back = $this->redirect($this->generateUrl('admin', ['routeName' => 'admin_worldpack_cache']));
+        if (!$this->isCsrfTokenValid('people_pack_build', $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+            return $back;
+        }
+
+        $country = strtoupper(trim($request->request->getString('country')));
+        $kind    = \App\Enum\PeoplePackKind::tryFrom($request->request->getString('kind'));
+        if (strlen($country) !== 2 || $kind === null) {
+            $this->addFlash('danger', 'Invalid country or pack kind.');
+            return $back;
+        }
+
+        $pack = $peoplePacks->build($country, $kind);
+        $this->em->persist($pack);
+        $this->em->flush();
+
+        $this->addFlash('success', sprintf('Built one %s pack for %s (%d people).', $kind->value, $country, $pack->getPersonCount()));
+
+        return $back;
+    }
+
+    /** Deletes a country's unclaimed youth and staff packs. Claimed ones stay (a club points at them). */
+    #[Route('/admin/worldpack-cache/people-packs/delete', name: 'admin_people_pack_delete', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function deletePeoplePacks(Request $request, \App\Repository\CountryPeoplePackRepository $repo): Response
+    {
+        $back = $this->redirect($this->generateUrl('admin', ['routeName' => 'admin_worldpack_cache']));
+        if (!$this->isCsrfTokenValid('people_pack_delete', $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Invalid CSRF token.');
+            return $back;
+        }
+
+        $country = strtoupper(trim($request->request->getString('country')));
+        if (strlen($country) !== 2) {
+            $this->addFlash('danger', 'Invalid country code.');
+            return $back;
+        }
+
+        $n = $repo->deleteUnclaimedForCountry($country);
+        $this->addFlash('success', "Deleted {$n} unclaimed youth/staff pack(s) for {$country}. The hourly sweep rebuilds them.");
+
+        return $back;
+    }
+
     // ── Delete one set ───────────────────────────────────────────────────
 
     #[Route('/admin/worldpack-cache/delete-set/{id}', name: 'admin_worldpack_delete_set', methods: ['POST'])]

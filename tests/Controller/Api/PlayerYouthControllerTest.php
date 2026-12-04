@@ -131,7 +131,7 @@ class PlayerYouthControllerTest extends WebTestCase
     /** All four bands must be reachable, with local the bulk and elite the rarest. */
     public function testPoolSpansAllFourTiersWithLocalCommonest(): void
     {
-        $this->seedYouth(200, 'English', 120);
+        $this->seedYouth(200, 'English', 200);
 
         $body = $this->get('/api/players/youth?country=EN&limit=120');
 

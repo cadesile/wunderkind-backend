@@ -175,6 +175,22 @@ class StarterConfig
     #[ORM\Column(type: 'integer', options: ['default' => 200])]
     private int $freeAgentPackCount = 200;
 
+    /**
+     * Youth and staff packs (Courtney, 2026-12-04): sizes of each pre-built pack and how many
+     * READY packs of each kind the hourly sweep keeps per live country. See CountryPeoplePack.
+     */
+    #[ORM\Column(type: 'integer', options: ['default' => 500])]
+    private int $youthPackSize = 500;
+
+    #[ORM\Column(type: 'integer', options: ['default' => 400])]
+    private int $staffPackCoachCount = 400;
+
+    #[ORM\Column(type: 'integer', options: ['default' => 100])]
+    private int $staffPackScoutCount = 100;
+
+    #[ORM\Column(type: 'integer', options: ['default' => 5])]
+    private int $peoplePackTarget = 5;
+
     /** Default size of the season-transition top-up from GET /api/players/free-agents. */
     #[ORM\Column(type: 'integer', options: ['default' => 80])]
     private int $freeAgentSeasonTopUpCount = 80;
@@ -769,6 +785,18 @@ class StarterConfig
     public function setWorldPackSetTarget(int $v): static { $this->worldPackSetTarget = $v; return $this; }
 
     public function getWorldPackClaimedRetentionDays(): int { return $this->worldPackClaimedRetentionDays; }
+
+    public function getYouthPackSize(): int { return $this->youthPackSize; }
+    public function setYouthPackSize(int $v): static { $this->youthPackSize = max(50, min($v, 500)); return $this; }
+
+    public function getStaffPackCoachCount(): int { return $this->staffPackCoachCount; }
+    public function setStaffPackCoachCount(int $v): static { $this->staffPackCoachCount = max(20, min($v, 500)); return $this; }
+
+    public function getStaffPackScoutCount(): int { return $this->staffPackScoutCount; }
+    public function setStaffPackScoutCount(int $v): static { $this->staffPackScoutCount = max(5, min($v, 200)); return $this; }
+
+    public function getPeoplePackTarget(): int { return $this->peoplePackTarget; }
+    public function setPeoplePackTarget(int $v): static { $this->peoplePackTarget = max(0, min($v, 20)); return $this; }
 
     public function getFreeAgentPackCount(): int { return $this->freeAgentPackCount; }
     public function setFreeAgentPackCount(int $v): static { $this->freeAgentPackCount = max(0, min($v, 300)); return $this; }
