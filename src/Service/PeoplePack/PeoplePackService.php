@@ -59,21 +59,28 @@ class PeoplePackService
      * Same $claimKey from the same club and kind = the same pack again (a retried request after a
      * lost response). Returns null only when the club has no country.
      */
-    public function claim(Club $club, PeoplePackKind $kind, ?string $claimKey): ?CountryPeoplePack
+    /**
+     * @param string|null $country The save's country when the device sends one (a new game asks
+     *                             for its market before the server club for it exists, so the
+     *                             resolved club can still be the previous save's). Falls back to
+     *                             the club's own country.
+     */
+    public function claim(Club $club, PeoplePackKind $kind, ?string $claimKey, ?string $country = null): ?CountryPeoplePack
     {
-        $country = $club->getCountry();
+        $country ??= $club->getCountry();
         if ($country === null || $country === '') {
             return null;
         }
 
         if ($claimKey !== null) {
             $existing = $this->packs->findClaim($club, $kind, $claimKey);
-            if ($existing !== null && $existing->getPayload() !== null) {
+            if ($existing !== null && $existing->getPayload() !== null && $existing->getCountry() === $country) {
                 return $existing;
             }
             if ($existing !== null) {
-                // Served and cleared after the grace: a key this old is a new request in all but
-                // name. Free the key so the fresh claim below can take it.
+                // Served and cleared after the grace (a key this old is a new request in all but
+                // name), or the same key for another country (a new save on the same club before
+                // its own club existed). Free the key so the fresh claim below can take it.
                 $this->em->getConnection()->executeStatement(
                     'UPDATE country_people_pack SET claim_key = NULL WHERE id = :id',
                     ['id' => (string) $existing->getId()],

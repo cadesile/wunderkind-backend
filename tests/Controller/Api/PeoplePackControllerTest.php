@@ -124,6 +124,24 @@ class PeoplePackControllerTest extends WebTestCase
         $this->assertCount(5, array_unique(array_column($body['coaches'], 'role')), 'every staff role is represented');
     }
 
+    public function testSentCountryWinsAndTheSameKeyForAnotherCountryIsANewPack(): void
+    {
+        // A new Scotland save asks for its market while the server still resolves the Italy club.
+        $it = $this->claim('staff', 'staff-init');
+        $sc = $this->claim('staff', 'staff-init', 'sc');
+
+        $this->assertSame('IT', $it['country']);
+        $this->assertSame('SC', $sc['country']);
+        $this->assertNotSame($it['packId'], $sc['packId']);
+        foreach ($sc['coaches'] as $c) {
+            $this->assertSame('Scottish', $c['nationality']);
+        }
+        $this->assertSame($sc['packId'], $this->claim('staff', 'staff-init', 'SC')['packId'], 'same key + country replays');
+
+        $this->request('/api/packs/staff/claim', json_encode(['claimKey' => 'x', 'country' => 'ZZ']));
+        $this->assertSame(422, $this->client->getResponse()->getStatusCode());
+    }
+
     public function testUnknownKindIs404AndAuthIsRequired(): void
     {
         $this->client->request('POST', '/api/packs/youth/claim');
@@ -133,9 +151,9 @@ class PeoplePackControllerTest extends WebTestCase
         $this->assertSame(404, $this->client->getResponse()->getStatusCode());
     }
 
-    private function claim(string $kind, string $key): array
+    private function claim(string $kind, string $key, ?string $country = null): array
     {
-        $this->request("/api/packs/{$kind}/claim", json_encode(['claimKey' => $key]));
+        $this->request("/api/packs/{$kind}/claim", json_encode(['claimKey' => $key] + ($country !== null ? ['country' => $country] : [])));
         $response = $this->client->getResponse();
         $this->assertSame(200, $response->getStatusCode(), $response->getContent() ?: '');
 
