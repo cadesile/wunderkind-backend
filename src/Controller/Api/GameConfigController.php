@@ -31,6 +31,7 @@ class GameConfigController extends AbstractController
         private readonly \App\Repository\FeatureTipRepository $featureTipRepository,
         private readonly \App\Repository\CurrencyRepository $currencyRepository,
         private readonly \App\Repository\Location\CountryProfileRepository $countryProfileRepository,
+        private readonly \App\Service\Appearance\AppearanceProfileProvider $appearanceProfiles,
     ) {}
 
     /**
@@ -432,6 +433,10 @@ class GameConfigController extends AbstractController
             // serializer, which turns an empty object into [], and the app's offline-config
             // schema refuses an array where its default is {} (it then keeps that default).
             ...$this->nationalitySkinWeights(),
+            // Per-country Appearance profile (Courtney, 2026-12-04): lower-cased nationality =>
+            // the RESOLVED profile (admin fields over the region preset) for EVERY country, so
+            // the app's fallback generator needs no copy of the presets. Never empty.
+            'nationalityAppearance' => $this->nationalityAppearance(),
         ], 200, [], [
             // $this->json() runs through the Serializer, which turns an EMPTY stdClass into []
             // unless told otherwise. nationalitySkinWeights is empty until an admin sets a mix,
@@ -453,6 +458,20 @@ class GameConfigController extends AbstractController
      *
      * @return array{currencies: list<array<string, mixed>>, countryCurrencies: object}
      */
+    /**
+     * @return array<string, array{hairColor: list<int>, hairTexture: list<int>, facialHairPct: int, beardPct: int, tattooPct: int}>
+     */
+    private function nationalityAppearance(): array
+    {
+        $map = [];
+        foreach (\App\Enum\Country::cases() as $country) {
+            $map[mb_strtolower($country->nationality())] = $this->appearanceProfiles->forCountry($country)->toArray();
+        }
+        ksort($map);
+
+        return $map;
+    }
+
     /** @return array{nationalitySkinWeights?: object} */
     private function nationalitySkinWeights(): array
     {
