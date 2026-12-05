@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Club;
 
 use App\Entity\Club;
+use App\Enum\Competition\ActiveCompetitionStatus;
 use App\Enum\LeaderboardCategory;
 use App\Repository\Location\PlotClaimRepository;
 use App\Service\AccountDeletionService;
@@ -51,7 +52,9 @@ use Psr\Log\LoggerInterface;
  * WHAT DOES *NOT* SURVIVE, BY EXPLICIT INSTRUCTION, and both have a visible cost accepted when
  * this feature was specified:
  *
- *   - FINISHED competition entrants. Their frozen `clubDisplayJson` is what renders a completed
+ *   - FINISHED competition entrants (and unstarted ones, whose slot reopens). Entries in a
+ *     competition that is UNDER WAY are the exception: they stay, club-less, and forfeit their
+ *     next tie by walkover (see the delete below). Their frozen `clubDisplayJson` is what renders a completed
  *     bracket, so a settled cup this club played in will show a blank opponent. That is the
  *     shape of the bug fixed on 2026-11-02 (`competition_entrant.club_id` made nullable so an
  *     entry could outlive its club) — reintroduced here deliberately, because a bought-out club
@@ -138,12 +141,29 @@ final class ClubScrubService
                 ->setParameter('club', $club)
                 ->execute();
 
-            // EVERY entrant, finished rounds included — see the class docblock for the bracket
-            // cost this accepts.
+            // Every entrant EXCEPT those in a competition that is under way (SCHEDULED or
+            // RUNNING). A registering competition gets its slot back; a finished or cancelled
+            // one loses the entry, as the class docblock accepts. An entry in a live bracket is
+            // KEPT and loses its club to the FK's SET NULL below, which is the forfeit marker:
+            // CompetitionResultsService awards its next tie to the opponent as a walkover
+            // instead of playing it (Courtney, 2026-12-05). Deleting it instead would leave the
+            // fixture with an empty side and the bracket showing a blank where a club was.
             $counts['competition_entrant'] = (int) $this->em
-                ->createQuery('DELETE FROM App\Entity\Competition\CompetitionEntrant e WHERE e.club = :club')
+                ->createQuery(
+                    'DELETE FROM App\Entity\Competition\CompetitionEntrant e
+                      WHERE e.club = :club
+                        AND e.activeCompetition NOT IN (
+                            SELECT c.id FROM App\Entity\Competition\ActiveCompetition c WHERE c.status IN (:underWay)
+                        )'
+                )
                 ->setParameter('club', $club)
+                ->setParameter('underWay', [ActiveCompetitionStatus::SCHEDULED, ActiveCompetitionStatus::RUNNING])
                 ->execute();
+
+            $counts['competition_entrant_forfeited'] = (int) $this->em
+                ->createQuery('SELECT COUNT(e.id) FROM App\Entity\Competition\CompetitionEntrant e WHERE e.club = :club')
+                ->setParameter('club', $club)
+                ->getSingleScalarResult();
 
             // Raw SQL: club_id here is a denormalised varchar with no association mapping, which
             // is exactly why the archive normally outlives a club delete.
