@@ -36,7 +36,7 @@ class Sponsor
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
-    #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
+    #[ORM\Column(type: 'bigint', options: ['unsigned' => true, 'default' => 0])]
     private int $monthlyPayment = 0;
 
     #[ORM\Column(nullable: true)]
@@ -57,7 +57,7 @@ class Sponsor
     #[ORM\Column(type: 'string', enumType: SponsorStatus::class, options: ['default' => 'active'])]
     private SponsorStatus $status = SponsorStatus::ACTIVE;
 
-    #[ORM\Column(type: 'integer', nullable: true)]
+    #[ORM\Column(type: 'bigint', nullable: true)]
     private ?int $earlyTerminationFee = null;
 
     /** Set when the sponsor is assigned from the market pool to an club. Used for 52-week lifecycle cleanup. */

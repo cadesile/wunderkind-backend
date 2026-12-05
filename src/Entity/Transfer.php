@@ -44,16 +44,16 @@ class Transfer
     #[ORM\Column(enumType: TransferType::class)]
     private TransferType $type;
 
-    /** Transfer fee in pence/cents */
-    #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
+    /** Transfer fee in pence/cents (bigint: a fee over £21.47m overflows integer) */
+    #[ORM\Column(type: 'bigint', options: ['unsigned' => true, 'default' => 0])]
     private int $fee = 0;
 
     /** Agent commission in pence/cents */
-    #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
+    #[ORM\Column(type: 'bigint', options: ['unsigned' => true, 'default' => 0])]
     private int $agentCommission = 0;
 
     /** Net proceeds stored from frontend (fee minus commission, in pence) */
-    #[ORM\Column(type: 'integer', options: ['default' => 0])]
+    #[ORM\Column(type: 'bigint', options: ['default' => 0])]
     private int $netProceeds = 0;
 
     /** CA points gained at this club (currentCA - joiningCA) */
