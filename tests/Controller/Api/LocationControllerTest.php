@@ -892,6 +892,27 @@ class LocationControllerTest extends WebTestCase
         );
     }
 
+    public function testDetailListsPlayerClubNamesAsTaken(): void
+    {
+        $location = $this->location('Namesville');
+        $other    = $this->location('Elsewhere');
+
+        $club = new Club('Namesville City', $this->user());
+        $club->setHomeLocation($location);
+        $this->em->persist($club);
+
+        $away = new Club('Elsewhere Rovers', $this->user());
+        $away->setHomeLocation($other);
+        $this->em->persist($away);
+        $this->em->flush();
+
+        $this->authedRequest('GET', '/api/locations/' . $location->getId() . '?affordability=1');
+
+        $taken = $this->json()['takenNames'];
+        $this->assertContains('Namesville City', $taken, 'a player club here is a name the server refuses here');
+        $this->assertNotContains('Elsewhere Rovers', $taken, 'only this town\'s clubs');
+    }
+
     public function testUnknownLocationIs404(): void
     {
         $this->authedRequest('GET', '/api/locations/01932000-0000-7000-8000-000000000000');

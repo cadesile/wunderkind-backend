@@ -47,6 +47,24 @@ class ClubRepository extends ServiceEntityRepository
         return $qb->getQuery()->getOneOrNullResult() !== null;
     }
 
+    /**
+     * Every club name already playing at this location: the list nameExistsAtLocation() checks
+     * one name against, handed to the client so it can hide the names the server would refuse.
+     *
+     * Raw names, not normalised: the client normalises with its mirror of ClubNameNormalizer.
+     *
+     * @return string[]
+     */
+    public function findNamesAtLocation(Location $location): array
+    {
+        return $this->createQueryBuilder('c')
+            ->select('c.name')
+            ->where('c.homeLocation = :location')
+            ->setParameter('location', $location->getId())
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
     public function findByUser(User $user): ?Club
     {
         return $this->createQueryBuilder('c')

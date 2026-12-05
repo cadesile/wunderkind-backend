@@ -14,6 +14,7 @@ use App\Repository\Location\CountryProfileRepository;
 use App\Repository\Location\LandPlotRepository;
 use App\Repository\Location\LocationRepository;
 use App\Repository\Location\LocationRivalRepository;
+use App\Repository\ClubRepository;
 use App\Repository\NpcClubRepository;
 use App\Repository\UserLedgerRepository;
 use App\Service\ClubNameNormalizer;
@@ -267,6 +268,7 @@ class LocationController extends AbstractController
         UserLedgerRepository $ledger,
         NpcClubRepository $npcClubs,
         LocationCapacityService $capacity,
+        ClubRepository $clubRepo,
     ): JsonResponse {
         $location = $locations->find($id);
 
@@ -332,6 +334,17 @@ class LocationController extends AbstractController
         ));
 
         $payload['clubs'] = $clubsByLocation[(string) $location->getId()] ?? [];
+
+        // EVERY NAME THE SERVER WOULD REFUSE HERE (2026-12-05). POST /api/club/initialize answers
+        // 422 club_name_taken for a name already used by an NPC club in the country (the client
+        // has those from /api/club/name-options) OR by any club at this location — and `clubs`
+        // above lists NPC clubs only, so a player's club in this town was invisible to the name
+        // picker until the 422. This is the player-club half, plus this town's NPC names so the
+        // list stands on its own. Unsorted: a matching set, not a display list.
+        $payload['takenNames'] = array_values(array_unique(array_merge(
+            array_map(static fn (array $c): string => (string) $c['name'], $payload['clubs']),
+            $clubRepo->findNamesAtLocation($location),
+        )));
 
         $capacityHere = $capacity->forLocation((string) $location->getId());
 
