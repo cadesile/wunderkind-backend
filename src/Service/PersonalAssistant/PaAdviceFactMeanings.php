@@ -79,6 +79,9 @@ final class PaAdviceFactMeanings
         'staffMorale'     => 'that staff member\'s morale, 0 to 100.' . self::WORDS_ONLY,
         'moraleThreshold' => 'the morale below which staff count as unhappy',
         'lowMoraleStaff'  => 'how many staff are unhappy',
+        'staffMoraleReason' => 'the main reason that staff member is unhappy: workload (a facility manager running more building jobs than he can handle; a more able one can run more), facilityCondition (facilities falling apart with no facility money to fix them), relations (at odds with people at the club), board (lost faith in the board) or general (nothing specific)',
+        'fmBuildsRunning'   => 'building jobs the facility manager is running right now (facility manager only)',
+        'fmBuildCapacity'   => 'building jobs that facility manager can run at once without his morale suffering; it grows with his ability (facility manager only)',
 
         // scouting
         'scoutingCenterLevel' => 'the scouting centre\'s level; 0 means not built',
