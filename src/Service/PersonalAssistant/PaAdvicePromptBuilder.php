@@ -56,21 +56,25 @@ final class PaAdvicePromptBuilder
     private const FRAMING = [
         'default' => "The owner has asked for advice on one topic. The club's game software has already worked out the facts and figures; they are given to you as data. Your job is only to tell the owner what they mean, in character.",
         'welcome' => "The owner has just walked into your office and has not asked you anything yet. The club's game software has already worked out the facts and figures; they are given to you as data. Your job is only to greet the owner, in character.",
+        'promises' => "The owner has not asked you anything: you are reminding them, in your weekly briefing, about a promise they made. The club's game software has already worked out the facts and figures; they are given to you as data. Your job is only to remind the owner what they promised and how it stands, in character.",
     ];
 
     private const LENGTH = [
         'default' => 'Write 2 or 3 short sentences, under 350 characters in total.',
         'welcome' => 'Write 1 or 2 short sentences, under 200 characters in total.',
+        'promises' => 'Write 2 or 3 short sentences, under 300 characters in total.',
     ];
 
     private const SPEAK = [
         'default' => 'Speak directly to the owner. Mention the most urgent finding first.',
         'welcome' => 'Speak directly to the owner.',
+        'promises' => 'Speak directly to the owner.',
     ];
 
     private const FINAL_LENGTH = [
         'default' => 'keep to 2 or 3 short sentences',
         'welcome' => 'keep to 1 or 2 short sentences under 200 characters, give no advice, end with a short question offering help',
+        'promises' => 'keep to 2 or 3 short sentences under 300 characters, refer to the person only as {person}',
     ];
 
     /**
@@ -93,6 +97,17 @@ final class PaAdvicePromptBuilder
         Always end with a short question offering your help, in your own voice (for example "What can I help you with?" or "What do you need?"), and vary how you ask it.
         TXT;
 
+    /**
+     * The hidden `promises` topic only (2026-12-05): the PA's weekly promise reminder. Names never
+     * reach the server (the request allowlist takes codes and numbers only), so the model writes
+     * the literal placeholder {person} and the app puts the name in. Added only for that topic.
+     */
+    private const PROMISES_RULES = <<<'TXT'
+        For this topic you are reminding the owner about one promise they made to a player or a member of staff. The finding's code says why you are raising it now: PROMISE_AT_RISK means it is off track while there is still time to act, PROMISE_DUE_SOON means the deadline is close and it is not met yet, PROMISE_FINAL_WEEK means this is the last week to keep it.
+        Say what was promised, how it stands against the target, and how long is left, using only the figures given. You may suggest the obvious next step (for example offering the new contract, or giving the player more games), but invent nothing else.
+        You do not know the person's name. Refer to them only as {person}, written exactly like that with the curly brackets, at least once; the game puts their name in. Never make up a name and never write "the player" in place of {person} the first time you mention them. If "personRole" is given, you may name the role.
+        TXT;
+
     private const TOPIC_LABELS = [
         'finances'      => 'the club finances',
         'squad'         => 'the squad',
@@ -101,6 +116,7 @@ final class PaAdvicePromptBuilder
         'invest'        => 'where to invest in the club',
         'sponsor_pitch' => 'a quiet sponsorship arrangement',
         'welcome'       => 'the owner as they walk into your office',
+        'promises'      => 'a promise the owner made',
     ];
 
     public function system(PersonalAssistant $pa, string $topic = ''): string
@@ -125,6 +141,7 @@ final class PaAdvicePromptBuilder
         $topicRules = match ($topic) {
             'sponsor_pitch' => self::SPONSOR_PITCH_RULES . "\n\n",
             'welcome'       => self::WELCOME_RULES . "\n\n",
+            'promises'      => self::PROMISES_RULES . "\n\n",
             default         => '',
         };
 
@@ -149,6 +166,7 @@ final class PaAdvicePromptBuilder
         $opening = match ($request->topic) {
             'sponsor_pitch' => 'You are raising ' . self::TOPIC_LABELS[$request->topic] . " with the owner.\n",
             'welcome'       => 'You are greeting ' . self::TOPIC_LABELS[$request->topic] . "; they have not asked you anything yet.\n",
+            'promises'      => 'You are reminding the owner about ' . self::TOPIC_LABELS[$request->topic] . "; they have not asked you anything.\n",
             default         => $request->question !== null
                 ? 'The owner asks you: "' . $request->question . '" This is a question about ' . self::TOPIC_LABELS[$request->topic] . ".\n"
                 : 'The owner asks about ' . self::TOPIC_LABELS[$request->topic] . ".\n",
@@ -159,7 +177,11 @@ final class PaAdvicePromptBuilder
             . self::ownerBlock($owner)
             . "<club_data>\n" . $json . "\n</club_data>\n\n"
             . self::meaningsBlock($request)
-            . ($request->topic === 'welcome' ? 'Reply with your greeting in the "message" field.' : 'Reply with your advice in the "message" field.');
+            . match ($request->topic) {
+                'welcome'  => 'Reply with your greeting in the "message" field.',
+                'promises' => 'Reply with your reminder in the "message" field.',
+                default    => 'Reply with your advice in the "message" field.',
+            };
     }
 
     /**

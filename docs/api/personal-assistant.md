@@ -61,9 +61,9 @@ Sign-in is required (`IS_AUTHENTICATED_FULLY`). The request is owner-scoped, so 
 
 | Field | Rule |
 |---|---|
-| `topic` | `finances`, `squad`, `transfers`, `general` or `invest` (the ADVICE chips), or one of two hidden topics no chip shows: `sponsor_pitch` (only the app's sham-sponsor pitch dialog sends it; it answers `unavailable` / `disabled` while Game Config `paCheatsEnabled` is off, before the cap is touched) and `welcome` (added 2026-12-01; the app sends it when the owner opens the PA's office, and the reply is a short greeting ending in an offer of help, not advice; it is not a cheat and needs no switch). Any other value returns 422, which is what a server older than a topic answers. |
+| `topic` | `finances`, `squad`, `transfers`, `general` or `invest` (the ADVICE chips), or one of two hidden topics no chip shows: `sponsor_pitch` (only the app's sham-sponsor pitch dialog sends it; it answers `unavailable` / `disabled` while Game Config `paCheatsEnabled` is off, before the cap is touched) and `welcome` (added 2026-12-01; the app sends it when the owner opens the PA's office, and the reply is a short greeting ending in an offer of help, not advice; it is not a cheat and needs no switch), and `promises` (added 2026-12-05; the app's weekly promise reminder, one promise per request; free like `welcome`; the reply names the person only as the literal `{person}`, which the app fills in). Any other value returns 422, which is what a server older than a topic answers. |
 | `locale` | Only `en` is supported. Any other language code returns `unavailable` / `unsupported_locale`. |
-| `findings[].code` | `SUPPORTER_CRISIS`, `FINANCIAL_BLEED`, `5_STAR_UNDERPERFORMANCE`, `DRESSING_ROOM_SCHISM`, `STAFF_MORALE_SLUMP`, `PHYSICAL_BURNOUT`, `ACADEMY_OVER_SATURATION`, `GAFFER_IDEOLOGY_DEADLOCK`, `SCOUTING_PRIMER`, `FINANCE_SUMMARY`, `SQUAD_SUMMARY`, `TRANSFER_SUMMARY`, `GENERAL_SUMMARY`, `INVEST_SUMMARY`, and for `sponsor_pitch` `SPONSOR_PITCH_BLEED`, `SPONSOR_PITCH_TABLE`, `SPONSOR_PITCH_ACCEPTED`, `SPONSOR_PITCH_DECLINED`, and for `welcome` `WELCOME_SUMMARY`. Unknown codes are dropped. |
+| `findings[].code` | `SUPPORTER_CRISIS`, `FINANCIAL_BLEED`, `5_STAR_UNDERPERFORMANCE`, `DRESSING_ROOM_SCHISM`, `STAFF_MORALE_SLUMP`, `PHYSICAL_BURNOUT`, `ACADEMY_OVER_SATURATION`, `GAFFER_IDEOLOGY_DEADLOCK`, `SCOUTING_PRIMER`, `FINANCE_SUMMARY`, `SQUAD_SUMMARY`, `TRANSFER_SUMMARY`, `GENERAL_SUMMARY`, `INVEST_SUMMARY`, and for `sponsor_pitch` `SPONSOR_PITCH_BLEED`, `SPONSOR_PITCH_TABLE`, `SPONSOR_PITCH_ACCEPTED`, `SPONSOR_PITCH_DECLINED`, and for `welcome` `WELCOME_SUMMARY`, and for `promises` `PROMISE_AT_RISK`, `PROMISE_DUE_SOON`, `PROMISE_FINAL_WEEK`. Unknown codes are dropped. |
 | `findings[].severity` | `low`, `medium` or `high`. Anything else becomes `medium`. The list is sorted highest severity first and capped at 6. |
 | `findings[].facts` | Keys are camelCase identifiers, up to 40 characters. Values are numbers, booleans, ISO dates, or lowercase tokens `[a-z0-9_-]{1,24}`. Anything else is dropped, and each finding keeps at most 10 facts. **Money is in minor units** of `context.currency`. |
 | `question` | Optional (added 2026-12-02). The question the owner tapped, as the app showed it. Markup, quotes, backslashes and control characters become spaces, whitespace collapses, and it is cut to 120 characters. Without it the prompt names the topic instead. Not sent for `welcome` or `sponsor_pitch`. |
@@ -219,3 +219,15 @@ clean-up. By default it uses the personality prompt as it is in the form, unsave
 `POST /admin/personal-assistant/{id}/advice-test` (`PaAdviceTester`) shares the parser, prompt builder and generator
 with the live endpoint, but **skips the reply cache (read and write) and both daily caps**, and reports the cheat
 switch and the locale rule as warnings rather than refusals. Every run that calls the AI is a real, paid call.
+
+
+## Promise reminders (topic `promises`, 2026-12-05)
+
+The app's weekly PA promise briefing sends one request per reminder, with one finding. Codes: `PROMISE_AT_RISK` (off
+track with time still to act), `PROMISE_DUE_SOON` (4 weeks or less left, not met), `PROMISE_FINAL_WEEK` (1 week or
+less left, not met). Facts: `promiseType`, `condition`, `personKind`, `personRole` (staff only), `weeksLeft`,
+`onTrack`, and per condition `targetWage`/`currentWage` (money), `targetPercent`/`currentPercent`, or
+`targetCount`/`currentCount` (+ `facility`). No names are sent: the prompt tells the model to write `{person}`
+exactly, and the app swaps the name in (and keeps its template if the reply has no `{person}`). The topic is in
+`FREE_TOPICS`: it never spends one of the owner's daily requests, though it is refused once the allowance is spent,
+and the global daily call cap and the reply cache apply as usual.
