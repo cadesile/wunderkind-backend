@@ -68,6 +68,8 @@ class MarketPoolService
         'middle_east'    => ['Levant', 'Gulf', 'Anatolia', 'Bosphorus', 'Desert Rose', 'Oasis', 'Marmara', 'Red Sea'],
         'south_asia'     => ['Deccan', 'Himalaya', 'Ganges', 'Konkan', 'Malabar', 'Punjab', 'Bengal', 'Coromandel'],
         'north_africa'   => ['Maghreb', 'Nile', 'Sahara', 'Atlas', 'Cyrenaica', 'Carthage', 'Delta', 'Barbary'],
+        'southern_africa' => ['Highveld', 'Cape', 'Karoo', 'Drakensberg', 'Zulu Coast', 'Limpopo', 'Bushveld', 'Garden Route'],
+        'oceania'        => ['Southern Cross', 'Outback', 'Coral', 'Tasman', 'Harbour', 'Bush', 'Goldfields', 'Sunshine Coast'],
         '_fallback'      => ['Global', 'International', 'Central', 'Northern', 'Eastern', 'Western', 'Continental', 'Universal'],
     ];
 

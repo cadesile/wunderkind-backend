@@ -71,6 +71,10 @@ enum Country: string
     case CO = 'CO';
     case EG = 'EG';
     case TN = 'TN';
+    // Added 2026-12-05 for the weekend launch (Courtney): Chile, South Africa, Australia.
+    case CL = 'CL';
+    case ZA = 'ZA';
+    case AU = 'AU';
 
     // ── Remaining UEFA members, added 2026-10-25 ─────────────────────────
     // NATIONALITY options only, unlike the eleven above: none is listed in
@@ -152,6 +156,9 @@ enum Country: string
             self::BE => 'Belgium',
             self::MX => 'Mexico',
             self::TR => 'Turkey',
+            self::CL => 'Chile',
+            self::ZA => 'South Africa',
+            self::AU => 'Australia',
             self::IN => 'India',
             self::SA => 'Saudi Arabia',
             self::CO => 'Colombia',
@@ -236,6 +243,9 @@ enum Country: string
             self::BE => 'Belgian',
             self::MX => 'Mexican',
             self::TR => 'Turkish',
+            self::CL => 'Chilean',
+            self::ZA => 'South African',
+            self::AU => 'Australian',
             self::IN => 'Indian',
             self::SA => 'Saudi',
             self::CO => 'Colombian',
@@ -315,6 +325,9 @@ enum Country: string
             self::BE => 'nl_BE',
             self::MX => 'es_MX',
             self::TR => 'tr_TR',
+            self::CL => 'es_CL',
+            self::ZA => 'en_ZA',
+            self::AU => 'en_AU',
             self::IN => 'en_IN',
             self::SA => 'ar_SA',
             self::CO => 'es_CO',
