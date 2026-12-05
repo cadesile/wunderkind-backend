@@ -143,6 +143,7 @@ final class CountryDeletionService
             'town(s), with stadium estimates, rivals and enrichment attempts' => 'SELECT COUNT(*) FROM location WHERE country_code = :c',
             'land plot(s)' => 'SELECT COUNT(*) FROM land_plot WHERE location_id IN (SELECT id FROM location WHERE country_code = :c)',
             'world pack set(s)' => 'SELECT COUNT(*) FROM world_pack_set WHERE country = :c',
+            'youth/staff pack(s)' => 'SELECT COUNT(*) FROM country_people_pack WHERE country = :c',
             'world pack cache row(s)' => 'SELECT COUNT(*) FROM country_world_pack_cache WHERE country = :c',
             'world pack generation run(s)' => 'SELECT COUNT(*) FROM world_pack_generation_run WHERE country = :c',
             'town suggestion batch(es)' => 'SELECT COUNT(*) FROM town_suggestion_batch WHERE country_code = :c',
@@ -193,6 +194,7 @@ final class CountryDeletionService
         $c->executeStatement('DELETE FROM world_pack_generation_tier_run WHERE country = :c', $p);
         $c->executeStatement('DELETE FROM country_world_pack_cache WHERE country = :c', $p);
         $c->executeStatement('DELETE FROM world_pack_set WHERE country = :c', $p);
+        $c->executeStatement('DELETE FROM country_people_pack WHERE country = :c', $p);
 
         // NPC clubs before leagues: npc_club.league_id has no ON DELETE action.
         $c->executeStatement("DELETE FROM npc_club WHERE country = :c OR league_id IN ({$leagues})", $p);

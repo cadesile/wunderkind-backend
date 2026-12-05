@@ -165,6 +165,74 @@
     </div>
 </section>
 
+{# ── youth + staff packs (Courtney, 2026-12-04) ─────────────────────── #}
+<section class="bmc-card" data-domain="club">
+    <div class="bmc-card__head">
+        <i data-lucide="users"></i>
+        <span class="bmc-card__title">YOUTH &amp; STAFF PACKS</span>
+        <span class="bmc-card__meta">target {{ peoplePackTarget }} ready per kind per live country</span>
+    </div>
+    <div class="bmc-card__body">
+        <p class="bmc-bodytext">
+            Pre-built batches of people, every one the country&rsquo;s nationality, claimed whole by one club.
+            A <strong>youth</strong> pack refills a save&rsquo;s academy prospects; a <strong>staff</strong> pack
+            refills its hire market (coaches, scouts, agents). <code>app:worldpack:maintain</code> tops stock up
+            hourly and clears served payloads after an hour. With none ready, a claim generates one on the spot.
+            Sizes and the target are on Starter Config.
+        </p>
+    </div>
+    <div class="bmc-card__band">
+        <table class="bmc-table">
+            <thead>
+                <tr>
+                    <th>COUNTRY</th>
+                    <th class="num">YOUTH READY</th>
+                    <th class="num">STAFF READY</th>
+                    <th class="num">CLAIMED</th>
+                    <th class="num">ACTION</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for code in liveCountries %}
+                    {% set y = peoplePackStock[code]['youth'] ?? {'ready': 0, 'stale': 0, 'claimed': 0} %}
+                    {% set st = peoplePackStock[code]['staff'] ?? {'ready': 0, 'stale': 0, 'claimed': 0} %}
+                    <tr>
+                        <td>
+                            <span class="bmc-vchip__code">{{ code }}</span>
+                            <span class="bmc-pick-row__name">{{ COUNTRIES[code] ?? code }}</span>
+                        </td>
+                        <td class="num {{ y.ready < peoplePackTarget ? 'ink-negative' : 'ink-positive' }}">{{ y.ready }}/{{ peoplePackTarget }}{% if y.stale > 0 %} <span class="bmc-data ink-dim" title="older payload version, deleted by the next sweep">+{{ y.stale }} stale</span>{% endif %}</td>
+                        <td class="num {{ st.ready < peoplePackTarget ? 'ink-negative' : 'ink-positive' }}">{{ st.ready }}/{{ peoplePackTarget }}{% if st.stale > 0 %} <span class="bmc-data ink-dim" title="older payload version, deleted by the next sweep">+{{ st.stale }} stale</span>{% endif %}</td>
+                        <td class="num ink-dim">{{ (y.claimed + st.claimed) ?: '-' }}</td>
+                        <td class="num" style="white-space:nowrap">
+                            {% for kind in ['youth', 'staff'] %}
+                                <form method="post" action="{{ path('admin_people_pack_build') }}" style="display:inline">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('people_pack_build') }}">
+                                    <input type="hidden" name="country" value="{{ code }}">
+                                    <input type="hidden" name="kind" value="{{ kind }}">
+                                    <button type="submit" class="bmc-quick-btn" title="build one {{ kind }} pack now">+1 {{ kind|upper }}</button>
+                                </form>
+                            {% endfor %}
+                            <form method="post" action="{{ path('admin_people_pack_delete') }}" style="display:inline">
+                                <input type="hidden" name="_token" value="{{ csrf_token('people_pack_delete') }}">
+                                <input type="hidden" name="country" value="{{ code }}">
+                                <button type="submit" class="bmc-iconbtn bmc-iconbtn--sm" title="Delete unclaimed packs"
+                                        data-bmc-dialog-title="DELETE {{ code }} YOUTH &amp; STAFF PACKS?"
+                                        data-bmc-dialog-message="Unclaimed packs only. The hourly sweep rebuilds them."
+                                        data-bmc-dialog-confirm="DELETE" data-bmc-dialog-variant="red">
+                                    <i data-lucide="trash-2" width="16" height="16"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5"><span class="bmc-empty-note">NO LIVE COUNTRIES</span></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
 {# ── regenerate ──────────────────────────────────────────────────────── #}
 <section class="bmc-card" data-domain="club">
     <div class="bmc-card__head">

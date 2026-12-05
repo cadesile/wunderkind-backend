@@ -9,7 +9,6 @@ use App\Entity\PoolConfig;
 use App\Entity\User;
 use App\Enum\PlayerPosition;
 use App\Enum\RecruitmentSource;
-use App\Repository\PoolConfigRepository;
 use App\Service\YouthPoolService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -94,7 +93,7 @@ class PlayerYouthControllerTest extends WebTestCase
     /** The documented default is 200, applied when the client sends no limit at all. */
     public function testLimitDefaultsToTwoHundred(): void
     {
-        $this->seedYouth(210, 'English', 40);
+        $this->seedYouth(210, 'English', 210);
 
         $body = $this->get('/api/players/youth?country=EN');
 
@@ -104,7 +103,7 @@ class PlayerYouthControllerTest extends WebTestCase
 
     public function testRespectsAnExplicitLimit(): void
     {
-        $this->seedYouth(60, 'English', 10);
+        $this->seedYouth(60, 'English', 60);
 
         $body = $this->get('/api/players/youth?country=EN&limit=25');
 
@@ -113,35 +112,26 @@ class PlayerYouthControllerTest extends WebTestCase
     }
 
     /**
-     * The majority should be English, but deliberately NOT all of them — an all-home draw
-     * would mean the foreign strata never fired.
+     * Only the requested nationality comes back (Courtney, 2026-12-04). The pool holds
+     * plenty of foreign youths here, and a short home shelf used to be topped up with them.
      */
-    public function testCountryWeightingIsMajorityButNotTotal(): void
+    public function testDrawIsOnlyTheRequestedNationality(): void
     {
-        // 110 English + 40 Brazilian: enough English to dominate, enough foreign for the
-        // non-matching strata to actually fill. Seeding 150/150 would make an all-English
-        // draw the only possible outcome and the assertion below vacuous.
-        $this->seedYouth(150, 'English', 110);
+        $this->seedYouth(150, 'English', 60);
 
         $body = $this->get('/api/players/youth?country=EN&limit=100');
 
-        $total   = count($body['players']);
-        $english = 0;
+        $this->assertNotEmpty($body['players']);
         foreach ($body['players'] as $player) {
-            if ($player['nationality'] === 'English') {
-                $english++;
-            }
+            $this->assertSame('English', $player['nationality']);
         }
-
-        $this->assertGreaterThan($total * 0.6, $english, 'most of the draw should be English');
-        $this->assertLessThan($total, $english, 'the draw should not be exclusively English');
-        $this->assertSame($english, $body['distribution']['nationalityMatched']);
+        $this->assertSame(count($body['players']), $body['distribution']['nationalityMatched']);
     }
 
     /** All four bands must be reachable, with local the bulk and elite the rarest. */
     public function testPoolSpansAllFourTiersWithLocalCommonest(): void
     {
-        $this->seedYouth(200, 'English', 120);
+        $this->seedYouth(200, 'English', 200);
 
         $body = $this->get('/api/players/youth?country=EN&limit=120');
 
@@ -202,55 +192,6 @@ class PlayerYouthControllerTest extends WebTestCase
             ['local', 'regional', 'national', 'elite'],
             array_keys($body['distribution']['byPotentialTier']),
         );
-    }
-
-    /**
-     * The per-tier home-nationality mix lives on PoolConfig so it can be retuned from the
-     * admin. This pins that the config is actually read: forcing every tier to 100% home
-     * must eliminate foreign players from a draw that would otherwise be ~12.5% foreign
-     * with the defaults.
-     *
-     * Restores the original values afterwards — pool_config is a shared singleton row in a
-     * test DB that is never rolled back between methods, so leaving it edited would skew
-     * every later test that generates or draws players.
-     */
-    public function testHomeNationalityMixIsDrivenByPoolConfig(): void
-    {
-        $this->seedYouth(200, 'English', 100);
-
-        $config = self::getContainer()->get(PoolConfigRepository::class)->getConfig();
-        $original = [
-            $config->getYouthHomeNationalityPercentLocal(),
-            $config->getYouthHomeNationalityPercentRegional(),
-            $config->getYouthHomeNationalityPercentNational(),
-            $config->getYouthHomeNationalityPercentElite(),
-        ];
-
-        try {
-            $config->setYouthHomeNationalityPercentLocal(100)
-                   ->setYouthHomeNationalityPercentRegional(100)
-                   ->setYouthHomeNationalityPercentNational(100)
-                   ->setYouthHomeNationalityPercentElite(100);
-            $this->em->flush();
-
-            $body = $this->get('/api/players/youth?country=EN&limit=80');
-
-            $this->assertSame(
-                count($body['players']),
-                $body['distribution']['nationalityMatched'],
-                'with every tier at 100% home, the draw should contain no foreign players',
-            );
-        } finally {
-            self::ensureKernelShutdown();
-            static::createClient();
-            $em = self::getContainer()->get(EntityManagerInterface::class);
-            $cfg = self::getContainer()->get(PoolConfigRepository::class)->getConfig();
-            $cfg->setYouthHomeNationalityPercentLocal($original[0])
-                ->setYouthHomeNationalityPercentRegional($original[1])
-                ->setYouthHomeNationalityPercentNational($original[2])
-                ->setYouthHomeNationalityPercentElite($original[3]);
-            $em->flush();
-        }
     }
 
     public function testRejectsMissingAndUnknownCountry(): void
