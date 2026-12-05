@@ -228,6 +228,62 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertCount(2, $this->generator->calls);
     }
 
+    // ── The hidden promises topic (2026-12-05) ────────────────────────────
+
+    public function testThePromisesTopicGetsTheReminderFramingAndThePersonPlaceholder(): void
+    {
+        $this->setCheats(false);
+        $this->generator->reply = 'Boss, you promised {person} a new deal at £900 a week. Four weeks left.';
+        $this->advise(self::promise());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('ok', $this->json()['status'] ?? null);
+        $call = $this->generator->calls[0];
+
+        self::assertStringContainsString('reminding them, in your weekly briefing, about a promise they made', $call['system']);
+        self::assertStringContainsString('Refer to them only as {person}', $call['system']);
+        self::assertStringContainsString('under 300 characters', $call['system']);
+        self::assertStringNotContainsString('has asked for advice', $call['system']);
+        self::assertStringNotContainsString('sham', $call['system']);
+        self::assertGreaterThan(strpos($call['system'], '</personality>'), strrpos($call['system'], 'refer to the person only as {person}'));
+
+        self::assertStringStartsWith('You are reminding the owner about a promise the owner made', $call['user']);
+        self::assertStringContainsString('PROMISE_DUE_SOON', $call['user']);
+        self::assertStringContainsString('"condition": "contract_extension"', $call['user']);
+        self::assertStringContainsString('targetWage: money: the weekly wage that was promised', $call['user']);
+        self::assertStringContainsString('Reply with your reminder', $call['user']);
+    }
+
+    public function testThePromisesReminderFramingNeverReachesOtherTopics(): void
+    {
+        $this->advise();
+        $this->advise(self::welcome());
+
+        foreach ($this->generator->calls as $call) {
+            self::assertStringNotContainsString('{person}', $call['system']);
+            self::assertStringNotContainsString('weekly briefing', $call['system']);
+        }
+    }
+
+    public function testAPromiseReminderIsFreeButThePaIsStillOutOnceTheAllowanceIsSpent(): void
+    {
+        $this->setLimit(1);
+
+        $this->advise(self::promise());
+        $this->advise(self::promise(3));
+        $body = $this->json();
+        self::assertSame('ok', $body['status'] ?? null);
+        self::assertSame(1, $body['remaining'] ?? null);
+
+        $this->advise(self::runway(1));
+        self::assertSame('ok', $this->json()['status'] ?? null);
+
+        $calls = \count($this->generator->calls);
+        $this->advise(self::promise(2));
+        self::assertSame('rate_limited', $this->json()['reason'] ?? null);
+        self::assertCount($calls, $this->generator->calls);
+    }
+
     // ── Addressing the owner by name (2026-12-01) ─────────────────────────
 
     public function testTheOwnersNameAndGenderReachThePromptInsideTheOwnerBlock(): void
@@ -714,6 +770,19 @@ final class PersonalAssistantControllerTest extends WebTestCase
         return [
             'topic'    => 'sponsor_pitch',
             'findings' => [['code' => 'SPONSOR_PITCH_BLEED', 'severity' => 'high', 'facts' => ['weeklyPayment' => 1250000, 'contractWeeks' => 38, 'suspicion' => 64, 'projectedBalanceInFourWeeks' => -9000000]]],
+        ];
+    }
+
+    /** @return array<string, mixed> a promise reminder as the weekly promises briefing sends it */
+    private static function promise(int $weeksLeft = 4): array
+    {
+        return [
+            'topic'    => 'promises',
+            'findings' => [['code' => 'PROMISE_DUE_SOON', 'severity' => 'medium', 'facts' => [
+                'promiseType' => 'player_contract', 'condition' => 'contract_extension', 'personKind' => 'player',
+                'weeksLeft' => $weeksLeft, 'deadlineDate' => '2027-04-30', 'onTrack' => false,
+                'targetWage' => 90000, 'currentWage' => 61000,
+            ]]],
         ];
     }
 

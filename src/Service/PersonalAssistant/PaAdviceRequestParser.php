@@ -35,13 +35,18 @@ final class PaAdviceRequestParser
      * `GameConfig::paCheatsEnabled` is off. `welcome` (2026-12-01) is hidden too: the app sends it
      * when the owner opens the PA's office, for a greeting rather than advice. It is not a cheat.
      */
-    public const TOPICS = ['finances', 'squad', 'transfers', 'general', 'invest', 'sponsor_pitch', 'welcome'];
+    public const TOPICS = ['finances', 'squad', 'transfers', 'general', 'invest', 'sponsor_pitch', 'welcome', 'promises'];
 
     /** Topics that only exist while the PA cheat switch is on. */
     public const CHEAT_TOPICS = ['sponsor_pitch'];
 
-    /** Topics that do not spend one of the account's daily requests: the PA's own greeting. */
-    public const FREE_TOPICS = ['welcome'];
+    /**
+     * Topics that do not spend one of the account's daily requests: the PA's own greeting, and
+     * the promise reminders (2026-12-05) the PA raises unasked in its weekly promises briefing.
+     * Neither was asked for by the owner, so neither may eat the owner's questions. The global
+     * daily call cap still covers both.
+     */
+    public const FREE_TOPICS = ['welcome', 'promises'];
 
     public const SEVERITIES = ['low', 'medium', 'high'];
 
@@ -69,6 +74,12 @@ final class PaAdviceRequestParser
         'SPONSOR_PITCH_DECLINED',
         // The greeting when the owner opens the PA's office (topic welcome)
         'WELCOME_SUMMARY',
+        // Promise reminders (topic promises, 2026-12-05): one promise per request, at the
+        // checkpoint that raised it. At risk = off track with time still left to act; due soon =
+        // 4 weeks or less left and not met; final week = 1 week or less left and not met.
+        'PROMISE_AT_RISK',
+        'PROMISE_DUE_SOON',
+        'PROMISE_FINAL_WEEK',
     ];
 
     private const SEVERITY_RANK = ['high' => 0, 'medium' => 1, 'low' => 2];
