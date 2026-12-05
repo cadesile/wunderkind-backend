@@ -163,11 +163,14 @@ class CompetitionResultsService
      * cron path (publishDueResults()), just triggered per-fixture instead of per-due-round,
      * so a forced result is indistinguishable from a naturally processed one.
      *
+     * Returns null when the tie was a walkover (a side's club no longer exists), which has
+     * no match and so no result row.
+     *
      * @throws \RuntimeException if the fixture is already resolved, is a bye (nothing to
      *         simulate — no opposing entrant), or its round isn't currently DRAWN (not yet
      *         drawn, or already RESULTS_PUBLISHED/CANCELLED).
      */
-    public function forceResolveFixture(CompetitionFixture $fixture): CompetitionResult
+    public function forceResolveFixture(CompetitionFixture $fixture): ?CompetitionResult
     {
         if ($fixture->getProcessedAt() !== null) {
             throw new \RuntimeException('This fixture has already been resolved.');
@@ -207,6 +210,12 @@ class CompetitionResultsService
 
         if ($roundFullyResolved) {
             $this->finalizeRound($round, $now, $winners);
+        }
+
+        // A walkover (one side's club is gone) settles the tie without a match, so it has no
+        // result row: null, and the caller says so.
+        if ($fixture->getStatus() === CompetitionFixtureStatus::BYE) {
+            return null;
         }
 
         return $this->resultRepository->findOneBy(['fixture' => $fixture])
@@ -418,6 +427,19 @@ class CompetitionResultsService
             return $survivor;
         }
 
+        // A side whose club is gone (sold, liquidated or deleted mid-competition) forfeits:
+        // the other side goes through on a walkover and no match is played. See
+        // resolveWalkover().
+        $homeGone = $home->getClub() === null;
+        $awayGone = $away->getClub() === null;
+        if ($homeGone || $awayGone) {
+            // Both gone: nobody can play, so the home entry is carried through and will
+            // forfeit its next tie in turn (or win nothing, prizes skip a club-less entry).
+            $winner = ($homeGone && !$awayGone) ? $away : $home;
+
+            return $this->resolveWalkover($fixture, $round, $now, $winner, $winner === $home ? $away : $home);
+        }
+
         $engine = $this->matchEngineRegistry->resolveFor($round->getMatchEngineIdentifier());
 
         // Both squads in one query. The engine reads the XI, staff and club tuning keys from
@@ -587,6 +609,62 @@ class CompetitionResultsService
             sprintf('Your %s result is in — tap to reveal.', $round->getLabel()),
             $resultData,
         );
+
+        return $winner;
+    }
+
+    /**
+     * Settles a tie one side has forfeited because its club no longer exists.
+     *
+     * Courtney (2026-12-05): a club sold while its competition is under way loses its next
+     * game, then it is gone. No match is simulated: the fixture is marked BYE (a tie settled
+     * without a match, which the bracket already renders with both names and the winner
+     * flagged, and which no match list shows as a played game), with the survivor as winner.
+     * The survivor still earns this round's prize through finalizeRound(), because it is
+     * returned as a winner like any other; a club-less winner earns nothing there because
+     * RewardApplierService skips an entry with no club.
+     */
+    private function resolveWalkover(
+        CompetitionFixture $fixture,
+        CompetitionRound $round,
+        \DateTimeImmutable $now,
+        CompetitionEntrant $winner,
+        CompetitionEntrant $loser,
+    ): CompetitionEntrant {
+        $fixture->setStatus(CompetitionFixtureStatus::BYE);
+        $fixture->setWinnerEntrant($winner);
+        $fixture->setProcessedAt($now);
+
+        $loser->setStatus(CompetitionEntrantStatus::ELIMINATED);
+        $loser->setEliminatedInRound($round);
+
+        $winnerClub = $winner->getClub();
+        if ($winnerClub !== null) {
+            $competitionId = (string) $round->getActiveCompetition()->getId();
+            $templateName  = $round->getActiveCompetition()->getTemplate()->getName();
+
+            $this->inboxService?->createMessage(
+                club: $winnerClub,
+                senderType: MessageSenderType::COMPETITION,
+                senderName: $templateName,
+                subject: sprintf('Walkover (%s): %s withdrew', $round->getLabel(), $loser->getDisplayName()),
+                body: sprintf(
+                    '%s have withdrawn from the %s, so you go through the %s on a walkover.',
+                    $loser->getDisplayName(),
+                    $templateName,
+                    $round->getLabel(),
+                ),
+                offerData: [
+                    'type'          => 'COMPETITION_WALKOVER',
+                    'link'          => ['kind' => 'competition', 'id' => $competitionId],
+                    'competitionId' => $competitionId,
+                    'roundId'       => (string) $round->getId(),
+                    'fixtureId'     => (string) $fixture->getId(),
+                ],
+                relatedEntityType: 'active_competition',
+                relatedEntityId: $competitionId,
+            );
+        }
 
         return $winner;
     }
