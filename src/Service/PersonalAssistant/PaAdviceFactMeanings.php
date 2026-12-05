@@ -94,6 +94,22 @@ final class PaAdviceFactMeanings
         'facilitiesAtMax'         => 'how many facilities are already at their top level',
         'ownerInvestedThisSeason' => 'whether the owner has already put their own money into the club this season',
 
+        // promise reminders (topic promises, 2026-12-05)
+        'promiseType'   => 'what kind of promise: player_contract (a new contract), player_gametime (playing time), staff_ultimatum (a demand from a member of staff)',
+        'condition'     => 'what has to happen to keep it: contract_extension (renew {person}\'s contract at the promised wage or more), appearances_pct (play {person} in a share of the games), signings_count (sign players), facility_improvements (upgrade or build facilities), fan_events_hosted (hold fan events)',
+        'personKind'    => 'who the promise was made to: player or staff',
+        'personRole'    => 'the staff role of {person}, for a staff promise (manager, director_of_football, facility_manager, chairman or scout)',
+        'weeksLeft'     => 'whole weeks left before the promise is judged; 0 or 1 means this week',
+        'deadlineDate'  => 'the date the promise is judged',
+        'onTrack'       => 'whether the promise would be kept if it were judged today',
+        'targetWage'    => 'money: the weekly wage that was promised',
+        'currentWage'   => 'money: {person}\'s weekly wage now',
+        'targetPercent' => 'the share of games promised, as a percentage',
+        'currentPercent' => 'the share of games {person} has played since the promise, as a percentage',
+        'targetCount'   => 'how many were promised (signings, upgrades or fan events)',
+        'currentCount'  => 'how many have been done so far',
+        'facility'      => 'the facility the promise is about, when it names one',
+
         // sham sponsor pitch
         'contractWeeks' => 'how many weeks the deal runs',
         'suspicion'     => 'how suspicious the deal looks, 0 to 100, higher is riskier.' . self::WORDS_ONLY,
