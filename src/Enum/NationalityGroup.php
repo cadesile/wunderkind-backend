@@ -41,6 +41,7 @@ enum NationalityGroup: string
     case AMERICAS         = 'americas';
     case AFRICA           = 'africa';
     case ASIA_MIDDLE_EAST = 'asia_middle_east';
+    case OCEANIA          = 'oceania';
 
     public function label(): string
     {
@@ -52,6 +53,7 @@ enum NationalityGroup: string
             self::AMERICAS         => 'Americas',
             self::AFRICA           => 'Africa',
             self::ASIA_MIDDLE_EAST => 'Asia & Middle East',
+            self::OCEANIA          => 'Oceania',
         };
     }
 
@@ -67,6 +69,8 @@ enum NationalityGroup: string
         'ME' => self::CENTRAL_EASTERN, 'MK' => self::CENTRAL_EASTERN, 'RS' => self::CENTRAL_EASTERN,
         'SI' => self::CENTRAL_EASTERN, 'XK' => self::CENTRAL_EASTERN,
         'IL' => self::ASIA_MIDDLE_EAST,
+        // Skin table puts Australia with North America (mixed population); geography does not.
+        'AU' => self::OCEANIA,
     ];
 
     /**

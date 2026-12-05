@@ -20,7 +20,7 @@ import { feature } from 'topojson-client';
 import { WEST, NORTH, CELL, cols, rows, ringsOf, rasterise } from './raster.mjs';
 
 // Football codes from App\Enum\Country, not ISO: EN/SC/WA/NI are the home nations, XK Kosovo.
-const GAME_COUNTRIES = 'EN IT DE ES BR AR NL FR PT NG GH JP KR SE DK IE CI SN CN US CA PL SC WA BE MX TR IN SA CO EG TN AL AD AM AT AZ BY BA BG HR CY CZ EE FO FI GE GI GR HU IS IL KZ XK LV LI LT LU MT MD ME MK NI NO RO SM RS SK SI CH UA'.split(' ');
+const GAME_COUNTRIES = 'EN IT DE ES BR AR NL FR PT NG GH JP KR SE DK IE CI SN CN US CA PL SC WA BE MX TR IN SA CO EG TN AL AD AM AT AZ BY BA BG HR CY CZ EE FO FI GE GI GR HU IS IL KZ XK LV LI LT LU MT MD ME MK NI NO RO SM RS SK SI CH UA CL ZA AU'.split(' ');
 const HOME_NATIONS = { EN: 'ENG', SC: 'SCT', WA: 'WLS', NI: 'NIR' };
 
 // Not in the 50m map units at all: lit as the single cell under this [lng, lat].
