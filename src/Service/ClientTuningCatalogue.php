@@ -39,9 +39,16 @@ final class ClientTuningCatalogue
         'player-reputation'   => 'Player Reputation',
         'youth-development'   => 'Youth & Development',
         'npc-clubs'           => 'NPC Clubs',
+        'staff-retirement'    => 'Staff Retirement',
     ];
 
     public const KEYS = [
+        // Staff retirement (Courtney, 2026-12-05): same shape as the player rule (retirementMinAge/
+        // retirementMaxAge/retirementChance). At each season end a staff member aged min..max may retire,
+        // the chance rising linearly from 0 at min to `staffRetirementChance` at max; past max they always do.
+        'staffRetirementMinAge' => ['group' => 'staff-retirement', 'type' => 'int', 'default' => 50, 'label' => 'STAFF RETIREMENT MIN AGE', 'help' => 'Youngest age a staff member (manager, coach, scout, DoF, FM, chairman) can retire at season end.'],
+        'staffRetirementMaxAge' => ['group' => 'staff-retirement', 'type' => 'int', 'default' => 70, 'label' => 'STAFF RETIREMENT MAX AGE', 'help' => 'Staff older than this always retire at season end.'],
+        'staffRetirementChance' => ['group' => 'staff-retirement', 'type' => 'float', 'default' => 0.5, 'label' => 'STAFF RETIREMENT CHANCE', 'help' => 'Season-end retirement chance (0–1) at max age. It rises linearly from 0 at min age, so staff near the ceiling are far likelier to go.'],
         'bondPlayerOrganicBaseChance' => ['group' => 'relationships', 'type' => 'float', 'default' => 0.06, 'label' => 'BOND PLAYER ORGANIC BASE CHANCE', 'help' => 'Base weekly chance (0–1) that a pair of team-mates in the matchday squad grow closer, before the compatibility, shared-XI, shared-position and shared-clique multipliers.'],
         'bondPlayerOrganicDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 2, 'label' => 'BOND PLAYER ORGANIC DELTA', 'help' => 'Bond points added when that roll passes.'],
         'bondPlayerFrictionBaseChance' => ['group' => 'relationships', 'type' => 'float', 'default' => 0.02, 'label' => 'BOND PLAYER FRICTION BASE CHANCE', 'help' => 'Base weekly chance (0–1) that a pair sharing no pitch time falls out, scaled by how volatile the two temperaments are.'],
