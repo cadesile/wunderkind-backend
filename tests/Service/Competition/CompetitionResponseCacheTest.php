@@ -334,4 +334,36 @@ class CompetitionResponseCacheTest extends KernelTestCase
             'a withdrawal plus a resubmission must not fingerprint the same as neither happening',
         );
     }
+
+    /**
+     * Prod, 2026-12-05: a sold club's entry was deleted from a registering competition and
+     * another club registered afterwards. Every count was back where it had been, so the cached
+     * document kept naming the sold club. The fingerprint must see WHO is entered.
+     */
+    public function testReplacingOneEntrantWithAnotherChangesTheFingerprint(): void
+    {
+        $competition = $this->competitionWithTwoEntrants();
+        $this->warm($competition);
+        $before = $this->builder->stateFingerprint($competition);
+
+        $entrants = $this->em->getRepository(\App\Entity\Competition\CompetitionEntrant::class)
+            ->findBy(['activeCompetition' => $competition], ['seed' => 'ASC']);
+        // The way a club sale removes it: a bulk delete, squad row with it (FK cascade).
+        $this->em->getConnection()->executeStatement(
+            'DELETE FROM competition_entrant WHERE id = :id',
+            ['id' => $entrants[0]->getId()->toRfc4122()],
+        );
+        $this->em->clear();
+        $competition = $this->em->getRepository(ActiveCompetition::class)->find($competition->getId());
+
+        $newcomer = $this->club('Gamma ' . uniqid('', true));
+        $this->makeEntrantFromEnvelope($this->em, $competition, $newcomer, 1, $this->envelope($newcomer, 'Gamma'));
+        $this->em->flush();
+
+        $after = $this->builder->stateFingerprint($competition);
+        self::assertNotSame($before, $after, 'a different club in the same slot count must not reuse the old document');
+
+        $names = array_map(static fn (array $e) => $e['name'] ?? null, $this->warm($competition)['entrants']);
+        self::assertContains('Gamma', $names);
+    }
 }
