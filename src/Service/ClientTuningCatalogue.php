@@ -32,15 +32,23 @@ final class ClientTuningCatalogue
         'relationships'       => 'Relationships & Promises',
         'injuries-cards'      => 'Injuries & Cards',
         'scouting-dof'        => 'Scouting & Director of Football',
+        'staff-workload'      => 'Facility Manager Workload',
         'transfers-contracts' => 'Transfers, Values & Contracts',
         'manager-mandate'     => 'Manager & Mandate',
         'economy'             => 'Economy Shares',
         'player-reputation'   => 'Player Reputation',
         'youth-development'   => 'Youth & Development',
         'npc-clubs'           => 'NPC Clubs',
+        'staff-retirement'    => 'Staff Retirement',
     ];
 
     public const KEYS = [
+        // Staff retirement (Courtney, 2026-12-05): same shape as the player rule (retirementMinAge/
+        // retirementMaxAge/retirementChance). At each season end a staff member aged min..max may retire,
+        // the chance rising linearly from 0 at min to `staffRetirementChance` at max; past max they always do.
+        'staffRetirementMinAge' => ['group' => 'staff-retirement', 'type' => 'int', 'default' => 50, 'label' => 'STAFF RETIREMENT MIN AGE', 'help' => 'Youngest age a staff member (manager, coach, scout, DoF, FM, chairman) can retire at season end.'],
+        'staffRetirementMaxAge' => ['group' => 'staff-retirement', 'type' => 'int', 'default' => 70, 'label' => 'STAFF RETIREMENT MAX AGE', 'help' => 'Staff older than this always retire at season end.'],
+        'staffRetirementChance' => ['group' => 'staff-retirement', 'type' => 'float', 'default' => 0.5, 'label' => 'STAFF RETIREMENT CHANCE', 'help' => 'Season-end retirement chance (0–1) at max age. It rises linearly from 0 at min age, so staff near the ceiling are far likelier to go.'],
         'bondPlayerOrganicBaseChance' => ['group' => 'relationships', 'type' => 'float', 'default' => 0.06, 'label' => 'BOND PLAYER ORGANIC BASE CHANCE', 'help' => 'Base weekly chance (0–1) that a pair of team-mates in the matchday squad grow closer, before the compatibility, shared-XI, shared-position and shared-clique multipliers.'],
         'bondPlayerOrganicDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 2, 'label' => 'BOND PLAYER ORGANIC DELTA', 'help' => 'Bond points added when that roll passes.'],
         'bondPlayerFrictionBaseChance' => ['group' => 'relationships', 'type' => 'float', 'default' => 0.02, 'label' => 'BOND PLAYER FRICTION BASE CHANCE', 'help' => 'Base weekly chance (0–1) that a pair sharing no pitch time falls out, scaled by how volatile the two temperaments are.'],
@@ -156,6 +164,12 @@ final class ClientTuningCatalogue
         'gametimePromiseBrokenRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -25, 'label' => 'GAMETIME PROMISE BROKEN RELATIONSHIP DELTA', 'help' => 'Relationship delta with manager when promise broken.'],
         'gametimePromiseKeptRelationshipDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 15, 'label' => 'GAMETIME PROMISE KEPT RELATIONSHIP DELTA', 'help' => 'Bond delta with manager when promise is kept.'],
         'gametimePromiseGrantMotivationDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 10, 'label' => 'GAMETIME PROMISE GRANT MOTIVATION DELTA', 'help' => 'Superseded by playerPromiseGrantMotivationMin/Max, which apply to every promise made to a player.'],
+        'fmWorkloadBaseJobs' => ['group' => 'staff-workload', 'type' => 'int', 'default' => 1, 'label' => 'FM WORKLOAD BASE JOBS', 'help' => 'Building jobs any Facility Manager can run at once without a morale penalty, before ability adds more. Capacity = base + floor(ability ÷ ability-per-job), capped at max.'],
+        'fmWorkloadAbilityPerJob' => ['group' => 'staff-workload', 'type' => 'int', 'default' => 25, 'label' => 'FM WORKLOAD ABILITY PER EXTRA JOB', 'help' => 'Ability points (0–100) per extra concurrent job. 25 = 1 job below 25, 2 from 25, 3 from 50 (with max 3).'],
+        'fmWorkloadMaxJobs' => ['group' => 'staff-workload', 'type' => 'int', 'default' => 3, 'label' => 'FM WORKLOAD MAX JOBS', 'help' => 'Most concurrent building jobs any Facility Manager can run without a penalty, however able. His own deals and request builds wait while he is at capacity; the player\'s own builds can still go over.'],
+        'fmOverCapacityMoralePenalty' => ['group' => 'staff-workload', 'type' => 'int', 'default' => -15, 'label' => 'FM OVER CAPACITY MORALE PENALTY', 'help' => 'Facility Manager morale change each week for every running (unpaused) building job beyond his capacity.'],
+        'fmFacilityDecayMoralePenalty' => ['group' => 'staff-workload', 'type' => 'int', 'default' => -5, 'label' => 'FM FACILITY DECAY MORALE PENALTY', 'help' => 'Facility Manager morale change each week while any built facility is below the condition threshold and the Facility Manager pot is empty.'],
+        'fmFacilityDecayConditionThreshold' => ['group' => 'staff-workload', 'type' => 'int', 'default' => 50, 'label' => 'FM FACILITY DECAY CONDITION THRESHOLD', 'help' => 'Condition % below which a built facility counts as falling apart for that penalty.'],
         'fmRequestAcceptedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => 3, 'label' => 'FM REQUEST ACCEPTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM (duty "Handle upgrade requests") acts on a facility upgrade request or condition complaint from the manager or the squad.'],
         'fmRequestRejectedBondDelta' => ['group' => 'relationships', 'type' => 'int', 'default' => -3, 'label' => 'FM REQUEST REJECTED BOND DELTA', 'help' => 'Facility Manager↔Manager staff bond change when the FM has to turn such a request down because the Facility Manager pot cannot cover it.'],
         'staffOverrideMoralePenalty' => ['group' => 'relationships', 'type' => 'int', 'default' => -10, 'label' => 'STAFF OVERRIDE MORALE PENALTY', 'help' => 'Morale applied to every staff member when the manager renews a contract the DOF advised against.'],
