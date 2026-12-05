@@ -38,7 +38,7 @@ class Investor
     #[ORM\Column(type: 'string', enumType: InvestorTier::class, options: ['default' => 'angel'])]
     private InvestorTier $tier = InvestorTier::ANGEL;
 
-    #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
+    #[ORM\Column(type: 'bigint', options: ['unsigned' => true, 'default' => 0])]
     private int $investmentAmount = 0;
 
     #[ORM\Column(type: 'decimal', precision: 5, scale: 2, options: ['default' => '5.00'])]
