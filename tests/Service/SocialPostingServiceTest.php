@@ -155,4 +155,114 @@ class SocialPostingServiceTest extends TestCase
             $this->assertSame(0, $httpClient->getRequestsCount(), 'Must not call HTTP client when decrypt fails.');
         }
     }
+
+    private function twitterConnectionWithRefresh(
+        TokenEncryptionService $enc,
+        ?\DateTimeImmutable $expiresAt,
+        string $plainToken = 'old-access',
+        string $plainRefresh = 'old-refresh',
+    ): SocialAccountConnection {
+        $c = $this->twitterConnection($enc, $plainToken);
+        $c->setRefreshToken($enc->encrypt($plainRefresh));
+        $c->setTokenExpiresAt($expiresAt);
+
+        return $c;
+    }
+
+    private function tokenResponse(string $access = 'new-access', string $refresh = 'new-refresh'): MockResponse
+    {
+        return new MockResponse(json_encode([
+            'token_type'    => 'bearer',
+            'expires_in'    => 7200,
+            'access_token'  => $access,
+            'refresh_token' => $refresh,
+        ]));
+    }
+
+    public function testExpiredTwitterTokenIsRefreshedBeforePosting(): void
+    {
+        $enc = $this->encryptionService();
+        $requests = [];
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = ['url' => $url, 'options' => $options];
+            if (str_contains($url, '/oauth2/token')) {
+                return $this->tokenResponse();
+            }
+
+            return new MockResponse(json_encode(['data' => ['id' => '999']]));
+        });
+        $service = new SocialPostingService($enc, $httpClient, new RecordingTestLogger(), null, 'client-id', 'client-secret');
+        $connection = $this->twitterConnectionWithRefresh($enc, new \DateTimeImmutable('-1 hour'));
+
+        $service->post($connection, 'Hello X');
+
+        $this->assertCount(2, $requests);
+        $this->assertStringContainsString('/2/oauth2/token', $requests[0]['url']);
+        $this->assertStringContainsString('grant_type=refresh_token', $requests[0]['options']['body']);
+        $this->assertStringContainsString('refresh_token=old-refresh', $requests[0]['options']['body']);
+        $this->assertStringContainsString('/2/tweets', $requests[1]['url']);
+        $this->assertContains('Authorization: Bearer new-access', $requests[1]['options']['headers']);
+
+        $this->assertSame('new-access', $enc->decrypt($connection->getAccessToken()));
+        $this->assertSame('new-refresh', $enc->decrypt($connection->getRefreshToken()));
+        $this->assertGreaterThan(new \DateTimeImmutable('+1 hour'), $connection->getTokenExpiresAt());
+        $this->assertNotNull($connection->getLastRefreshedAt());
+    }
+
+    public function testFreshTwitterTokenIsNotRefreshed(): void
+    {
+        $enc = $this->encryptionService();
+        $httpClient = new MockHttpClient([new MockResponse(json_encode(['data' => ['id' => '999']]))]);
+        $service = new SocialPostingService($enc, $httpClient, new RecordingTestLogger(), null, 'client-id', 'client-secret');
+        $connection = $this->twitterConnectionWithRefresh($enc, new \DateTimeImmutable('+1 hour'));
+
+        $service->post($connection, 'Hello X');
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertSame('old-access', $enc->decrypt($connection->getAccessToken()));
+    }
+
+    public function testTwitter401TriggersOneRefreshAndRetry(): void
+    {
+        $enc = $this->encryptionService();
+        $httpClient = new MockHttpClient([
+            new MockResponse('{"title":"Unauthorized"}', ['http_code' => 401]),
+            $this->tokenResponse(),
+            new MockResponse(json_encode(['data' => ['id' => '999']])),
+        ]);
+        $logger = new RecordingTestLogger();
+        $service = new SocialPostingService($enc, $httpClient, $logger, null, 'client-id', 'client-secret');
+        // No stored expiry, so no refresh up front.
+        $connection = $this->twitterConnectionWithRefresh($enc, null);
+
+        $service->post($connection, 'Hello X');
+
+        $this->assertSame(3, $httpClient->getRequestsCount());
+        $this->assertCount(0, $logger->records);
+        $this->assertSame('new-access', $enc->decrypt($connection->getAccessToken()));
+    }
+
+    public function testFailedTwitterRefreshThrowsAndLogsWithoutPosting(): void
+    {
+        $enc = $this->encryptionService();
+        $httpClient = new MockHttpClient([
+            new MockResponse('{"error":"invalid_request"}', ['http_code' => 400]),
+        ]);
+        $logger = new RecordingTestLogger();
+        $service = new SocialPostingService($enc, $httpClient, $logger, null, 'client-id', 'client-secret');
+        $connection = $this->twitterConnectionWithRefresh($enc, new \DateTimeImmutable('-1 hour'));
+
+        try {
+            $service->post($connection, 'Hello X');
+            $this->fail('Expected SocialPostingException');
+        } catch (SocialPostingException $e) {
+            $this->assertStringContainsString('Reconnect', $e->getMessage());
+        }
+
+        $this->assertSame(1, $httpClient->getRequestsCount());
+        $this->assertCount(1, $logger->records);
+        $this->assertSame('X token refresh failed', $logger->records[0]['message']);
+        $this->assertSame(400, $logger->records[0]['context']['status_code']);
+        $this->assertSame('old-access', $enc->decrypt($connection->getAccessToken()));
+    }
 }
