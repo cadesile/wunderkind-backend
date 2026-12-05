@@ -114,6 +114,27 @@ class CompetitionEntrantRepository extends ServiceEntityRepository
             ->getSingleScalarResult();
     }
 
+    /**
+     * A digest of WHICH entries the competition holds: every row's id, status and snapshot
+     * version, withdrawn included.
+     *
+     * The counts above say how many, never who. A club deleted from a registering competition
+     * and another club registering afterwards left every count where it was, so the cached
+     * GET /api/competitions/{id} document kept serving the deleted club as the entrant
+     * (Pitlochry Hotspur, prod, 2026-12-05). One aggregate, like the counts.
+     */
+    public function entrantDigest(ActiveCompetition $activeCompetition): string
+    {
+        return (string) $this->getEntityManager()->getConnection()->fetchOne(
+            <<<'SQL'
+            SELECT COALESCE(md5(string_agg(CAST(id AS TEXT) || ':' || status || ':' || snapshot_version || ':' || COALESCE(CAST(club_id AS TEXT), '-'), ',' ORDER BY id)), '')
+              FROM competition_entrant
+             WHERE active_competition_id = :competitionId
+            SQL,
+            ['competitionId' => $activeCompetition->getId()->toRfc4122()],
+        );
+    }
+
     /** @return list<CompetitionEntrant> Registration order (used to seed the initial bracket), excluding withdrawn rows. */
     public function findByCompetitionOrderedByRegistration(ActiveCompetition $activeCompetition): array
     {

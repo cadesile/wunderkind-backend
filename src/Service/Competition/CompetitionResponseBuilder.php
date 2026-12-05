@@ -469,6 +469,8 @@ class CompetitionResponseBuilder
             'activeEntrants'   => $this->entrantRepository->countForCompetition($instance),
             'snapshotVersions' => $this->entrantRepository->sumSnapshotVersions($instance),
             'entrantRows'      => $this->entrantRepository->countAllForCompetition($instance),
+            // Who, not just how many — see entrantDigest().
+            'entrants'         => $this->entrantRepository->entrantDigest($instance),
             'rounds'           => $roundStates,
             'template'         => $templatePart,
         ];
