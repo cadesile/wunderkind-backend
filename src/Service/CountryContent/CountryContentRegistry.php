@@ -2121,6 +2121,11 @@ final class CountryContentRegistry
         'CO' => WorldRegion::MESOAMERICA_ANDES,
         'EG' => WorldRegion::NORTH_AFRICA,
         'TN' => WorldRegion::NORTH_AFRICA,
+        'CL' => WorldRegion::SOUTHERN_CONE,
+        // No southern-Africa or Oceania region in the skin table: the nearest fit, and the
+        // country profile's own skin-tone mix overrides it once set.
+        'ZA' => WorldRegion::WEST_AFRICA,
+        'AU' => WorldRegion::NORTH_AMERICA,
     ];
 
     /**
@@ -2181,6 +2186,9 @@ final class CountryContentRegistry
         'CO' => 'latin_america',
         'EG' => 'north_africa',
         'TN' => 'north_africa',
+        'CL' => 'south_america',
+        'ZA' => 'southern_africa',
+        'AU' => 'oceania',
     ];
 
     /**
@@ -2240,6 +2248,10 @@ final class CountryContentRegistry
         'CO' => ['Bogotá', 'Bogota'],
         'EG' => ['Cairo', 'Al Qahirah'],
         'TN' => ['Tunis'],
+        'CL' => ['Santiago', 'Santiago de Chile'],
+        // South Africa has three capitals; Pretoria is the seat of government.
+        'ZA' => ['Pretoria', 'Tshwane'],
+        'AU' => ['Canberra'],
         'AL' => ['Tirana', 'Tiranë'],
         'AD' => ['Andorra la Vella'],
         'AM' => ['Yerevan'],
