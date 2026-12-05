@@ -191,6 +191,11 @@ services:
             $twitterClientSecret: '%env(TWITTER_CLIENT_SECRET)%'
             $twitterRedirectUri: '%env(TWITTER_REDIRECT_URI)%'
 
+    App\Service\SocialPostingService:
+        arguments:
+            $twitterClientId: '%env(TWITTER_CLIENT_ID)%'
+            $twitterClientSecret: '%env(TWITTER_CLIENT_SECRET)%'
+
     App\Security\VerificationAwareAuthenticationSuccessHandler:
         arguments:
             $decorated: '@lexik_jwt_authentication.handler.authentication_success'
