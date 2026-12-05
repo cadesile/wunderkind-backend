@@ -421,7 +421,9 @@ class ActiveCompetitionCrudController extends AbstractCrudController
 
         try {
             $result = $resultsService->forceResolveFixture($fixture);
-            $this->addFlash('success', sprintf('Generated result: %d – %d.', $result->getHomeScore(), $result->getAwayScore()));
+            $this->addFlash('success', $result === null
+                ? sprintf('Walkover: %s go through (the other club no longer exists).', $fixture->getWinnerEntrant()?->getDisplayName() ?? 'the remaining club')
+                : sprintf('Generated result: %d – %d.', $result->getHomeScore(), $result->getAwayScore()));
         } catch (\RuntimeException $e) {
             $this->addFlash('danger', $e->getMessage());
         }
