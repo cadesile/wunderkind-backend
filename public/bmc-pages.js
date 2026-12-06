@@ -150,6 +150,17 @@
         // integer check rejected it.
         if (kind === 'text') return '';
 
+        // `monthday`: a calendar day with no year, "MM-DD" (the Christmas theme's From/To,
+        // 2026-12-06). The integer check read "12-25" as broken and blocked the save.
+        if (kind === 'monthday') {
+            var md = /^(\d{1,2})-(\d{1,2})$/.exec(v);
+            if (!md) return 'MM-DD, e.g. 12-25';
+            var mo = +md[1], dy = +md[2];
+            var dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            if (mo < 1 || mo > 12 || dy < 1 || dy > dim[mo - 1]) return 'Not a real date';
+            return '';
+        }
+
         if (kind === 'decimal') {
             if (!/^-?\d*\.?\d+$/.test(v)) return 'Number only';
             var d = parseFloat(v), dlo = el.getAttribute('data-min'), dhi = el.getAttribute('data-max');
