@@ -657,6 +657,7 @@ class DashboardController extends AbstractDashboardController
         $config->setPaAdviceGlobalDailyCallLimit((int) $request->request->get('paAdviceGlobalDailyCallLimit', 500));
         $config->setPaCheatsEnabled((bool) $request->request->get('paCheatsEnabled', false));
         $config->setPaAdviceTimeoutSeconds((int) $request->request->get('paAdviceTimeoutSeconds', 8));
+        $config->setGuideEnabled((bool) $request->request->get('guideEnabled', false));
         $config->setChristmasThemeEnabled((bool) $request->request->get('christmasThemeEnabled', false));
         $config->setChristmasThemeFrom((string) $request->request->get('christmasThemeFrom', '12-25'));
         $config->setChristmasThemeTo((string) $request->request->get('christmasThemeTo', '12-25'));
@@ -2190,6 +2191,7 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::subMenu('Comms', 'megaphone')->setSubItems([
             MenuItem::linkTo(AdminMessageCrudController::class, 'Announcements'),
             MenuItem::linkTo(FeatureTipCrudController::class, 'Feature tips'),
+            MenuItem::linkTo(GuideStepCrudController::class, 'Getting started'),
             MenuItem::linkTo(AudienceGroupCrudController::class, 'Audience groups'),
             MenuItem::linkTo(NotificationLogCrudController::class, 'Notification logs'),
             MenuItem::linkToRoute('Social connections', null, 'admin_social_connections'),

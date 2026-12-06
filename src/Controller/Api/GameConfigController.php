@@ -29,6 +29,7 @@ class GameConfigController extends AbstractController
         private readonly \App\Service\Economy\EconomyConfigPublisher $economyConfigPublisher,
         private readonly \App\Repository\PersonalAssistantRepository $personalAssistantRepository,
         private readonly \App\Repository\FeatureTipRepository $featureTipRepository,
+        private readonly \App\Repository\GuideStepRepository $guideStepRepository,
         private readonly \App\Repository\CurrencyRepository $currencyRepository,
         private readonly \App\Repository\Location\CountryProfileRepository $countryProfileRepository,
         private readonly \App\Service\Appearance\AppearanceProfileProvider $appearanceProfiles,
@@ -426,6 +427,15 @@ class GameConfigController extends AbstractController
             'featureTips' => array_map(
                 static fn ($tip) => $tip->toConfigArray(),
                 $this->featureTipRepository->findServable(new \DateTimeImmutable()),
+            ),
+
+            // PA first-season guide (Courtney, 2026-12-06): the switch plus every active step and
+            // key moment, steps in order first. The app keeps each account's progress on the
+            // device and drops any line whose target/signal/moment it does not know.
+            'guideEnabled' => $config->isGuideEnabled(),
+            'guideSteps'   => array_map(
+                static fn ($step) => $step->toConfigArray(),
+                $this->guideStepRepository->findActiveOrdered(),
             ),
 
             // Display currencies (Courtney, 2026-11-28). DISPLAY ONLY: every value above and

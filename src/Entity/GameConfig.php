@@ -637,6 +637,14 @@ class GameConfig
     #[ORM\Column(type: 'integer', options: ['default' => 8])]
     private int $paAdviceTimeoutSeconds = 8;
 
+    // ── PA first-season guide (Courtney, 2026-12-06) ───────────────────
+    // Switches the Personal Assistant's Getting Started guide on for new saves. The lines
+    // themselves live in Comms › Getting started (guide_step), served as `guideSteps`.
+
+    /** PA guide switch. Default: false (switched on after a device test) */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $guideEnabled = false;
+
     // ── Seasonal theme (Courtney, 2026-12-05) ───────────────────────────
     // The app's Christmas look (snow, Santa hat, fairy lights) shows while this is on and the
     // device's own local date falls inside From..To, inclusive. Month-day only ("MM-DD"), so it
@@ -937,6 +945,9 @@ class GameConfig
     public function setPaAdviceDailyRequestLimit(int $v): void { $this->paAdviceDailyRequestLimit = max(0, $v); }
     public function getPaAdviceGlobalDailyCallLimit(): int { return $this->paAdviceGlobalDailyCallLimit; }
     public function setPaAdviceGlobalDailyCallLimit(int $v): void { $this->paAdviceGlobalDailyCallLimit = max(0, $v); }
+    public function isGuideEnabled(): bool { return $this->guideEnabled; }
+    public function setGuideEnabled(bool $v): void { $this->guideEnabled = $v; }
+
     public function isChristmasThemeEnabled(): bool { return $this->christmasThemeEnabled; }
     public function setChristmasThemeEnabled(bool $v): void { $this->christmasThemeEnabled = $v; }
     public function getChristmasThemeFrom(): string { return $this->christmasThemeFrom; }
