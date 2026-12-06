@@ -53,4 +53,19 @@ final class PaAdvicePromptBuilderTest extends TestCase
             self::assertArrayHasKey($key, PaAdviceFactMeanings::all(), $key);
         }
     }
+
+    public function testMoneyFactsReachThePromptFormattedNotInMinorUnits(): void
+    {
+        self::assertSame('€17.25', PaAdvicePromptBuilder::money(1725, 'EUR'));
+        self::assertSame('€8.05', PaAdvicePromptBuilder::money(805, 'EUR'));
+        self::assertSame('£17', PaAdvicePromptBuilder::money(1700, 'GBP'));
+        self::assertSame('£1,250,000', PaAdvicePromptBuilder::money(125000049, 'GBP'));
+        self::assertSame('-£42,000', PaAdvicePromptBuilder::money(-4200000, 'GBP'));
+
+        $findings = PaAdvicePromptBuilder::formatMoney(
+            [['code' => 'PROMISE_DUE_SOON', 'severity' => 'medium', 'facts' => ['targetWage' => 1725, 'currentWage' => 805, 'weeksLeft' => 4]]],
+            'EUR',
+        );
+        self::assertSame(['targetWage' => '€17.25', 'currentWage' => '€8.05', 'weeksLeft' => 4], $findings[0]['facts']);
+    }
 }
