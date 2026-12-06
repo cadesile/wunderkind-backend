@@ -139,7 +139,7 @@
     function intOf(el) { var v = norm(el); return /^-?\d+$/.test(v) ? parseInt(v, 10) : null; }
 
     function fieldError(el) {
-        var v = norm(el), kind = el.getAttribute('data-kind') || 'int';
+        var v = norm(el), kind = el.getAttribute('data-kind') || (el.tagName === 'SELECT' ? 'text' : 'int');
         if (v === '') return el.getAttribute('data-blank') === 'ok' ? '' : 'Required';
 
         // TWO KINDS BEYOND int/money, both added for Starter config. `text` is a value with no
