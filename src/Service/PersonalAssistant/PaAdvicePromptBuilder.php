@@ -158,7 +158,7 @@ final class PaAdvicePromptBuilder
         $data = [
             'topic'    => $request->topic,
             'context'  => (object) $request->context,
-            'findings' => $request->findings,
+            'findings' => self::formatMoney($request->findings, (string) ($request->context['currency'] ?? 'GBP')),
         ];
 
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -173,7 +173,7 @@ final class PaAdvicePromptBuilder
         };
 
         return $opening
-            . "Money values are in minor units (pence or cents) of the given currency; describe them in normal money terms.\n\n"
+            . "Money values are already written in the currency with its symbol (for example \"€17.25\" or \"£1,250,000\"); quote them exactly as given, never convert, rescale or reword the amount.\n\n"
             . self::ownerBlock($owner)
             . "<club_data>\n" . $json . "\n</club_data>\n\n"
             . self::meaningsBlock($request)
@@ -182,6 +182,48 @@ final class PaAdvicePromptBuilder
                 'promises' => 'Reply with your reminder in the "message" field.',
                 default    => 'Reply with your advice in the "message" field.',
             };
+    }
+
+    /**
+     * Money facts arrive as whole minor units (pence or cents) of the request's currency. The model
+     * misread them as major units ("1725 euros" for €17.25, Courtney 2026-12-06), so every money
+     * fact (PaAdviceFactMeanings::isMoney) is turned into display text here, before the prompt:
+     * currency symbol, thousands separators, and cents only when the amount is under 1,000 and
+     * not a whole number. The request itself (and so the cache key) is unchanged.
+     *
+     * @param list<array{code: string, severity: string, facts: array<string, scalar>}> $findings
+     *
+     * @return list<array{code: string, severity: string, facts: array<string, scalar>}>
+     */
+    public static function formatMoney(array $findings, string $currency): array
+    {
+        foreach ($findings as $i => $finding) {
+            foreach ($finding['facts'] as $key => $value) {
+                if ((\is_int($value) || \is_float($value)) && PaAdviceFactMeanings::isMoney($key)) {
+                    $findings[$i]['facts'][$key] = self::money((float) $value, $currency);
+                }
+            }
+        }
+
+        return $findings;
+    }
+
+    /** Minor units to display text, e.g. 1725 EUR -> "€17.25", 125000000 GBP -> "£1,250,000". */
+    public static function money(float $minor, string $currency): string
+    {
+        $major    = $minor / 100;
+        $decimals = abs($major) < 1000 && fmod(round($minor), 100.0) !== 0.0 ? 2 : 0;
+        if (preg_match('/^[A-Z]{3}$/', $currency) === 1 && class_exists(\NumberFormatter::class)) {
+            $f = new \NumberFormatter('en_GB', \NumberFormatter::CURRENCY);
+            $f->setAttribute(\NumberFormatter::MIN_FRACTION_DIGITS, $decimals);
+            $f->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, $decimals);
+            $text = $f->formatCurrency($decimals === 0 ? round($major) : $major, $currency);
+            if (\is_string($text) && $text !== '') {
+                return $text;
+            }
+        }
+
+        return number_format($major, $decimals) . ' ' . $currency;
     }
 
     /**

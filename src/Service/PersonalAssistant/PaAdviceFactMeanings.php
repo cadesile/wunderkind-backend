@@ -140,6 +140,12 @@ final class PaAdviceFactMeanings
         return $out;
     }
 
+    /** Is this fact a money amount (sent in minor units)? Every money meaning starts with "money:". */
+    public static function isMoney(string $key): bool
+    {
+        return str_starts_with(self::MEANINGS[$key] ?? '', 'money:');
+    }
+
     /** @return array<string, string> every known key, for tests and the admin panel */
     public static function all(): array
     {
