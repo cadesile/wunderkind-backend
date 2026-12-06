@@ -406,6 +406,12 @@ class GameConfigController extends AbstractController
             // PA cheats switch (2026-11-27): the app pitches sham sponsor deals only while true.
             'paCheatsEnabled' => $config->isPaCheatsEnabled(),
 
+            // Christmas theme (2026-12-05): the app shows it while enabled and the device's local
+            // date is inside from..to ("MM-DD", inclusive, may wrap the new year).
+            'christmasThemeEnabled' => $config->isChristmasThemeEnabled(),
+            'christmasThemeFrom'    => $config->getChristmasThemeFrom(),
+            'christmasThemeTo'      => $config->getChristmasThemeTo(),
+
             // Personal Assistant roster the owner chooses from (2026-11-27). Active only, in
             // picker order. toConfigArray() is an allowlist: the admin-only personality prompt
             // that is sent to the AI never appears here.
