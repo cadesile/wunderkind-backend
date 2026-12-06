@@ -440,6 +440,12 @@
         setTimeout(function () { u.el.classList.remove('gc-flash'); }, 1600);
         var f = u.fields[0]; if (f && f.focus) setTimeout(function () { f.focus({ preventScroll: true }); }, 400);
     }
+    // The save bar's "Fix to save" links (bmc-pages.js) land here, so the field's own section
+    // opens and any search filter hiding it is cleared.
+    form.addEventListener('bmc:reveal', function (e) {
+        var u = e.target && e.target._gcUnit; if (!u) return;
+        e.preventDefault(); reveal(u);
+    });
     $$('[data-gc-goto]', root).forEach(function (a) {
         a.addEventListener('click', function (e) {
             e.preventDefault();
