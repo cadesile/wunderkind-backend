@@ -25,7 +25,7 @@
                 {id: 'player-dev', kind: 'Gameplay',  label: 'Player development',     icon: 'chart-column',    sections: ['development', 'coach', 'xp', 'physical-degradation', 'retirement', 'dev-tick', 'reputation', 'tuning-youth-development', 'tuning-player-reputation']},
                 {id: 'morale',     kind: 'Gameplay',  label: 'Morale & relationships', icon: 'heart-pulse',     sections: ['morale-motivation', 'morale-effects', 'morale-promises', 'squad-role-morale', 'morale', 'morale-social', 'staff-morale', 'clique', 'bonds', 'tuning-relationships']},
                 {id: 'match',      kind: 'Gameplay',  label: 'Match & squad',          icon: 'circle-dot',      sections: ['injury', 'cards', 'playing-style', 'squad', 'squad-roles', 'tuning-injuries-cards']},
-                {id: 'club-life',  kind: 'Gameplay',  label: 'Events & club life',     icon: 'zap',             sections: ['incidents', 'sacking', 'guardian', 'inbox', 'cooldowns', 'competition-history', 'pyramid-news', 'facility-build', 'facility-morale', 'tuning-manager-mandate', 'personal-assistant']},
+                {id: 'club-life',  kind: 'Gameplay',  label: 'Events & club life',     icon: 'zap',             sections: ['incidents', 'sacking', 'guardian', 'inbox', 'cooldowns', 'competition-history', 'pyramid-news', 'facility-build', 'facility-morale', 'tuning-manager-mandate', 'personal-assistant', 'seasonal-theme']},
                 {id: 'system',     kind: 'System',    label: 'System',                 icon: 'cpu',             sections: ['debug']},
                 {id: 'other',      kind: 'System',    label: 'Other',                  icon: 'ellipsis',        sections: []},
             ] %}
@@ -1419,6 +1419,28 @@
                         <label for="paCheatsEnabled">Let the Personal Assistant pitch sham sponsorship deals</label>
                     </div>
                     <p class="bmc-bodytext">Off stops new pitches; deals already signed keep paying until they end. Accepted deals are recorded under Clubs &rsaquo; Illicit activity. Default off.</p>
+                </div>
+            </div>
+
+            {# ── Seasonal theme (2026-12-05) ───────────────────────────── #}
+            <div class="bmc-card cfg-section" data-domain="club" data-section-id="seasonal-theme" data-group="club-dev">
+                <div class="bmc-card__head"><i data-lucide="snowflake"></i><span class="bmc-card__title">CHRISTMAS THEME</span></div>
+                <div class="bmc-card__body">
+                    <p class="bmc-bodytext">
+                        Snow on the club dashboard and match pitch, a Santa hat on the club badge and fairy lights under the header.
+                        The app shows it while this is ticked and the phone's own date is between From and To (inclusive, every year).
+                        Dates are month-day, e.g. 12-25. A window can wrap the new year (12-24 to 01-01). Default: on, 12-25 to 12-25.
+                        Bundled into the offline config at each build or OTA, so a phone that never syncs still gets Christmas Day.
+                    </p>
+                    <div class="bmc-check" style="margin:6px 0 10px">
+                        <input type="hidden" name="christmasThemeEnabled" value="0">
+                        <input type="checkbox" id="christmasThemeEnabled" name="christmasThemeEnabled" value="1" {{ config.christmasThemeEnabled ? 'checked' : '' }}><span class="bmc-tile" aria-hidden="true"></span>
+                        <label for="christmasThemeEnabled">Show the Christmas theme inside the dates below</label>
+                    </div>
+                    <div class="bmc-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">FROM (MM-DD)</span><span class="bmc-setting__help">First day the theme shows. Default: 12-25</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="christmasThemeFrom" value="{{ config.christmasThemeFrom }}" data-saved="{{ config.christmasThemeFrom }}" pattern="\d{2}-\d{2}" maxlength="5" aria-label="christmas theme from"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">TO (MM-DD)</span><span class="bmc-setting__help">Last day the theme shows, inclusive. Default: 12-25</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="christmasThemeTo" value="{{ config.christmasThemeTo }}" data-saved="{{ config.christmasThemeTo }}" pattern="\d{2}-\d{2}" maxlength="5" aria-label="christmas theme to"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                    </div>
                 </div>
             </div>
 

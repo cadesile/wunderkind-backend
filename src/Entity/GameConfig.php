@@ -637,6 +637,23 @@ class GameConfig
     #[ORM\Column(type: 'integer', options: ['default' => 8])]
     private int $paAdviceTimeoutSeconds = 8;
 
+    // ── Seasonal theme (Courtney, 2026-12-05) ───────────────────────────
+    // The app's Christmas look (snow, Santa hat, fairy lights) shows while this is on and the
+    // device's own local date falls inside From..To, inclusive. Month-day only ("MM-DD"), so it
+    // comes back every year; a window may wrap the new year (12-24 to 01-01).
+
+    /** Christmas theme switch. Default: true (shows on Christmas Day only) */
+    #[ORM\Column(type: 'boolean', options: ['default' => true])]
+    private bool $christmasThemeEnabled = true;
+
+    /** First day of the Christmas theme, "MM-DD". Default: 12-25 */
+    #[ORM\Column(type: 'string', length: 5, options: ['default' => '12-25'])]
+    private string $christmasThemeFrom = '12-25';
+
+    /** Last day of the Christmas theme, "MM-DD", inclusive. Default: 12-25 */
+    #[ORM\Column(type: 'string', length: 5, options: ['default' => '12-25'])]
+    private string $christmasThemeTo = '12-25';
+
     // ── Guardian Complaints ───────────────────────────────────────────────
 
     /** Player morale boost when manager convinces a guardian. Default: 5 */
@@ -920,6 +937,27 @@ class GameConfig
     public function setPaAdviceDailyRequestLimit(int $v): void { $this->paAdviceDailyRequestLimit = max(0, $v); }
     public function getPaAdviceGlobalDailyCallLimit(): int { return $this->paAdviceGlobalDailyCallLimit; }
     public function setPaAdviceGlobalDailyCallLimit(int $v): void { $this->paAdviceGlobalDailyCallLimit = max(0, $v); }
+    public function isChristmasThemeEnabled(): bool { return $this->christmasThemeEnabled; }
+    public function setChristmasThemeEnabled(bool $v): void { $this->christmasThemeEnabled = $v; }
+    public function getChristmasThemeFrom(): string { return $this->christmasThemeFrom; }
+    public function setChristmasThemeFrom(string $v): void { $this->christmasThemeFrom = self::monthDayOr($v, $this->christmasThemeFrom); }
+    public function getChristmasThemeTo(): string { return $this->christmasThemeTo; }
+    public function setChristmasThemeTo(string $v): void { $this->christmasThemeTo = self::monthDayOr($v, $this->christmasThemeTo); }
+
+    /** A valid "MM-DD" (leading zeros added, 02-29 allowed), else $fallback unchanged. */
+    public static function monthDayOr(string $v, string $fallback): string
+    {
+        if (!preg_match('/^\s*(\d{1,2})-(\d{1,2})\s*$/', $v, $m)) {
+            return $fallback;
+        }
+        $month = (int) $m[1];
+        $day = (int) $m[2];
+        if (!checkdate($month, $day, 2028)) { // a leap year, so 02-29 passes
+            return $fallback;
+        }
+        return sprintf('%02d-%02d', $month, $day);
+    }
+
     public function getPaAdviceTimeoutSeconds(): int { return $this->paAdviceTimeoutSeconds; }
     public function setPaAdviceTimeoutSeconds(int $v): void { $this->paAdviceTimeoutSeconds = max(1, min(30, $v)); }
 

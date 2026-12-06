@@ -657,6 +657,9 @@ class DashboardController extends AbstractDashboardController
         $config->setPaAdviceGlobalDailyCallLimit((int) $request->request->get('paAdviceGlobalDailyCallLimit', 500));
         $config->setPaCheatsEnabled((bool) $request->request->get('paCheatsEnabled', false));
         $config->setPaAdviceTimeoutSeconds((int) $request->request->get('paAdviceTimeoutSeconds', 8));
+        $config->setChristmasThemeEnabled((bool) $request->request->get('christmasThemeEnabled', false));
+        $config->setChristmasThemeFrom((string) $request->request->get('christmasThemeFrom', '12-25'));
+        $config->setChristmasThemeTo((string) $request->request->get('christmasThemeTo', '12-25'));
 
         $config->setCapacityCalculation((int) $request->request->get('capacityCalculation', 100));
 
