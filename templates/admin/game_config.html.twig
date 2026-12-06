@@ -1422,6 +1422,24 @@
                 </div>
             </div>
 
+            {# ── PA first-season guide (2026-12-06) ────────────────────── #}
+            <div class="bmc-card cfg-section" data-domain="club" data-section-id="pa-guide" data-group="club-dev">
+                <div class="bmc-card__head"><i data-lucide="map"></i><span class="bmc-card__title">PA GUIDE</span></div>
+                <div class="bmc-card__body">
+                    <p class="bmc-bodytext">
+                        The Personal Assistant's Getting Started guide for new players: a welcome on first launch, steps unlocked week by week,
+                        and key moments explained the first time they happen in season 1. The lines are edited in Comms &rsaquo; Getting started.
+                        Saves already past week 2 of their first season are not offered the welcome (players can start it from the PA's GUIDE tab).
+                        Bundled into the offline config at each build or OTA. Default: off.
+                    </p>
+                    <div class="bmc-check" style="margin:6px 0 10px">
+                        <input type="hidden" name="guideEnabled" value="0">
+                        <input type="checkbox" id="guideEnabled" name="guideEnabled" value="1" {{ config.guideEnabled ? 'checked' : '' }}><span class="bmc-tile" aria-hidden="true"></span>
+                        <label for="guideEnabled">Show the PA guide to new players</label>
+                    </div>
+                </div>
+            </div>
+
             {# ── Seasonal theme (2026-12-05) ───────────────────────────── #}
             <div class="bmc-card cfg-section" data-domain="club" data-section-id="seasonal-theme" data-group="club-dev">
                 <div class="bmc-card__head"><i data-lucide="snowflake"></i><span class="bmc-card__title">CHRISTMAS THEME</span></div>
