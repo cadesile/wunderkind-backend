@@ -21,7 +21,7 @@
             {% elseif def.type == 'choice' %}
                 <div class="bmc-field-col">
                     <label for="ct-{{ key }}">{{ def.label }}</label>
-                    <select id="ct-{{ key }}" name="clientTuning[{{ key }}]" data-saved="{{ value }}">
+                    <select id="ct-{{ key }}" name="clientTuning[{{ key }}]" data-saved="{{ value }}" data-kind="text">
                         {% for opt in def.options %}<option value="{{ opt }}" {{ opt == value ? 'selected' : '' }}>{{ opt|capitalize }}</option>{% endfor %}
                     </select>
                     <div class="bmc-data">{{ help }}</div>
