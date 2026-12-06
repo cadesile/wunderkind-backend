@@ -46,6 +46,9 @@ final class PaAdviceCache
         }
 
         $parts = [
+            // Bumped when the user turn changes shape without the system prompt changing, so old
+            // replies stop being served (v2, 2026-12-06: money facts sent formatted, not in minor units).
+            'v'        => 2,
             'model'    => $this->model,
             'system'   => $systemPrompt,
             'pa'       => $request->personalityId,
