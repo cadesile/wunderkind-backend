@@ -271,6 +271,8 @@
 .bmc-savebar[data-state="invalid"] .bmc-savebar__dot { background: var(--wk-danger); }
 .bmc-savebar__title { font: var(--text-label); letter-spacing: .5px; color: var(--wk-text); }
 .bmc-savebar__sub { flex: 1; min-width: 120px; font: var(--text-data); color: var(--wk-text-dim); }
+.bmc-savebar__bad { color: var(--wk-danger); text-decoration: underline; text-underline-offset: 2px; }
+.bmc-savebar__bad:hover, .bmc-savebar__bad:focus-visible { color: var(--wk-text); }
 /* ── text box ─────────────────────────────────────────────────
    .bmc-num is a 64px numeric box and .bmc-search is the palette's own field, so neither is
    right for a URL or an API key. This is .bmc-num's box at a usable width — same 2px stroke,

@@ -199,6 +199,49 @@
         });
     }
 
+    // NAME THE BROKEN FIELDS (2026-12-06). The bar used to say only "1 FIELD NEEDS FIXING -
+    // red fields are out of range", and on Game config the red field can sit inside a collapsed
+    // section hundreds of rows away, so the operator could not find it. The bar now lists each
+    // failing field by its row label with the reason and the value it holds, and each name is a
+    // link that opens and scrolls to it. Pages with their own layout (Game config's collapsing
+    // sections, search filter) handle 'bmc:reveal' and preventDefault(); otherwise the generic
+    // reveal below opens <details>, collapsed cards and hidden panels on the way up.
+    function labelOf(f) {
+        var row = f.closest('[data-bmc-setting]'), l = row && $('.bmc-setting__label', row);
+        var t = (l && l.textContent.trim()) || f.getAttribute('aria-label') || f.name || 'field';
+        var sec = f.closest('.cfg-section, .bmc-card'), st = sec && $('.bmc-card__title', sec);
+        var title = st ? st.textContent.trim() : '';
+        return (title && title.toUpperCase() !== t.toUpperCase() ? title + ' › ' : '') + t;
+    }
+    BMC.revealField = function (f) {
+        var ev = new CustomEvent('bmc:reveal', { bubbles: true, cancelable: true });
+        if (!f.dispatchEvent(ev)) return;
+        for (var el = f.parentElement; el; el = el.parentElement) {
+            if (el.tagName === 'DETAILS') el.open = true;
+            if (el.hidden) el.hidden = false;
+            el.classList.remove('is-collapsed', 'is-hidden');
+        }
+        f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 400);
+    };
+    function renderInvalid(sub, bad) {
+        sub.textContent = '';
+        var shown = bad.filter(function (f) { return f._err.trim(); });
+        if (!shown.length) shown = bad;
+        sub.appendChild(document.createTextNode('Fix to save: '));
+        shown.slice(0, 4).forEach(function (f, i) {
+            if (i) sub.appendChild(document.createTextNode(' · '));
+            var a = document.createElement('a'); a.href = '#'; a.className = 'bmc-savebar__bad';
+            a.textContent = labelOf(f);
+            a.addEventListener('click', function (e) { e.preventDefault(); BMC.revealField(f); });
+            sub.appendChild(a);
+            var v = isTick(f) ? '' : String(f.value).trim();
+            sub.appendChild(document.createTextNode(' (' + (f._err.trim() || 'see field') + (v.length && v.length < 24 ? ', now "' + v + '"' : '') + ')'));
+        });
+        if (shown.length > 4) sub.appendChild(document.createTextNode(' · +' + (shown.length - 4) + ' more'));
+        if (window.console) console.warn('[bmc] fields blocking save:', shown.map(function (f) { return f.name + '=' + JSON.stringify(f.value) + ': ' + f._err; }));
+    }
+
     function bindForm(form) {
         if (form.hasAttribute('data-bmc-track-all')) adoptUntracked(form);
         var fields = $$(FIELD_SEL, form);
@@ -236,6 +279,7 @@
                 if (dirty) changed++;
                 if (f._err) invalid++;
             });
+            var bad = fields.filter(function (f) { return f._err; });
             $$('[data-bmc-setting]', form).forEach(function (row) {
                 var fs = $$(FIELD_SEL, row);
                 var err = fs.map(function (f) { return f._err; }).filter(function (x) { return x && x.trim(); })[0];
@@ -254,8 +298,9 @@
                 bar.setAttribute('data-state', invalid ? 'invalid' : changed ? 'dirty' : 'clean');
                 $('.bmc-savebar__title', bar).textContent = invalid ? invalid + (invalid === 1 ? ' FIELD NEEDS' : ' FIELDS NEED') + ' FIXING'
                     : changed ? changed + (changed === 1 ? ' UNSAVED CHANGE' : ' UNSAVED CHANGES') : 'ALL SAVED';
-                $('.bmc-savebar__sub', bar).textContent = invalid ? 'Red fields are out of range. Fix them to save.'
-                    : changed ? 'Blue fields differ from what is saved. Saving applies from the next run.' : (bar.getAttribute('data-idle') || 'Nothing to save.');
+                var sub = $('.bmc-savebar__sub', bar);
+                if (invalid) renderInvalid(sub, bad);
+                else sub.textContent = changed ? 'Blue fields differ from what is saved. Saving applies from the next run.' : (bar.getAttribute('data-idle') || 'Nothing to save.');
                 var save = $('[data-bmc-save]', bar), discard = $('[data-bmc-discard]', bar);
                 if (save) save.disabled = !changed || invalid > 0;
                 if (discard) discard.disabled = !changed;
