@@ -40,9 +40,13 @@ final class ClientTuningCatalogue
         'youth-development'   => 'Youth & Development',
         'npc-clubs'           => 'NPC Clubs',
         'staff-retirement'    => 'Staff Retirement',
+        'pa-memos'            => 'Personal Assistant Memos',
     ];
 
     public const KEYS = [
+        // PA weekly memos (Courtney, 2026-12-08). The app reads both; absent = these same defaults.
+        'paTacticalFitCooldownWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 52, 'label' => 'TACTICAL FIT MEMO COOLDOWN (WEEKS)', 'help' => 'Weeks before the PA\'s "Tactical Analysis: System Incompatibility" memo may repeat while the playing style and manager are unchanged. A new style or manager brings it back after 5 weeks. Minimum 5. Default 52 (one season).'],
+        'paSquadReviewGraceWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 16, 'label' => 'SQUAD REVIEW GRACE (WEEKS)', 'help' => 'First week of a save the PA\'s squad reviews (dressing room, staff morale, academy, system fit) may appear. Default 16.'],
         // Staff retirement (Courtney, 2026-12-05): same shape as the player rule (retirementMinAge/
         // retirementMaxAge/retirementChance). At each season end a staff member aged min..max may retire,
         // the chance rising linearly from 0 at min to `staffRetirementChance` at max; past max they always do.
