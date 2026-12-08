@@ -84,24 +84,29 @@ class WarmWorldPackClubMessageHandler
         $poolConfig   = $this->poolConfigRepository->getConfig();
         $agents       = $this->resolveAgents($tierRun->getAgentPoolIds() ?? []);
 
-        $clubRun->setStatus(WorldPackGenerationClubRunStatus::GENERATING_PLAYERS);
-        $this->em->flush();
-        // Nothing to keep in step on price any more: at v11 neither path prices a player, so
-        // a pack warmed by the queue and one warmed on a request differ in no money figure
-        // because neither carries one. The ability band still comes from country and tier.
-        $players = $this->clubGenerator->generatePlayers(
-            $tierConf, $abilityRange, $nationality, $poolConfig, $agents,
-        );
-
-        $clubRun->setStatus(WorldPackGenerationClubRunStatus::GENERATING_STAFF);
-        $this->em->flush();
-        // THE COUNTRY AND TIER, NOT $abilityRange (A25, 2026-11-20). This used to pass the
-        // same PLAYER band the squad above was generated from; staff now resolve their own
+        // STAFF FIRST, THEN THE SQUAD (Courtney, 2026-12-08). The club plays its manager's
+        // formation and the squad is generated to fill it — the same order and rule as
+        // WorldInitializationService's synchronous loop. This queued path is what the admin's
+        // Regenerate country runs, and it skipped both until now, so every regenerated club
+        // went out as the 4-4-2 default with a squad from the plain position weights.
+        // (The run is already GENERATING_PLAYERS from claim(); the status order is kept as it
+        // was so the admin progress view reads the same.)
+        // THE COUNTRY AND TIER, NOT $abilityRange (A25, 2026-11-20). Staff resolve their own
         // authored per-country/per-tier table from the pair below. See
         // StaffAbilityRangeService for why the player band was the wrong quantity to lend.
         $staff = $this->clubGenerator->generateStaff(
             $tierConf, $nationality, $tierRun->getCountry(), $tierRun->getTier(),
         );
+        $formation = WorldPackClubGenerationService::managerFormation($staff);
+        $npcClub->setFormation($formation);
+
+        // Nothing to keep in step on price: neither path prices a player at generation.
+        $players = $this->clubGenerator->generatePlayers(
+            $tierConf, $abilityRange, $nationality, $poolConfig, $agents, $formation,
+        );
+
+        $clubRun->setStatus(WorldPackGenerationClubRunStatus::GENERATING_STAFF);
+        $this->em->flush();
 
         $clubRun->setStatus(WorldPackGenerationClubRunStatus::GENERATING_SCOUTS);
         $this->em->flush();
