@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\MatchResult;
+use App\Service\I18n\SavedTextRenderer;
 use App\Repository\LiveTelemetrySnapshotRepository;
 use App\Repository\MatchResultRepository;
 use App\Repository\SeasonRecordRepository;
@@ -203,6 +204,9 @@ class LiveTelemetryService
         // owns that walk rather than re-deriving a final's winner a third time (see also
         // CupResultsBoardService, which does it for the landing page's #cup-results).
         private readonly CupTelemetryService $cupTelemetryService,
+        // Sync payload text may hold the app's saved-text and money tokens
+        // (⟦t:key|{…}⟧, ⟦mw…⟧): drawn as English here, once, before the snapshot is stored.
+        private readonly SavedTextRenderer $savedTextRenderer,
     ) {}
 
     public function refresh(): void
@@ -249,6 +253,8 @@ class LiveTelemetryService
             array_slice($topScorerEvents, 0, self::TOP_SCORER_EVENTS_LIMIT),
             self::buildCupEvents($cupRows, $now),
         ], self::TOTAL_FEED_LIMIT));
+
+        $events = self::renderSavedText($events, $this->savedTextRenderer);
 
         // The boardroom overlay opens from any feed item, so the dossier is attached
         // after selection rather than inside each build* method: only the ~20 clubs
@@ -1205,6 +1211,28 @@ class LiveTelemetryService
      * @param array<int, array<string, mixed>> ...$eventLists
      * @return array<int, array<string, mixed>>
      */
+    /**
+     * Draws any saved-text / money tokens in each item's `text` and `detail` as English.
+     * A line whose client text drew to nothing keeps its club name, not a dangling " — ".
+     *
+     * @param array<int, array<string, mixed>> $events
+     * @return array<int, array<string, mixed>>
+     */
+    public static function renderSavedText(array $events, SavedTextRenderer $renderer): array
+    {
+        foreach ($events as &$event) {
+            foreach (['text', 'detail'] as $field) {
+                $value = $event[$field] ?? null;
+                if (is_string($value) && SavedTextRenderer::hasTokens($value)) {
+                    $event[$field] = (string) preg_replace('/\s+—\s*$/u', '', $renderer->render($value));
+                }
+            }
+        }
+        unset($event);
+
+        return $events;
+    }
+
     public static function mergeEventsByRecency(array ...$eventLists): array
     {
         $events = array_merge(...$eventLists);

@@ -209,6 +209,10 @@ services:
         arguments:
             $projectDir: '%kernel.project_dir%'
 
+    App\Service\I18n\SavedTextRenderer:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+
     # Built directly from the raw service-account JSON rather than kreait/firebase-bundle's
     # own config binding — see FirebaseMessagingFactory's docblock.
     Kreait\Firebase\Contract\Messaging:
