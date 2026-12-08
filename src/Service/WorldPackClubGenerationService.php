@@ -24,6 +24,9 @@ use App\Enum\StaffRole;
  */
 class WorldPackClubGenerationService
 {
+    /** Players above the tier minimum every generated NPC squad carries (capped at the max). */
+    public const COMPLETE_SQUAD_BUFFER = 2;
+
     public function __construct(
         private readonly PlayerGenerationService $playerGen,
         private readonly StaffGenerationService $staffGen,
@@ -54,7 +57,15 @@ class WorldPackClubGenerationService
         PoolConfig $poolConfig,
         array $agents,
     ): array {
-        $totalPlayers = random_int((int) $tierConf['playerMin'], (int) $tierConf['playerMax']);
+        // COMPLETE SQUADS (Courtney, 2026-12-08): an NPC club must start a season able to play
+        // without signing anyone, so the roll never lands below the tier minimum plus a small
+        // buffer (capped at the tier maximum). The device's NPC clubs then have no positional
+        // gaps to fill in the opening transfer window. Callers that pin min = max (starter
+        // packs, free agents) are unaffected.
+        $playerMin    = (int) $tierConf['playerMin'];
+        $playerMax    = max($playerMin, (int) $tierConf['playerMax']);
+        $floor        = min($playerMax, $playerMin + self::COMPLETE_SQUAD_BUFFER);
+        $totalPlayers = max($floor, random_int($playerMin, $playerMax));
         $foreignPct   = (int) $tierConf['foreignPercent'];
         $posCounts    = $this->snapshotBuilder->distributeByPosition($totalPlayers, $poolConfig);
 
