@@ -166,6 +166,35 @@ class WorldPackClubGenerationServiceTest extends TestCase
         $this->assertCount(13, $narrow);
     }
 
+    /** Fill the formation (Courtney, 2026-12-08): every NPC squad covers its formation at the tier minimum. */
+    public function testGeneratePlayersFillsTheFormationShapeAtTheTierMinimum(): void
+    {
+        $service = $this->makeService();
+
+        foreach (array_keys(WorldPackClubGenerationService::NPC_FORMATIONS) as $formation) {
+            $need = WorldPackClubGenerationService::formationShape(WorldPackClubGenerationService::NPC_FORMATIONS[$formation], 16);
+            for ($i = 0; $i < 5; $i++) {
+                $players = $service->generatePlayers($this->tierConf(['playerMin' => 16, 'playerMax' => 20]), $this->abilityRange(), 'English', $this->evenPositionWeights(), [], $formation);
+                $have = ['GK' => 0, 'DEF' => 0, 'MID' => 0, 'ATT' => 0];
+                foreach ($players as $p) {
+                    $have[$p->getPosition()->value]++;
+                }
+                foreach ($need as $pos => $n) {
+                    $this->assertGreaterThanOrEqual($n, $have[$pos], "$formation $pos");
+                }
+                $this->assertGreaterThanOrEqual(18, count($players));
+                $this->assertLessThanOrEqual(20, count($players));
+            }
+        }
+    }
+
+    public function testFormationShapeMatchesTheAppDistribution(): void
+    {
+        // The app's distributeAcrossPositions(4-3-3, 16) is {GK:2, DEF:6, MID:4, ATT:4}.
+        $shape = WorldPackClubGenerationService::formationShape(WorldPackClubGenerationService::NPC_FORMATIONS['4-3-3'], 16);
+        $this->assertSame(['GK' => 2, 'DEF' => 6, 'MID' => 4, 'ATT' => 4], $shape);
+    }
+
     public function testGeneratePlayersAssignsAgentsFromGivenPool(): void
     {
         $agent   = new Agent('Test Agent');

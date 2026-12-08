@@ -422,6 +422,7 @@ class WorldInitializationService
             // consumers — and the ability BAND is still per country and tier.
             $players = $this->clubGenerator->generatePlayers(
                 $tierConf, $abilityRange, $nationality, $poolConfig, $agents,
+                WorldPackClubGenerationService::randomFormation(),
             );
             // $abilityRange IS THE PLAYER BAND AND STOPS HERE (A25, 2026-11-20). Staff and
             // scouts used to be handed it too; they now resolve their own authored
