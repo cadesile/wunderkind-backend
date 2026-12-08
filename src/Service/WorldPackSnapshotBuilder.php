@@ -133,6 +133,8 @@ class WorldPackSnapshotBuilder
             'name'            => $club->getName(),
             'abbreviation'    => $club->getAbbreviation() ?? ClubInitializationService::generateAbbreviation($club->getName()),
             'tier'            => $club->getTier(),
+            // The club's formation = its manager's preference (App\Enum\Formation is the list).
+            'formation'       => $club->getFormation()->value,
             'reputation'      => $club->getReputation(),
             'primaryColor'   => $club->getPrimaryColor(),
             'secondaryColor' => $club->getSecondaryColor(),
