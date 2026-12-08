@@ -899,6 +899,8 @@ class SeedGameEventsCommand extends AbstractSeedEventTemplatesCommand
                                 ['target' => 'player_2', 'field' => 'morale', 'operator' => 'subtract', 'value' => 4],
                             ],
                             'manager_shift' => ['temperament' => 0, 'discipline' => 3, 'ambition' => 0],
+                            // A week's wage from each player, paid to the club (Courtney, 2026-12-08).
+                            'fine'          => ['weeks' => 1],
                         ],
                     ],
                 ],
