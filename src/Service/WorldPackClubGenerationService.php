@@ -28,6 +28,14 @@ class WorldPackClubGenerationService
     /** Players above the tier minimum every generated NPC squad carries (capped at the max). */
     public const COMPLETE_SQUAD_BUFFER = 2;
 
+    public function __construct(
+        private readonly PlayerGenerationService $playerGen,
+        private readonly StaffGenerationService $staffGen,
+        private readonly ScoutGenerationService $scoutGen,
+        private readonly WorldPackSnapshotBuilder $snapshotBuilder,
+        private readonly NameGeneratorService $nameGenerator,
+    ) {}
+
     /**
      * The formation a club's staff prefers: its manager's, else App\Enum\Formation::DEFAULT.
      *
