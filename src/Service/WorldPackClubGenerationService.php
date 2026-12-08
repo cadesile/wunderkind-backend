@@ -28,16 +28,19 @@ class WorldPackClubGenerationService
     public const COMPLETE_SQUAD_BUFFER = 2;
 
     /**
-     * The formations an NPC club can be given, with the XI each fields. Mirrors the app's
-     * FORMATION_CONFIG / FORMATIONS (src/engine/squadAvailability.ts), which picks a formation
-     * the squad fits when the pack is ingested.
+     * The formations an NPC club can be given, with the XI each fields. Must be EXACTLY the
+     * app's world-ingest list (`FORMATIONS` in src/stores/worldStore.ts, shapes from
+     * FORMATION_CONFIG in src/engine/squadAvailability.ts): the device picks a formation the
+     * squad fits from that list, so a shape built for a formation it cannot pick (5-4-1 was
+     * here first) left the club one short in its chosen one.
      */
     public const NPC_FORMATIONS = [
         '4-4-2'   => ['GK' => 1, 'DEF' => 4, 'MID' => 4, 'ATT' => 2],
         '4-3-3'   => ['GK' => 1, 'DEF' => 4, 'MID' => 3, 'ATT' => 3],
-        '3-5-2'   => ['GK' => 1, 'DEF' => 3, 'MID' => 5, 'ATT' => 2],
-        '5-4-1'   => ['GK' => 1, 'DEF' => 5, 'MID' => 4, 'ATT' => 1],
         '4-2-3-1' => ['GK' => 1, 'DEF' => 4, 'MID' => 5, 'ATT' => 1],
+        '3-5-2'   => ['GK' => 1, 'DEF' => 3, 'MID' => 5, 'ATT' => 2],
+        '5-3-2'   => ['GK' => 1, 'DEF' => 5, 'MID' => 3, 'ATT' => 2],
+        '4-5-1'   => ['GK' => 1, 'DEF' => 4, 'MID' => 5, 'ATT' => 1],
     ];
 
     /** A random NPC formation key. */
