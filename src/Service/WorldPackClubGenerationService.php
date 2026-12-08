@@ -10,6 +10,7 @@ use App\Entity\Player;
 use App\Entity\PoolConfig;
 use App\Entity\Scout;
 use App\Entity\Staff;
+use App\Enum\Formation;
 use App\Enum\PlayerPosition;
 use App\Enum\RecruitmentSource;
 use App\Enum\StaffRole;
@@ -28,75 +29,22 @@ class WorldPackClubGenerationService
     public const COMPLETE_SQUAD_BUFFER = 2;
 
     /**
-     * The formations an NPC club can be given, with the XI each fields. Must be EXACTLY the
-     * app's world-ingest list (`FORMATIONS` in src/stores/worldStore.ts, shapes from
-     * FORMATION_CONFIG in src/engine/squadAvailability.ts): the device picks a formation the
-     * squad fits from that list, so a shape built for a formation it cannot pick (5-4-1 was
-     * here first) left the club one short in its chosen one.
-     */
-    public const NPC_FORMATIONS = [
-        '4-4-2'   => ['GK' => 1, 'DEF' => 4, 'MID' => 4, 'ATT' => 2],
-        '4-3-3'   => ['GK' => 1, 'DEF' => 4, 'MID' => 3, 'ATT' => 3],
-        '4-2-3-1' => ['GK' => 1, 'DEF' => 4, 'MID' => 5, 'ATT' => 1],
-        '3-5-2'   => ['GK' => 1, 'DEF' => 3, 'MID' => 5, 'ATT' => 2],
-        '5-3-2'   => ['GK' => 1, 'DEF' => 5, 'MID' => 3, 'ATT' => 2],
-        '4-5-1'   => ['GK' => 1, 'DEF' => 4, 'MID' => 5, 'ATT' => 1],
-    ];
-
-    /** A random NPC formation key. */
-    public static function randomFormation(): string
-    {
-        $keys = array_keys(self::NPC_FORMATIONS);
-        return $keys[random_int(0, count($keys) - 1)];
-    }
-
-    /**
-     * A formation's squad shape at `$total` players — the app's `distributeAcrossPositions`:
-     * the XI, then the surplus split in proportion to it (largest remainder), at most two
-     * keepers with any spare going to the widest outfield row.
+     * The formation a club's staff prefers: its manager's, else App\Enum\Formation::DEFAULT.
      *
-     * @param array<string, int> $xi
-     * @return array<string, int>
+     * @param Staff[] $staff
      */
-    public static function formationShape(array $xi, int $total): array
+    public static function managerFormation(array $staff): Formation
     {
-        $pos     = ['GK', 'DEF', 'MID', 'ATT'];
-        $xiTotal = array_sum($xi);
-        $out     = $xi;
-        $surplus = max(0, $total - $xiTotal);
-        $exact   = [];
-        $given   = 0;
-        foreach ($pos as $p) {
-            $exact[$p] = $xiTotal > 0 ? $surplus * $xi[$p] / $xiTotal : 0;
-            $out[$p]  += (int) floor($exact[$p]);
-            $given    += (int) floor($exact[$p]);
-        }
-        $order = $pos;
-        usort($order, fn ($a, $b) => ($exact[$b] - floor($exact[$b])) <=> ($exact[$a] - floor($exact[$a])));
-        for ($i = 0, $left = $surplus - $given; $left > 0; $i++, $left--) {
-            $out[$order[$i % 4]]++;
-        }
-        if ($out['GK'] > 2) {
-            $spare     = $out['GK'] - 2;
-            $out['GK'] = 2;
-            $widest    = 'DEF';
-            foreach (['DEF', 'MID', 'ATT'] as $p) {
-                if ($xi[$p] > $xi[$widest]) {
-                    $widest = $p;
+        foreach ($staff as $s) {
+            if ($s->getRole() === StaffRole::MANAGER) {
+                $f = Formation::tryFrom((string) ($s->getSpecialisms()['formation'] ?? ''));
+                if ($f !== null) {
+                    return $f;
                 }
             }
-            $out[$widest] += $spare;
         }
-        return $out;
+        return Formation::DEFAULT;
     }
-
-    public function __construct(
-        private readonly PlayerGenerationService $playerGen,
-        private readonly StaffGenerationService $staffGen,
-        private readonly ScoutGenerationService $scoutGen,
-        private readonly WorldPackSnapshotBuilder $snapshotBuilder,
-        private readonly NameGeneratorService $nameGenerator,
-    ) {}
 
     /**
      * @param array<string, mixed> $tierConf StarterConfig::getNpcSquadConfig()[tierKey] shape
@@ -119,7 +67,7 @@ class WorldPackClubGenerationService
         string $nationality,
         PoolConfig $poolConfig,
         array $agents,
-        ?string $formation = null,
+        ?Formation $formation = null,
     ): array {
         // COMPLETE SQUADS (Courtney, 2026-12-08): an NPC club must start a season able to play
         // without signing anyone, so the roll never lands below the tier minimum plus a small
@@ -135,8 +83,8 @@ class WorldPackClubGenerationService
         // formation's full shape at the tier minimum (the depth the app checks an NPC squad
         // against), and only the players above the minimum follow the pool's position weights.
         // Without one (starter packs, free agents) the whole squad follows the weights, as before.
-        if ($formation !== null && isset(self::NPC_FORMATIONS[$formation]) && $totalPlayers >= $playerMin) {
-            $posCounts = self::formationShape(self::NPC_FORMATIONS[$formation], $playerMin);
+        if ($formation !== null && $totalPlayers >= $playerMin) {
+            $posCounts = $formation->shapeAt($playerMin);
             $extra     = $totalPlayers - array_sum($posCounts);
             if ($extra > 0) {
                 foreach ($this->snapshotBuilder->distributeByPosition($extra, $poolConfig) as $p => $n) {
