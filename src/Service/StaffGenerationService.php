@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Enum\Formation;
+
 use App\Entity\Staff;
 use App\Enum\StaffRole;
 use App\EventSubscriber\PersonalityLifecycleSubscriber;
@@ -20,7 +22,6 @@ class StaffGenerationService
     private const ATTRIBUTE_KEYS = ['pace', 'technical', 'vision', 'power', 'stamina', 'heart'];
 
     private const MANAGER_PLAYING_STYLES = ['POSSESSION', 'DIRECT', 'COUNTER', 'HIGH_PRESS'];
-    private const MANAGER_FORMATIONS     = ['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '5-3-2', '4-5-1', '5-4-1'];
 
     public function __construct(
         private readonly PoolConfigRepository $poolConfigRepo,
@@ -144,7 +145,7 @@ class StaffGenerationService
     {
         return [
             'playingStyle' => $this->pick(self::MANAGER_PLAYING_STYLES),
-            'formation'    => $this->pick(self::MANAGER_FORMATIONS),
+            'formation'    => Formation::random()->value, // the one list: App\Enum\Formation
         ];
     }
 }

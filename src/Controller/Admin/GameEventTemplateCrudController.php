@@ -77,7 +77,7 @@ class GameEventTemplateCrudController extends AbstractCrudController
             );
 
         yield IntegerField::new('weight')
-            ->setHelp('0 = inactive (never randomly selected). Higher = more frequent.');
+            ->setHelp('0 = inactive (never randomly selected). Chance is weight over the total weight of the templates eligible at that moment, so 4 against 1 fires four times as often.');
 
         yield TextField::new('title');
 
@@ -95,10 +95,14 @@ class GameEventTemplateCrudController extends AbstractCrudController
             ->setChoices(['Minor' => 'minor', 'Major' => 'major'])
             ->setRequired(false)
             ->setHelp(
-                '<strong>Only read on the NPC interaction path.</strong> There, '
-                . '<code>major</code> defers the impacts to an actionable card the manager '
-                . 'must respond to, and <code>minor</code> applies them automatically as a '
-                . 'read-only inbox report. On every other category severity is ignored.'
+                '<strong>Only read on the NPC interaction path.</strong> The flat impacts '
+                . 'always apply when the event fires. <code>major</code> also shows the '
+                . '<code>choices</code> as an actionable card the manager must respond to '
+                . '(the picked choice applies on top); <code>minor</code> is a read-only '
+                . 'inbox report. Every incident also moves the pair\'s bond by the Game Config '
+                . 'incident delta: negative when the slug names a clash or the template\'s '
+                . 'effects hurt the pair or morale, positive otherwise. On every other '
+                . 'category severity is ignored.'
             );
 
         yield BooleanField::new('noInteract')
@@ -195,6 +199,11 @@ class GameEventTemplateCrudController extends AbstractCrudController
                         <td><code>choices</code></td>
                         <td><code>[{"emoji": "👏", "label": "Back them", "stat_changes": [ … ], "manager_shift": {"temperament": 1, "discipline": 0, "ambition": 0}}]</code></td>
                         <td>Presents options to the manager. Suppressed when <em>No interact</em> is on.</td>
+                    </tr>
+                    <tr>
+                        <td><code>fine</code> <span class="text-muted">(inside a choice)</span></td>
+                        <td><code>{"weeks": 1}</code> or <code>{"weeks": 1, "targets": ["player_1"]}</code></td>
+                        <td>Picking the choice fines each named player <code>weeks</code> × their weekly wage, paid to the club as a ledger income row. No <code>targets</code> = every player in the event. The card lists the possible fines under the description.</td>
                     </tr>
                     <tr>
                         <td><code>selection_logic</code></td>

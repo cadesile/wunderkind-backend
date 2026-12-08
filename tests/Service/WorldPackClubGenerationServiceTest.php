@@ -20,6 +20,7 @@ use App\Service\ScoutGenerationService;
 use App\Service\ScoutWageCalculator;
 use App\Service\ScoutAbilityCalculator;
 use App\Service\StaffGenerationService;
+use App\Enum\Formation;
 use App\Service\WorldPackClubGenerationService;
 use App\Service\WorldPackSnapshotBuilder;
 use App\Enum\CitySize;
@@ -148,6 +149,44 @@ class WorldPackClubGenerationServiceTest extends TestCase
 
         $this->assertCount(8, $small);
         $this->assertCount(30, $large);
+    }
+
+    /** Complete squads (Courtney, 2026-12-08): never below min + buffer, never above max. */
+    public function testGeneratePlayersNeverRollsBelowTheCompleteSquadFloor(): void
+    {
+        $service = $this->makeService();
+
+        for ($i = 0; $i < 20; $i++) {
+            $players = $service->generatePlayers($this->tierConf(['playerMin' => 12, 'playerMax' => 18]), $this->abilityRange(), 'English', $this->evenPositionWeights(), []);
+            $this->assertGreaterThanOrEqual(12 + WorldPackClubGenerationService::COMPLETE_SQUAD_BUFFER, count($players));
+            $this->assertLessThanOrEqual(18, count($players));
+        }
+
+        // A narrow band caps the buffer at the maximum.
+        $narrow = $service->generatePlayers($this->tierConf(['playerMin' => 12, 'playerMax' => 13]), $this->abilityRange(), 'English', $this->evenPositionWeights(), []);
+        $this->assertCount(13, $narrow);
+    }
+
+    /** Fill the formation (Courtney, 2026-12-08): every NPC squad covers its formation at the tier minimum. */
+    public function testGeneratePlayersFillsTheFormationShapeAtTheTierMinimum(): void
+    {
+        $service = $this->makeService();
+
+        foreach (Formation::cases() as $formation) {
+            $need = $formation->shapeAt(16);
+            for ($i = 0; $i < 5; $i++) {
+                $players = $service->generatePlayers($this->tierConf(['playerMin' => 16, 'playerMax' => 20]), $this->abilityRange(), 'English', $this->evenPositionWeights(), [], $formation);
+                $have = ['GK' => 0, 'DEF' => 0, 'MID' => 0, 'ATT' => 0];
+                foreach ($players as $p) {
+                    $have[$p->getPosition()->value]++;
+                }
+                foreach ($need as $pos => $n) {
+                    $this->assertGreaterThanOrEqual($n, $have[$pos], "{$formation->value} $pos");
+                }
+                $this->assertGreaterThanOrEqual(18, count($players));
+                $this->assertLessThanOrEqual(20, count($players));
+            }
+        }
     }
 
     public function testGeneratePlayersAssignsAgentsFromGivenPool(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\GuideStep;
+use App\Enum\GuideAnchor;
 use App\Enum\GuideMoment;
 use App\Enum\GuideSignal;
 use App\Enum\GuideTarget;
@@ -12,6 +13,7 @@ use App\Repository\GameConfigRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * The `guideEnabled` + `guideSteps` game-config keys (Courtney, 2026-12-06): active lines only,
@@ -103,6 +105,7 @@ class GuideStepConfigTest extends WebTestCase
             'signal'      => 'screen_opened',
             'unlockWeek'  => 1,
             'moment'      => null,
+            'anchor'      => null,
         ], $mine[0]);
         self::assertSame('first_defeat', $mine[2]['moment']);
         self::assertNull($mine[2]['signal']);
@@ -121,5 +124,43 @@ class GuideStepConfigTest extends WebTestCase
             $config->setGuideEnabled($was);
             $this->em->flush();
         }
+    }
+
+    public function testServesTourStopsAndTutorialPartsWithTheirAnchor(): void
+    {
+        $tour = new GuideStep();
+        $tour->setSlug(self::PREFIX . 'tour');
+        $tour->setKind(GuideStep::KIND_TOUR);
+        $tour->setPosition(10);
+        $tour->setTitle('Inbox');
+        $tour->setMessage('Everything lands in your Inbox.');
+        $tour->setTarget(GuideTarget::INBOX);
+        $tour->setAnchor(GuideAnchor::INBOX);
+        $tour->setSignal(GuideSignal::SCREEN_OPENED); // ignored for tour stops
+        $this->em->persist($tour);
+        $this->em->flush();
+
+        $mine = array_values(array_filter($this->config()['guideSteps'], static fn (array $s) => str_starts_with($s['slug'], self::PREFIX)));
+        self::assertCount(1, $mine);
+        self::assertSame('tour', $mine[0]['kind']);
+        self::assertSame('inbox', $mine[0]['anchor']);
+        self::assertNull($mine[0]['signal']);
+        self::assertNull($mine[0]['unlockWeek']);
+    }
+
+    public function testTourAndTutorialNeedAMatchingAnchor(): void
+    {
+        $validator = self::getContainer()->get(ValidatorInterface::class);
+        $line = new GuideStep();
+        $line->setSlug(self::PREFIX . 'cup');
+        $line->setKind(GuideStep::KIND_TUTORIAL);
+        $line->setTitle('Ladder');
+        $line->setMessage('Win and get paid.');
+        $line->setTarget(GuideTarget::TOURNAMENTS);
+        self::assertCount(1, $validator->validate($line), 'no anchor');
+        $line->setAnchor(GuideAnchor::STAFF);
+        self::assertCount(1, $validator->validate($line), 'tour anchor on a tutorial part');
+        $line->setAnchor(GuideAnchor::CUP_LADDER);
+        self::assertCount(0, $validator->validate($line));
     }
 }

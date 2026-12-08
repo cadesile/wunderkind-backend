@@ -18,6 +18,8 @@ enum GuideMoment: string
     case TRANSFER_WINDOW = 'transfer_window';
     case HALFWAY         = 'halfway';
     case SEASON_END_NEAR = 'season_end_near';
+    case FIRST_ROUND_WON = 'first_round_won';
+    case NO_CUP_YET      = 'no_cup_yet';
 
     public function label(): string
     {
@@ -28,6 +30,8 @@ enum GuideMoment: string
             self::TRANSFER_WINDOW => 'First transfer window opens',
             self::HALFWAY         => 'Half the league season played',
             self::SEASON_END_NEAR => '4 weeks or fewer left in the season',
+            self::FIRST_ROUND_WON => 'First cup round prize collected ({amount} = prize, {next} = next round\'s prize)',
+            self::NO_CUP_YET      => 'Week 8 and no cup entered yet ({cup} = best open cup, {firstPrize} = its round one prize)',
         };
     }
 }

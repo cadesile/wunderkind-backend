@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\GuideAnchor;
 use App\Enum\GuideMoment;
 use App\Enum\GuideSignal;
 use App\Enum\GuideTarget;
@@ -22,7 +23,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  *
  * Two kinds share this table:
  *  - step:   unlocks at a game week, points at one screen, ticked by a completion signal;
- *  - moment: shown once in season 1 when its trigger first fits (first defeat, halfway, ...).
+ *  - moment: shown once in season 1 when its trigger first fits (first defeat, halfway, ...);
+ *  - tour:     one stop of the nav tour that runs straight after SHOW ME AROUND (2026-12-07),
+ *              spotlighting a menu section (anchor);
+ *  - tutorial: one part of the tournaments tutorial (anchor cup_*).
  *
  * SERVED IN GET /api/game-config `guideSteps` (see toConfigArray()) with the `guideEnabled`
  * switch, so the build-time offline bundle carries the whole guide. Nothing here is per user:
@@ -37,6 +41,9 @@ class GuideStep
 {
     public const KIND_STEP   = 'step';
     public const KIND_MOMENT = 'moment';
+    public const KIND_TOUR     = 'tour';
+    public const KIND_TUTORIAL = 'tutorial';
+    public const KINDS = [self::KIND_STEP, self::KIND_MOMENT, self::KIND_TOUR, self::KIND_TUTORIAL];
 
     public const MESSAGE_MAX = 400;
     public const NOTE_MAX    = 200;
@@ -53,7 +60,7 @@ class GuideStep
     private string $slug = '';
 
     #[ORM\Column(length: 10)]
-    #[Assert\Choice(choices: [self::KIND_STEP, self::KIND_MOMENT])]
+    #[Assert\Choice(choices: self::KINDS)]
     private string $kind = self::KIND_STEP;
 
     /** Order in the guide, lowest first (steps only; moments keep it for the admin list). */
@@ -99,6 +106,10 @@ class GuideStep
     #[ORM\Column(length: 40, nullable: true, enumType: GuideMoment::class)]
     private ?GuideMoment $moment = null;
 
+    /** Tour stops and tutorial parts only: what the line points at. */
+    #[ORM\Column(length: 30, nullable: true, enumType: GuideAnchor::class)]
+    private ?GuideAnchor $anchor = null;
+
     #[ORM\Column(options: ['default' => true])]
     private bool $isActive = true;
 
@@ -131,8 +142,16 @@ class GuideStep
             if ($this->unlockWeek === null) {
                 $context->buildViolation('A step needs an unlock week (1 = from the start).')->atPath('unlockWeek')->addViolation();
             }
-        } elseif ($this->moment === null) {
-            $context->buildViolation('A key moment needs "Fires when".')->atPath('moment')->addViolation();
+        } elseif ($this->kind === self::KIND_MOMENT) {
+            if ($this->moment === null) {
+                $context->buildViolation('A key moment needs "Fires when".')->atPath('moment')->addViolation();
+            }
+        } elseif ($this->anchor === null) {
+            $context->buildViolation('A tour stop or tutorial part needs "Points at".')->atPath('anchor')->addViolation();
+        } elseif ($this->anchor->isTutorial() !== ($this->kind === self::KIND_TUTORIAL)) {
+            $context->buildViolation($this->kind === self::KIND_TUTORIAL
+                ? 'A tutorial part points at one of the "Cup tutorial" places.'
+                : 'A tour stop points at a "Tour" place.')->atPath('anchor')->addViolation();
         }
     }
 
@@ -155,6 +174,7 @@ class GuideStep
             'signal'      => $this->kind === self::KIND_STEP ? $this->signal?->value : null,
             'unlockWeek'  => $this->kind === self::KIND_STEP ? $this->unlockWeek : null,
             'moment'      => $this->kind === self::KIND_MOMENT ? $this->moment?->value : null,
+            'anchor'      => $this->kind === self::KIND_TOUR || $this->kind === self::KIND_TUTORIAL ? $this->anchor?->value : null,
         ];
     }
 
@@ -164,7 +184,7 @@ class GuideStep
     public function setSlug(?string $slug): void { $this->slug = trim((string) $slug); }
 
     public function getKind(): string { return $this->kind; }
-    public function setKind(?string $kind): void { $this->kind = $kind === self::KIND_MOMENT ? self::KIND_MOMENT : self::KIND_STEP; }
+    public function setKind(?string $kind): void { $this->kind = in_array($kind, self::KINDS, true) ? $kind : self::KIND_STEP; }
 
     public function getPosition(): int { return $this->position; }
     public function setPosition(?int $position): void { $this->position = $position ?? 10; }
@@ -193,6 +213,8 @@ class GuideStep
     public function getMoment(): ?GuideMoment { return $this->moment; }
     public function setMoment(?GuideMoment $moment): void { $this->moment = $moment; }
 
+    public function getAnchor(): ?GuideAnchor { return $this->anchor; }
+    public function setAnchor(?GuideAnchor $anchor): void { $this->anchor = $anchor; }
     public function isActive(): bool { return $this->isActive; }
     public function setIsActive(bool $isActive): void { $this->isActive = $isActive; }
 

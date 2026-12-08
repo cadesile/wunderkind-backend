@@ -10,6 +10,7 @@ use App\Entity\Player;
 use App\Entity\PoolConfig;
 use App\Entity\Scout;
 use App\Entity\Staff;
+use App\Enum\Formation;
 use App\Enum\PlayerPosition;
 use App\Enum\RecruitmentSource;
 use App\Enum\StaffRole;
@@ -24,6 +25,9 @@ use App\Enum\StaffRole;
  */
 class WorldPackClubGenerationService
 {
+    /** Players above the tier minimum every generated NPC squad carries (capped at the max). */
+    public const COMPLETE_SQUAD_BUFFER = 2;
+
     public function __construct(
         private readonly PlayerGenerationService $playerGen,
         private readonly StaffGenerationService $staffGen,
@@ -31,6 +35,24 @@ class WorldPackClubGenerationService
         private readonly WorldPackSnapshotBuilder $snapshotBuilder,
         private readonly NameGeneratorService $nameGenerator,
     ) {}
+
+    /**
+     * The formation a club's staff prefers: its manager's, else App\Enum\Formation::DEFAULT.
+     *
+     * @param Staff[] $staff
+     */
+    public static function managerFormation(array $staff): Formation
+    {
+        foreach ($staff as $s) {
+            if ($s->getRole() === StaffRole::MANAGER) {
+                $f = Formation::tryFrom((string) ($s->getSpecialisms()['formation'] ?? ''));
+                if ($f !== null) {
+                    return $f;
+                }
+            }
+        }
+        return Formation::DEFAULT;
+    }
 
     /**
      * @param array<string, mixed> $tierConf StarterConfig::getNpcSquadConfig()[tierKey] shape
@@ -53,10 +75,33 @@ class WorldPackClubGenerationService
         string $nationality,
         PoolConfig $poolConfig,
         array $agents,
+        ?Formation $formation = null,
     ): array {
-        $totalPlayers = random_int((int) $tierConf['playerMin'], (int) $tierConf['playerMax']);
+        // COMPLETE SQUADS (Courtney, 2026-12-08): an NPC club must start a season able to play
+        // without signing anyone, so the roll never lands below the tier minimum plus a small
+        // buffer (capped at the tier maximum). The device's NPC clubs then have no positional
+        // gaps to fill in the opening transfer window. Callers that pin min = max (starter
+        // packs, free agents) are unaffected.
+        $playerMin    = (int) $tierConf['playerMin'];
+        $playerMax    = max($playerMin, (int) $tierConf['playerMax']);
+        $floor        = min($playerMax, $playerMin + self::COMPLETE_SQUAD_BUFFER);
+        $totalPlayers = max($floor, random_int($playerMin, $playerMax));
         $foreignPct   = (int) $tierConf['foreignPercent'];
-        $posCounts    = $this->snapshotBuilder->distributeByPosition($totalPlayers, $poolConfig);
+        // FILL THE FORMATION (Courtney, 2026-12-08): with a formation, the squad first gets that
+        // formation's full shape at the tier minimum (the depth the app checks an NPC squad
+        // against), and only the players above the minimum follow the pool's position weights.
+        // Without one (starter packs, free agents) the whole squad follows the weights, as before.
+        if ($formation !== null && $totalPlayers >= $playerMin) {
+            $posCounts = $formation->shapeAt($playerMin);
+            $extra     = $totalPlayers - array_sum($posCounts);
+            if ($extra > 0) {
+                foreach ($this->snapshotBuilder->distributeByPosition($extra, $poolConfig) as $p => $n) {
+                    $posCounts[$p] = ($posCounts[$p] ?? 0) + $n;
+                }
+            }
+        } else {
+            $posCounts = $this->snapshotBuilder->distributeByPosition($totalPlayers, $poolConfig);
+        }
 
         // An NPC side is a FIRST TEAM, so it generates inside the first-team age band
         // rather than PoolConfig's pool-wide range. That range has to span youth ages for
