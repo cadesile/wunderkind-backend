@@ -27,6 +27,66 @@ class WorldPackClubGenerationService
     /** Players above the tier minimum every generated NPC squad carries (capped at the max). */
     public const COMPLETE_SQUAD_BUFFER = 2;
 
+    /**
+     * The formations an NPC club can be given, with the XI each fields. Mirrors the app's
+     * FORMATION_CONFIG / FORMATIONS (src/engine/squadAvailability.ts), which picks a formation
+     * the squad fits when the pack is ingested.
+     */
+    public const NPC_FORMATIONS = [
+        '4-4-2'   => ['GK' => 1, 'DEF' => 4, 'MID' => 4, 'ATT' => 2],
+        '4-3-3'   => ['GK' => 1, 'DEF' => 4, 'MID' => 3, 'ATT' => 3],
+        '3-5-2'   => ['GK' => 1, 'DEF' => 3, 'MID' => 5, 'ATT' => 2],
+        '5-4-1'   => ['GK' => 1, 'DEF' => 5, 'MID' => 4, 'ATT' => 1],
+        '4-2-3-1' => ['GK' => 1, 'DEF' => 4, 'MID' => 5, 'ATT' => 1],
+    ];
+
+    /** A random NPC formation key. */
+    public static function randomFormation(): string
+    {
+        $keys = array_keys(self::NPC_FORMATIONS);
+        return $keys[random_int(0, count($keys) - 1)];
+    }
+
+    /**
+     * A formation's squad shape at `$total` players — the app's `distributeAcrossPositions`:
+     * the XI, then the surplus split in proportion to it (largest remainder), at most two
+     * keepers with any spare going to the widest outfield row.
+     *
+     * @param array<string, int> $xi
+     * @return array<string, int>
+     */
+    public static function formationShape(array $xi, int $total): array
+    {
+        $pos     = ['GK', 'DEF', 'MID', 'ATT'];
+        $xiTotal = array_sum($xi);
+        $out     = $xi;
+        $surplus = max(0, $total - $xiTotal);
+        $exact   = [];
+        $given   = 0;
+        foreach ($pos as $p) {
+            $exact[$p] = $xiTotal > 0 ? $surplus * $xi[$p] / $xiTotal : 0;
+            $out[$p]  += (int) floor($exact[$p]);
+            $given    += (int) floor($exact[$p]);
+        }
+        $order = $pos;
+        usort($order, fn ($a, $b) => ($exact[$b] - floor($exact[$b])) <=> ($exact[$a] - floor($exact[$a])));
+        for ($i = 0, $left = $surplus - $given; $left > 0; $i++, $left--) {
+            $out[$order[$i % 4]]++;
+        }
+        if ($out['GK'] > 2) {
+            $spare     = $out['GK'] - 2;
+            $out['GK'] = 2;
+            $widest    = 'DEF';
+            foreach (['DEF', 'MID', 'ATT'] as $p) {
+                if ($xi[$p] > $xi[$widest]) {
+                    $widest = $p;
+                }
+            }
+            $out[$widest] += $spare;
+        }
+        return $out;
+    }
+
     public function __construct(
         private readonly PlayerGenerationService $playerGen,
         private readonly StaffGenerationService $staffGen,
@@ -56,6 +116,7 @@ class WorldPackClubGenerationService
         string $nationality,
         PoolConfig $poolConfig,
         array $agents,
+        ?string $formation = null,
     ): array {
         // COMPLETE SQUADS (Courtney, 2026-12-08): an NPC club must start a season able to play
         // without signing anyone, so the roll never lands below the tier minimum plus a small
@@ -67,7 +128,21 @@ class WorldPackClubGenerationService
         $floor        = min($playerMax, $playerMin + self::COMPLETE_SQUAD_BUFFER);
         $totalPlayers = max($floor, random_int($playerMin, $playerMax));
         $foreignPct   = (int) $tierConf['foreignPercent'];
-        $posCounts    = $this->snapshotBuilder->distributeByPosition($totalPlayers, $poolConfig);
+        // FILL THE FORMATION (Courtney, 2026-12-08): with a formation, the squad first gets that
+        // formation's full shape at the tier minimum (the depth the app checks an NPC squad
+        // against), and only the players above the minimum follow the pool's position weights.
+        // Without one (starter packs, free agents) the whole squad follows the weights, as before.
+        if ($formation !== null && isset(self::NPC_FORMATIONS[$formation]) && $totalPlayers >= $playerMin) {
+            $posCounts = self::formationShape(self::NPC_FORMATIONS[$formation], $playerMin);
+            $extra     = $totalPlayers - array_sum($posCounts);
+            if ($extra > 0) {
+                foreach ($this->snapshotBuilder->distributeByPosition($extra, $poolConfig) as $p => $n) {
+                    $posCounts[$p] = ($posCounts[$p] ?? 0) + $n;
+                }
+            }
+        } else {
+            $posCounts = $this->snapshotBuilder->distributeByPosition($totalPlayers, $poolConfig);
+        }
 
         // An NPC side is a FIRST TEAM, so it generates inside the first-team age band
         // rather than PoolConfig's pool-wide range. That range has to span youth ages for
