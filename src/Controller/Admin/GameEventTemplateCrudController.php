@@ -77,7 +77,7 @@ class GameEventTemplateCrudController extends AbstractCrudController
             );
 
         yield IntegerField::new('weight')
-            ->setHelp('0 = inactive (never randomly selected). Higher = more frequent.');
+            ->setHelp('0 = inactive (never randomly selected). Chance is weight over the total weight of the templates eligible at that moment, so 4 against 1 fires four times as often.');
 
         yield TextField::new('title');
 
@@ -95,10 +95,14 @@ class GameEventTemplateCrudController extends AbstractCrudController
             ->setChoices(['Minor' => 'minor', 'Major' => 'major'])
             ->setRequired(false)
             ->setHelp(
-                '<strong>Only read on the NPC interaction path.</strong> There, '
-                . '<code>major</code> defers the impacts to an actionable card the manager '
-                . 'must respond to, and <code>minor</code> applies them automatically as a '
-                . 'read-only inbox report. On every other category severity is ignored.'
+                '<strong>Only read on the NPC interaction path.</strong> The flat impacts '
+                . 'always apply when the event fires. <code>major</code> also shows the '
+                . '<code>choices</code> as an actionable card the manager must respond to '
+                . '(the picked choice applies on top); <code>minor</code> is a read-only '
+                . 'inbox report. Every incident also moves the pair\'s bond by the Game Config '
+                . 'incident delta: negative when the slug names a clash or the template\'s '
+                . 'effects hurt the pair or morale, positive otherwise. On every other '
+                . 'category severity is ignored.'
             );
 
         yield BooleanField::new('noInteract')
