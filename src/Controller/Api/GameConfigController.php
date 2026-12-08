@@ -371,6 +371,11 @@ class GameConfigController extends AbstractController
 
             'staffRoles' => array_column(\App\Enum\StaffRole::cases(), 'value'),
 
+            // THE formation list (Courtney, 2026-12-08): every formation and the XI it fields,
+            // from App\Enum\Formation. The app keeps no list of its own.
+            'formations'       => \App\Enum\Formation::catalogue(),
+            'defaultFormation' => \App\Enum\Formation::DEFAULT->value,
+
             // NPC Squad Config — per-tier squad composition and recruitment balance.
             // Sourced from StarterConfig (the live config that actually drives NPC
             // world-pack generation), not GameConfig.

@@ -420,15 +420,20 @@ class WorldInitializationService
             // generation, so a squad is a squad and the device prices it. Staff below still
             // take them — the backend keeps writing `staff.weekly_salary` for non-pack
             // consumers — and the ability BAND is still per country and tier.
+            $staff   = $this->clubGenerator->generateStaff($tierConf, $nationality, $country, $tier);
+            // THE CLUB PLAYS ITS MANAGER'S FORMATION (Courtney, 2026-12-08), and the squad is
+            // generated to fill it. The formation travels in the pack (`formation`), so the app
+            // never picks one. A club with no manager plays App\Enum\Formation::DEFAULT.
+            $formation = WorldPackClubGenerationService::managerFormation($staff);
+            $npcClub->setFormation($formation);
             $players = $this->clubGenerator->generatePlayers(
                 $tierConf, $abilityRange, $nationality, $poolConfig, $agents,
-                WorldPackClubGenerationService::randomFormation(),
+                $formation,
             );
             // $abilityRange IS THE PLAYER BAND AND STOPS HERE (A25, 2026-11-20). Staff and
             // scouts used to be handed it too; they now resolve their own authored
             // per-country/per-tier table from $country and $tier, because the player band is
             // POTENTIAL and a staff ability has no potential half to be measured against.
-            $staff   = $this->clubGenerator->generateStaff($tierConf, $nationality, $country, $tier);
             $scouts  = $this->clubGenerator->generateScouts($tierConf, $nationality, $country, $tier);
 
             $clubsData[] = $this->clubGenerator->buildSnapshot($npcClub, $players, $staff, $scouts);
