@@ -201,6 +201,11 @@ class GameEventTemplateCrudController extends AbstractCrudController
                         <td>Presents options to the manager. Suppressed when <em>No interact</em> is on.</td>
                     </tr>
                     <tr>
+                        <td><code>fine</code> <span class="text-muted">(inside a choice)</span></td>
+                        <td><code>{"weeks": 1}</code> or <code>{"weeks": 1, "targets": ["player_1"]}</code></td>
+                        <td>Picking the choice fines each named player <code>weeks</code> × their weekly wage, paid to the club as a ledger income row. No <code>targets</code> = every player in the event. The card lists the possible fines under the description.</td>
+                    </tr>
+                    <tr>
                         <td><code>selection_logic</code></td>
                         <td><code>{"target_type": "player", "count": 2, "filter": {"position": "MID", "min_age": 16, "max_age": 21, "max_level": 3}}</code></td>
                         <td>Picks who fills the <code>player_N</code> slots. <code>target_type</code>: player, facility, staff, squad_wide. <span class="text-muted"><code>filter.active_only</code> is ignored — inactive players are always excluded.</span></td>
