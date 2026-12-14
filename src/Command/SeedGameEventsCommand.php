@@ -852,6 +852,8 @@ class SeedGameEventsCommand extends AbstractSeedEventTemplatesCommand
                                 ['target' => 'pair',     'field' => 'relationship', 'operator' => 'subtract', 'value' => 15],
                             ],
                             'manager_shift' => ['temperament' => 0, 'discipline' => 5, 'ambition' => 0],
+                            // Only the leaker is fined, a week's wage (Courtney, 2026-12-14).
+                            'fine'          => ['weeks' => 1, 'targets' => ['player_1']],
                         ],
                         [
                             'emoji'         => '🛡️',
