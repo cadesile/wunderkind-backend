@@ -203,7 +203,7 @@ class GameEventTemplateCrudController extends AbstractCrudController
                     <tr>
                         <td><code>fine</code> <span class="text-muted">(inside a choice)</span></td>
                         <td><code>{"weeks": 1}</code> or <code>{"weeks": 1, "targets": ["player_1"]}</code></td>
-                        <td>Picking the choice fines each named player <code>weeks</code> × their weekly wage, paid to the club as a ledger income row. No <code>targets</code> = every player in the event. The card lists the possible fines under the description.</td>
+                        <td>Picking the choice fines each named player <code>weeks</code> × their weekly wage, paid to the club as a ledger income row. No <code>targets</code> = every player in the event. The card lists the possible fines under the description. <span class="text-muted">With no <code>fine</code> key, a label that says "fine" fines every named player, weeks read from the label ("two-week" = 2, default 1). Set <code>{"weeks": 0}</code> to opt out.</span></td>
                     </tr>
                     <tr>
                         <td><code>selection_logic</code></td>
