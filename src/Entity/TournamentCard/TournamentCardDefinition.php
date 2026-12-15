@@ -10,6 +10,7 @@ use App\Enum\TournamentCard\CardEffectType;
 use App\Repository\TournamentCard\TournamentCardDefinitionRepository;
 use App\Service\TournamentCard\CardArt;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
 /**
@@ -27,7 +28,8 @@ class TournamentCardDefinition
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private UuidV7 $id;
+    // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
+    private Uuid $id;
 
     #[ORM\Column(length: 60)]
     private string $slug;
@@ -71,7 +73,7 @@ class TournamentCardDefinition
         $this->createdAt  = new \DateTimeImmutable();
     }
 
-    public function getId(): UuidV7 { return $this->id; }
+    public function getId(): Uuid { return $this->id; }
     public function getSlug(): string { return $this->slug; }
     public function setSlug(string $slug): static { $this->slug = $slug; return $this; }
     public function getEffectType(): CardEffectType { return $this->effectType; }
