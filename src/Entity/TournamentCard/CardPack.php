@@ -9,6 +9,7 @@ use App\Enum\TournamentCard\CardBand;
 use App\Enum\TournamentCard\CardPackStatus;
 use App\Repository\TournamentCard\CardPackRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
 /**
@@ -31,7 +32,8 @@ class CardPack
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private UuidV7 $id;
+    // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
+    private Uuid $id;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(name: 'owner_id', nullable: false, onDelete: 'CASCADE')]
@@ -78,7 +80,7 @@ class CardPack
         $this->createdAt  = new \DateTimeImmutable();
     }
 
-    public function getId(): UuidV7 { return $this->id; }
+    public function getId(): Uuid { return $this->id; }
     public function getOwner(): User { return $this->owner; }
     public function getBand(): CardBand { return $this->band; }
     public function getStatus(): CardPackStatus { return $this->status; }

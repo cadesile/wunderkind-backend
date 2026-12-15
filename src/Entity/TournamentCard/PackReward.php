@@ -8,6 +8,7 @@ use App\Enum\TournamentCard\CardBand;
 use App\Enum\TournamentCard\PackRewardTrigger;
 use App\Repository\TournamentCard\PackRewardRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
 /** Which pack (band, how many) an in-game trigger grants. One row per trigger. */
@@ -18,7 +19,8 @@ class PackReward
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private UuidV7 $id;
+    // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
+    private Uuid $id;
 
     #[ORM\Column(name: 'trigger_type', length: 30, enumType: PackRewardTrigger::class)]
     private PackRewardTrigger $trigger;
@@ -39,7 +41,7 @@ class PackReward
         $this->band    = $band;
     }
 
-    public function getId(): UuidV7 { return $this->id; }
+    public function getId(): Uuid { return $this->id; }
     public function getTrigger(): PackRewardTrigger { return $this->trigger; }
     public function setTrigger(PackRewardTrigger $trigger): static { $this->trigger = $trigger; return $this; }
     public function getBand(): CardBand { return $this->band; }

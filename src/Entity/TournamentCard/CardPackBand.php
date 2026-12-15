@@ -8,6 +8,7 @@ use App\Enum\TournamentCard\CardBand;
 use App\Repository\TournamentCard\CardPackBandRepository;
 use App\Service\TournamentCard\CardArt;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
 /**
@@ -25,7 +26,8 @@ class CardPackBand
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private UuidV7 $id;
+    // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
+    private Uuid $id;
 
     #[ORM\Column(length: 10, enumType: CardBand::class)]
     private CardBand $band;
@@ -70,7 +72,7 @@ class CardPackBand
         $this->band = $band;
     }
 
-    public function getId(): UuidV7 { return $this->id; }
+    public function getId(): Uuid { return $this->id; }
     public function getBand(): CardBand { return $this->band; }
     public function setBand(CardBand $band): static { $this->band = $band; return $this; }
     public function getName(): ?string { return $this->name; }
