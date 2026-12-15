@@ -168,6 +168,7 @@ final class HallOfFameService
             'templateIsActive' => $template->isActive(),
             'entrantCapacity'  => $instance->getEntrantCapacity(),
             'trophy'           => $this->responseBuilder->normalizeTrophy($template->getTrophy()),
+            'branding'         => $template->getBranding(),
             'instanceId'       => (string) $instance->getId(),
             'completedAt'      => $instance->getCompletedAt()?->format(DATE_ATOM),
             'champion'         => $pair['champion'],
