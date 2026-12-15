@@ -82,6 +82,10 @@ class CompetitionTemplateCrudController extends AbstractCrudController
             . 'Each payment is an inbox reward the player accepts; no Reward Template needed.'
         );
 
+        yield IntegerField::new('cardLimit', 'Tournament card limit')
+            ->setFormTypeOption('attr', ['min' => 0, 'max' => 10])
+            ->setHelp('Most tournament cards one entry may play (one per card effect). Default 5. 0 = a no-cards cup.');
+
         yield Field::new('trophy', 'Trophy')
             ->setFormType(TrophyConfigType::class)
             ->setRequired(false)

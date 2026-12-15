@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service\Competition;
 
+use App\Entity\TournamentCard\OwnerTournamentCard;
+use App\Repository\TournamentCard\OwnerTournamentCardRepository;
+
 use App\Entity\Club;
 use App\Entity\Competition\ActiveCompetition;
 use App\Entity\Competition\CompetitionEntrant;
@@ -65,6 +68,7 @@ class CompetitionResponseBuilder
         private readonly CompetitionFixtureRepository $fixtureRepository,
         private readonly CompetitionResultRepository $resultRepository,
         private readonly EligibilityEvaluator $eligibilityEvaluator,
+        private readonly ?OwnerTournamentCardRepository $ownerCardRepository = null,
     ) {}
 
     /**
@@ -337,6 +341,7 @@ class CompetitionResponseBuilder
             'durationHours'         => $instance->getDurationOption()->toHours(),
             'entryConditions'       => $this->serializeEntryConditions($template),
             'entryFeePence'         => $entryFeePence,
+            'cardLimit'             => $template->getCardLimit(),
             'entryFeePerRound'      => $entryFeePence,
             'entryFeePerRoundPence' => $entryFeePence,
             'prizes'                => $this->serializePrizes($template),
@@ -395,12 +400,24 @@ class CompetitionResponseBuilder
             ];
         }
 
+        // The viewer's own tournament cards in this entry. Per-viewer block only, never the
+        // cached shared document: no other club may see what an entry is holding.
+        $cards = [];
+        if ($entrant !== null && $entrant->getStatus() !== CompetitionEntrantStatus::WITHDRAWN && $this->ownerCardRepository !== null) {
+            $cards = array_map(
+                static fn (OwnerTournamentCard $c) => $c->toArray(),
+                $this->ownerCardRepository->findBy(['entrant' => $entrant], ['enteredAt' => 'ASC', 'id' => 'ASC']),
+            );
+        }
+
         return [
             'relation'    => $relation,
             'entrantId'   => $entrant !== null && $entrant->getStatus() !== CompetitionEntrantStatus::WITHDRAWN ? (string) $entrant->getId() : null,
             'eligibility' => $eligibility,
             'nextMatchId' => $nextMatchId,
             'snapshot'    => $snapshot,
+            'cards'       => $cards,
+            'cardLimit'   => $instance->getTemplate()->getCardLimit(),
         ];
     }
 

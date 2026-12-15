@@ -8,6 +8,7 @@ use App\Enum\PlayingStyle;
 use App\Repository\GameConfigRepository;
 use App\Repository\TacticalAdvantageRepository;
 use App\Service\Appearance\SeededRng;
+use App\Service\TournamentCard\CardModifiers;
 
 /**
  * Type A (baseline/default). A direct port of wunderkind-app's single-player match
@@ -64,17 +65,29 @@ class DeterministicEngine implements MatchEngineInterface
 
     public function resolve(MatchEngineSide $home, MatchEngineSide $away, MatchEngineContext $context): MatchEngineResult
     {
-        return $this->resolveMatch($home, $away, $context->matchId, allowDraws: $context->allowDraws);
+        return $this->resolveMatch($home, $away, $context->matchId, allowDraws: $context->allowDraws, cards: $context->cards, replay: $context->replay);
     }
 
-    private function resolveMatch(MatchEngineSide $home, MatchEngineSide $away, string $matchId, bool $allowDraws = false): MatchEngineResult
+    private function resolveMatch(MatchEngineSide $home, MatchEngineSide $away, string $matchId, bool $allowDraws = false, ?CardModifiers $cards = null, bool $replay = false): MatchEngineResult
     {
+        $cards ??= CardModifiers::none();
         $rngSeed = SeededRng::hashId($matchId);
         $rng     = new SeededRng($rngSeed);
         $config  = $this->gameConfigRepository->getConfig();
 
         [$homeDominance, $homeDominanceAudit] = $this->calculateDominance($home, $away, $config);
         [$awayDominance, $awayDominanceAudit] = $this->calculateDominance($away, $home, $config);
+
+        // Tournament cards: thresholds only, applied after both raw dominances are known so
+        // Giant Killer can ask who started the weaker. No RNG draw is added or removed, so the
+        // no-cards replay for the post-match verdict uses the same draws up to the first
+        // point the outcome differs.
+        $rawHomeDominance = $homeDominance;
+        $rawAwayDominance = $awayDominance;
+        if (!$cards->isNone()) {
+            $homeDominance *= 1 + $cards->homeLift + ($rawHomeDominance < $rawAwayDominance ? $cards->homeUnderdogLift : 0.0);
+            $awayDominance *= 1 + $cards->awayLift + ($rawAwayDominance < $rawHomeDominance ? $cards->awayUnderdogLift : 0.0);
+        }
 
         $totalDominance = $homeDominance + $awayDominance;
         $homeRatio      = $totalDominance > 0 ? $homeDominance / $totalDominance : 0.5;
@@ -150,7 +163,7 @@ class DeterministicEngine implements MatchEngineInterface
             if ($homeGoals === $awayGoals) {
                 $wentToPenalties = true;
 
-                $homeWinsShootout = $rng->chance(0.5);
+                $homeWinsShootout = $rng->chance(0.5 + $cards->shootoutHomeEdge);
                 $winnerPens       = 5;
                 $loserPens        = 5 - $rng->pick([1, 2, 3]);
                 $penaltyHomeScore = $homeWinsShootout ? $winnerPens : $loserPens;
@@ -170,8 +183,8 @@ class DeterministicEngine implements MatchEngineInterface
         $homeGoalStats = $this->tallyGoalStats($homeGoalEvents);
         $awayGoalStats = $this->tallyGoalStats($awayGoalEvents);
 
-        [$homeCardEvents, $homeCardStats, $homeCardAudit] = $this->distributeCards($rng, $home, 'home', $config, $homeGoals - $awayGoals);
-        [$awayCardEvents, $awayCardStats, $awayCardAudit] = $this->distributeCards($rng, $away, 'away', $config, $awayGoals - $homeGoals);
+        [$homeCardEvents, $homeCardStats, $homeCardAudit] = $this->distributeCards($rng, $home, 'home', $config, $homeGoals - $awayGoals, $cards->homeBookingFactor);
+        [$awayCardEvents, $awayCardStats, $awayCardAudit] = $this->distributeCards($rng, $away, 'away', $config, $awayGoals - $homeGoals, $cards->awayBookingFactor);
 
         $eventLog = array_merge($homeGoalEvents, $awayGoalEvents, $homeCardEvents, $awayCardEvents);
         usort($eventLog, static fn (array $a, array $b) => $a['minute'] <=> $b['minute']);
@@ -179,7 +192,7 @@ class DeterministicEngine implements MatchEngineInterface
         [$homeLineup, $homeRatingsAudit] = $this->calculatePerformance($rng, $home, $homeGoals, $awayGoals, $homeGoalStats, $homeCardStats, $config);
         [$awayLineup, $awayRatingsAudit] = $this->calculatePerformance($rng, $away, $awayGoals, $homeGoals, $awayGoalStats, $awayCardStats, $config);
 
-        $narrativePayload = $this->narrativeGenerator->generate(
+        $narrativePayload = $replay ? null : $this->narrativeGenerator->generate(
             $matchId,
             $home,
             $away,
@@ -227,6 +240,10 @@ class DeterministicEngine implements MatchEngineInterface
                 'temperamentCardScale'        => $config->getTemperamentCardScale(),
                 'losingTeamCardMultiplierMax' => $config->getLosingTeamCardMultiplierMax(),
                 'losingTeamCardGoalDiffCap'   => $config->getLosingTeamCardGoalDiffCap(),
+            ],
+            'tournamentCards'  => $cards->isNone() ? null : $cards->toAudit() + [
+                'rawHomeDominance' => $rawHomeDominance,
+                'rawAwayDominance' => $rawAwayDominance,
             ],
             'dominance'        => [
                 'home'           => $homeDominanceAudit,
@@ -621,7 +638,7 @@ class DeterministicEngine implements MatchEngineInterface
      *
      * @return array{0: list<array{minute:int,type:string,team:string,player:string}>, 1: array<string, array{yellowCards:int,redCards:int}>, 2: array<string, mixed>}
      */
-    private function distributeCards(SeededRng $rng, MatchEngineSide $entrant, string $team, GameConfig $config, int $goalDifference): array
+    private function distributeCards(SeededRng $rng, MatchEngineSide $entrant, string $team, GameConfig $config, int $goalDifference, float $bookingFactor = 1.0): array
     {
         $scale         = $config->getTemperamentCardScale();
         $maxMultiplier = $config->getLosingTeamCardMultiplierMax();
@@ -655,8 +672,8 @@ class DeterministicEngine implements MatchEngineInterface
             $deficit          = min(abs(min($goalDifference, 0)), $diffCap);
             $resultMultiplier = 1 + ($maxMultiplier - 1) * ($diffCap > 0 ? $deficit / $diffCap : 0);
 
-            $yellowProb = $config->getYellowCardBaseChance() * $tempMultiplier * $resultMultiplier * $cohesionMultiplier;
-            $redProb    = $config->getRedCardBaseChance() * $tempMultiplier * $resultMultiplier * $cohesionMultiplier;
+            $yellowProb = $config->getYellowCardBaseChance() * $tempMultiplier * $resultMultiplier * $cohesionMultiplier * $bookingFactor;
+            $redProb    = $config->getRedCardBaseChance() * $tempMultiplier * $resultMultiplier * $cohesionMultiplier * $bookingFactor;
 
             $rolledYellow = $rng->chance($yellowProb);
             $rolledRed    = $rng->chance($redProb);

@@ -228,9 +228,12 @@ class CompetitionController extends AbstractController
                 $activeCompetition,
                 $club,
                 $this->buildSnapshotArray($dto->club, $dto->players, $dto->staff, $dto->clientSnapshotAt, $dto->facilities),
+                $dto->cards,
             );
         } catch (\DomainException $e) {
             return match ($e->getMessage()) {
+                'cards_not_allowed', 'too_many_cards', 'duplicate_card_effect', 'card_unavailable'
+                    => $this->json(['error' => $e->getMessage(), 'cardLimit' => $template->getCardLimit()], Response::HTTP_UNPROCESSABLE_ENTITY),
                 'registration_closed' => $this->json(['error' => 'registration_closed'], Response::HTTP_CONFLICT),
                 'competition_full'    => $this->json(['error' => 'competition_full'], Response::HTTP_CONFLICT),
                 'insufficient_funds'  => $this->json([

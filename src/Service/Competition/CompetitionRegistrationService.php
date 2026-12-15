@@ -2,6 +2,8 @@
 
 namespace App\Service\Competition;
 
+use App\Service\TournamentCard\TournamentCardService;
+
 use App\Entity\Club;
 use App\Entity\Competition\ActiveCompetition;
 use App\Entity\Competition\CompetitionEntrant;
@@ -63,6 +65,7 @@ class CompetitionRegistrationService
         private readonly ?InboxService $inboxService = null,
         private readonly ?PushNotificationService $pushNotificationService = null,
         private readonly ?MessageBusInterface $submissionBus = null,
+        private readonly ?TournamentCardService $cardService = null,
     ) {}
 
     /**
@@ -828,7 +831,7 @@ class CompetitionRegistrationService
      * @param array<string, mixed> $snapshotJson
      * @return array{entrant: CompetitionEntrant, wasNewRegistration: bool}
      */
-    public function register(ActiveCompetition $activeCompetition, Club $club, array $snapshotJson): array
+    public function register(ActiveCompetition $activeCompetition, Club $club, array $snapshotJson, array $cardIds = []): array
     {
         $parts = self::splitSnapshot($snapshotJson, $club);
 
@@ -932,6 +935,22 @@ class CompetitionRegistrationService
                 return ['entrant' => $existing, 'wasNewRegistration' => false];
             }
 
+            // Tournament cards: spent from the owner's collection here, in the same transaction
+            // and under the same competition lock as the fee, so a card can never be in two
+            // cups and a rejected card rolls the whole registration back (nothing charged).
+            if ($cardIds !== []) {
+                if ($this->cardService === null) {
+                    throw new \DomainException('cards_not_allowed');
+                }
+                $this->cardService->enterCards(
+                    $connection,
+                    $club->getUser(),
+                    (string) $entrantId,
+                    $cardIds,
+                    $activeCompetition->getTemplate()->getCardLimit(),
+                );
+            }
+
             // The squad and submission rows are NOT written here. They are the slow part
             // (~1.4MB encode plus a TOASTed insert) and they contend with nothing, so doing
             // them under this lock made every other club registering to this competition wait
@@ -1028,6 +1047,9 @@ class CompetitionRegistrationService
                 throw new \DomainException('withdrawal_closed');
             }
 
+            // Unplayed cards go back to the owner's collection with the fee.
+            $this->cardService?->releaseCards($connection, $entrant->getId()->toRfc4122());
+
             $entryFeePence = $activeCompetition->getTemplate()->getEntryFeePence();
             if ($entryFeePence > 0) {
                 $connection->executeStatement(
@@ -1090,6 +1112,13 @@ class CompetitionRegistrationService
                         ],
                     );
                     $this->em->refresh($entrantClub);
+                }
+            }
+
+            // Every entry's still-entered cards go back; cards already spent in played ties stay spent.
+            if ($this->cardService !== null) {
+                foreach ($entrants as $entrant) {
+                    $this->cardService->releaseCards($connection, $entrant->getId()->toRfc4122());
                 }
             }
 
