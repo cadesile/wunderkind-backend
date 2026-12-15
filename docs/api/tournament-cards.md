@@ -47,3 +47,10 @@ Back pay as `TOURNAMENT_CARD_BONUS` inbox offers (`ledger_delta`).
 `POST /api/league/conclude-season` takes `mandateOutcome: none|missed|hit|beaten`. The first
 conclude of a season grants the Pack Rewards rows (season finished; mandate hit; mandate
 beaten also earns hit), once per club + season.
+
+## Admin export / import (2026-12-15)
+
+System → Import / Export → TOURNAMENT CARDS. One JSON file `{version: 1, kind: "tournament_cards",
+cards[], packBands[], packRewards[]}`. Matched on card `slug`, pack `band` and reward `trigger`;
+upserts, never deletes (owner cards reference definitions). Dry run is ticked by default;
+"Switch off cards missing from the file" deactivates instead of deleting.
