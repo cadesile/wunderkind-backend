@@ -60,7 +60,7 @@ class CompetitionResponseBuilder
      *    competitions, whose state never moves again, so without it a damaged document would
      *    be served from cache forever.
      */
-    private const DOCUMENT_SCHEMA_VERSION = 3;
+    private const DOCUMENT_SCHEMA_VERSION = 4; // 4: `branding` (tournament colours + logo), 2026-12-15
 
     public function __construct(
         private readonly CompetitionEntrantRepository $entrantRepository,
@@ -331,6 +331,9 @@ class CompetitionResponseBuilder
             'cancelledAt'           => $instance->getCancelledAt()?->format(DATE_ATOM),
             'cancelReason'          => $instance->getCancellationReason(),
             'trophy'                => $this->normalizeTrophy($template->getTrophy()),
+            // Tournament branding (2026-12-15): {primaryColour, secondaryColour, logo}. Read live off the
+            // template like the trophy; the logo is always set (generated from the template id when not stored).
+            'branding'              => $template->getBranding(),
             'entrantCapacity'       => $capacity,
             'registeredCount'       => $registeredCount,
             'slotsRemaining'        => max(0, $capacity - $registeredCount),
@@ -458,6 +461,7 @@ class CompetitionResponseBuilder
         $templatePart = json_encode([
             'name'              => $template->getName(),
             'trophy'            => $template->getTrophy(),
+            'branding'          => $template->getBranding(),
             'entrantCapacity'   => $instance->getEntrantCapacity(),
             'entryFeePence'     => $template->getEntryFeePence(),
             'victorPrize'       => $template->getVictorPrize(),

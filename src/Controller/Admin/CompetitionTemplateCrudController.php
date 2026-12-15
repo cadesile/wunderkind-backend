@@ -4,6 +4,7 @@ namespace App\Controller\Admin;
 
 use App\Entity\Competition\CompetitionTemplate;
 use App\Enum\Competition\CompetitionDuration;
+use App\Form\Type\TournamentLogoType;
 use App\Form\Type\TrophyConfigType;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
@@ -38,7 +39,9 @@ class CompetitionTemplateCrudController extends AbstractCrudController
             ->setDefaultSort(['createdAt' => 'DESC'])
             // Custom widget for the compound `trophy` json field — see the
             // EasyAdmin-form-theme note in CLAUDE.md's Key Gotchas.
-            ->addFormTheme('admin/form/trophy_config_theme.html.twig');
+            ->addFormTheme('admin/form/trophy_config_theme.html.twig')
+            // Tournament logo builder (a full copy of the sponsor logo builder, 2026-12-15).
+            ->addFormTheme('admin/form/tournament_logo_theme.html.twig');
     }
 
     public function configureFields(string $pageName): iterable
@@ -94,6 +97,30 @@ class CompetitionTemplateCrudController extends AbstractCrudController
                 'The trophy sprite\'s own config — design, finish and ribbons — stored verbatim and '
                 . 'drawn by the same component the app uses. Switch "Awards a trophy" off to award none.'
             );
+
+        // Branding (Courtney, 2026-12-15): two colours and a pixel logo, sent to the app as `branding`.
+        $swatch = static fn (?string $v): string => $v === null
+            ? '—'
+            : sprintf('<span style="display:inline-block;width:14px;height:14px;background:%1$s;border:1px solid #000;vertical-align:middle"></span> %1$s', htmlspecialchars($v));
+        yield TextField::new('primaryColour', 'Primary colour')
+            ->setRequired(false)
+            ->setFormTypeOption('attr', ['placeholder' => '#rrggbb', 'maxlength' => 7, 'data-tl-colour' => 'primary'])
+            ->formatValue($swatch)->renderAsHtml()
+            ->setHelp('Tournament brand colour, #rrggbb. Blank = none (the app draws no colour strip). Use the picker beside the field.');
+        yield TextField::new('secondaryColour', 'Secondary colour')
+            ->setRequired(false)
+            ->setFormTypeOption('attr', ['placeholder' => '#rrggbb', 'maxlength' => 7, 'data-tl-colour' => 'secondary'])
+            ->formatValue($swatch)->renderAsHtml()
+            ->hideOnIndex()
+            ->setHelp('Second brand colour, #rrggbb. Only shown beside a primary colour.');
+
+        $template = $this->getContext()?->getEntity()?->getInstance();
+        yield Field::new('logo', 'Logo')
+            ->setFormType(TournamentLogoType::class)
+            ->setFormTypeOption('fallback_logo', $template instanceof CompetitionTemplate ? $template->getLogoConfig() : null)
+            ->setRequired(false)
+            ->hideOnIndex()
+            ->setHelp('The tournament\'s pixel logo, drawn by the same sprite the app uses. A copy of the sponsor logo builder, kept separate so the two can evolve apart. A template with no stored logo opens on the one generated from its id; saving stores it.');
 
         yield CodeEditorField::new('roundEngineConfigJson', 'Round Engine Config')
             ->setLanguage('js')
