@@ -113,6 +113,14 @@ enum UserLedgerEntryType: string
     case SEASON_INVESTMENT = 'season_investment';
 
     /**
+     * Buying a tournament card pack in the game hub. NEGATIVE.
+     *
+     * Idempotent on the card_pack row: `sourceRef` is the pack id, which is itself unique per
+     * client purchase request (CardPack's (sourceKind, sourceRef)), so a retried tap pays once.
+     */
+    case CARD_PACK_PURCHASE = 'card_pack_purchase';
+
+    /**
      * A manual adjustment made by an admin. EITHER SIGN.
      *
      * The only type a human authors directly — a goodwill credit, a compensation, a correction.
@@ -152,6 +160,7 @@ enum UserLedgerEntryType: string
             self::FACILITY_BUILD   => 'Facility build',
             self::CLUB_FUNDING     => 'Club funding',
             self::SEASON_INVESTMENT => 'Season investment',
+            self::CARD_PACK_PURCHASE => 'Card pack',
             // PLAYER-VISIBLE. Returned as `label` by GET /api/account/ledger, so it is worded
             // for the person reading their own ledger, not for the admin who typed it — and it
             // has to read sensibly whether the amount is a credit or a deduction.
@@ -181,7 +190,8 @@ enum UserLedgerEntryType: string
             self::FACILITY_STADIUM,
             self::FACILITY_BUILD,
             self::CLUB_FUNDING,
-            self::SEASON_INVESTMENT => true,
+            self::SEASON_INVESTMENT,
+            self::CARD_PACK_PURCHASE => true,
             default                 => false,
         };
     }
@@ -208,7 +218,8 @@ enum UserLedgerEntryType: string
             self::FACILITY_TRAINING, self::FACILITY_MEDICAL,
             self::FACILITY_SCOUTING, self::FACILITY_STADIUM,
             self::FACILITY_BUILD, self::CLUB_FUNDING,
-            self::SEASON_INVESTMENT                         => 'warning',
+            self::SEASON_INVESTMENT,
+            self::CARD_PACK_PURCHASE                        => 'warning',
             // Neutral on purpose: the sign varies per row, so no one colour is honest about
             // direction. The amount column already shows it.
             self::CUSTOM_INCOME                             => 'info',

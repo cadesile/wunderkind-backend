@@ -81,6 +81,7 @@ class UserLedgerEntryTypeTest extends TestCase
                 'facility_build',
                 'club_funding',
                 'season_investment',
+                'card_pack_purchase',
             ],
             $debits,
         );

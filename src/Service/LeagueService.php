@@ -36,6 +36,7 @@ class LeagueService
         private readonly \App\Service\Economy\LeaguePayoutResolver $leaguePayoutResolver,
         private readonly StarterAbilityRangeService $abilityRangeService,
         private readonly StaffAbilityRangeService $staffAbilityRangeService,
+        private readonly ?\App\Service\TournamentCard\CardPackService $cardPackService = null,
     ) {}
 
     /** The deepest pyramid the per-tier config tables describe. */
@@ -475,7 +476,38 @@ class LeagueService
 
         $this->storeConcludeResponse($snapshot, $response);
 
+        $this->grantSeasonPacks($club, $targetSeason, $dto);
+
         return $response;
+    }
+
+    /**
+     * Tournament card packs earned this season (finished it; hit or beat the owner's mandate,
+     * judged on device and sent as mandateOutcome). Only on the first conclude of a season,
+     * and idempotent per (club, season, trigger) besides, so a resend never grants twice.
+     * Never allowed to fail the season archive: a grant problem is logged by the pack service
+     * path and the archive stands.
+     */
+    private function grantSeasonPacks(Club $club, int $season, ConcludeSeasonRequest $dto): void
+    {
+        if ($this->cardPackService === null) {
+            return;
+        }
+
+        $triggers = [\App\Enum\TournamentCard\PackRewardTrigger::SEASON_FINISHED];
+        if ($dto->mandateOutcome === 'hit' || $dto->mandateOutcome === 'beaten') {
+            $triggers[] = \App\Enum\TournamentCard\PackRewardTrigger::MANDATE_HIT;
+        }
+        if ($dto->mandateOutcome === 'beaten') {
+            $triggers[] = \App\Enum\TournamentCard\PackRewardTrigger::MANDATE_BEATEN;
+        }
+
+        try {
+            $this->cardPackService->grantSeasonRewards($club->getUser(), $club, $season, $triggers);
+        } catch (\Throwable) {
+            // The archive has committed; a pack grant must not turn it into a 500 the device
+            // retries forever. The replay path never grants, so a lost grant is a support fix.
+        }
     }
 
     /**

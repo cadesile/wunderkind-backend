@@ -19,6 +19,7 @@ use App\Repository\Competition\CompetitionRoundRepository;
 use App\Service\Appearance\SeededRng;
 use App\Service\InboxService;
 use App\Service\MatchEngine\MatchEngineContext;
+use App\Service\TournamentCard\TournamentCardService;
 use App\Service\MatchEngine\MatchEngineInterface;
 use App\Service\MatchEngine\MatchEngineRegistry;
 use App\Service\MatchEngine\MatchEngineResult;
@@ -87,6 +88,7 @@ class CompetitionResultsService
         private readonly PushNotificationService $pushNotificationService,
         private readonly MessageBusInterface $messageBus,
         private readonly ?InboxService $inboxService = null,
+        private readonly ?TournamentCardService $cardService = null,
     ) {}
 
     /**
@@ -320,6 +322,7 @@ class CompetitionResultsService
             }
 
             foreach ($winners as $winner) {
+                $this->cardService?->spendAll($winner);
                 $winner->setStatus(CompetitionEntrantStatus::WINNER);
                 $this->rewardApplierService->applyVictorPrize($winner, $activeCompetition);
             }
@@ -445,12 +448,34 @@ class CompetitionResultsService
         // Both squads in one query. The engine reads the XI, staff and club tuning keys from
         // these rows and nowhere else, so this is the one place a resolution pass touches
         // competition_entrant_squad.
-        $squads      = $this->squadRepository->findByEntrants([$home, $away]);
-        $matchResult = $engine->resolve(
-            MatchEngineSideFactory::fromEntrant($home, $squads[(string) $home->getId()] ?? null),
-            MatchEngineSideFactory::fromEntrant($away, $squads[(string) $away->getId()] ?? null),
-            MatchEngineContext::forCupTie((string) $fixture->getId(), $round->getMatchEngineIdentifier()),
-        );
+        $squads   = $this->squadRepository->findByEntrants([$home, $away]);
+        $homeSide = MatchEngineSideFactory::fromEntrant($home, $squads[(string) $home->getId()] ?? null);
+        $awaySide = MatchEngineSideFactory::fromEntrant($away, $squads[(string) $away->getId()] ?? null);
+
+        // Tournament cards: counters resolve first, what is left becomes engine thresholds.
+        // Each side that brought cards also gets a replay of the tie without them (same seed,
+        // no narrative) for the post-match verdict. See TournamentCardService::recordTie().
+        $cardsBySide = ['home' => [], 'away' => []];
+        $cardPlan    = null;
+        if ($this->cardService !== null) {
+            $cardsBySide = ['home' => $this->cardService->enteredCards($home), 'away' => $this->cardService->enteredCards($away)];
+            if ($cardsBySide['home'] !== [] || $cardsBySide['away'] !== []) {
+                $cardPlan = $this->cardService->plan($cardsBySide['home'], $cardsBySide['away']);
+            }
+        }
+
+        $context     = MatchEngineContext::forCupTie((string) $fixture->getId(), $round->getMatchEngineIdentifier(), $cardPlan?->modifiers);
+        $matchResult = $engine->resolve($homeSide, $awaySide, $context);
+
+        $replays = [];
+        if ($cardPlan !== null && $this->cardService !== null) {
+            foreach (['home', 'away'] as $side) {
+                if ($cardsBySide[$side] !== []) {
+                    $without        = $this->cardService->planWithout($cardsBySide['home'], $cardsBySide['away'], $side);
+                    $replays[$side] = $engine->resolve($homeSide, $awaySide, $context->withCards($without->modifiers));
+                }
+            }
+        }
 
         // Detached the moment the engine has run, because nothing below this line reads them
         // again. Left managed, each squad is held twice for the rest of the round — the
@@ -518,6 +543,10 @@ class CompetitionResultsService
         );
         $this->em->persist($result);
         $this->em->persist($audit);
+
+        if ($cardPlan !== null && $this->cardService !== null) {
+            $this->cardService->recordTie($result, $round, $home, $away, $winner, $cardPlan, $matchResult, $cardsBySide, $replays);
+        }
 
         $fixture->setStatus(CompetitionFixtureStatus::COMPLETE);
         $fixture->setWinnerEntrant($winner);
@@ -635,6 +664,7 @@ class CompetitionResultsService
         $fixture->setWinnerEntrant($winner);
         $fixture->setProcessedAt($now);
 
+        $this->cardService?->spendAll($loser);
         $loser->setStatus(CompetitionEntrantStatus::ELIMINATED);
         $loser->setEliminatedInRound($round);
 

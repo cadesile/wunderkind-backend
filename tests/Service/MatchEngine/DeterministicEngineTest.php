@@ -104,6 +104,42 @@ class DeterministicEngineTest extends TestCase
     }
 
     /** @return array{MatchEngineContext, MatchEngineSide, MatchEngineSide} */
+    public function testNoCardModifiersResolveExactlyAsNoCards(): void
+    {
+        $engine = $this->makeEngine();
+        $home = $this->makeSide('Home', 10);
+        $away = $this->makeSide('Away', 10);
+        $id = 'fixture-cards-none';
+
+        $plain = $engine->resolve($home, $away, MatchEngineContext::forCupTie($id));
+        $none  = $engine->resolve($home, $away, MatchEngineContext::forCupTie($id, null, \App\Service\TournamentCard\CardModifiers::none()));
+
+        $this->assertSame([$plain->homeScore, $plain->awayScore, $plain->eventLog], [$none->homeScore, $none->awayScore, $none->eventLog]);
+        $this->assertNull($none->computationAudit['tournamentCards']);
+    }
+
+    public function testACardLiftShiftsTheWinRateAndIsAudited(): void
+    {
+        $engine  = $this->makeEngine();
+        $lift    = new \App\Service\TournamentCard\CardModifiers(homeLift: 0.5);
+        $plain   = 0;
+        $lifted  = 0;
+        $trials  = 200;
+        for ($i = 0; $i < $trials; $i++) {
+            $home = $this->makeSide('Home', 10);
+            $away = $this->makeSide('Away', 10);
+            $ctx  = MatchEngineContext::forCupTie('fixture-lift-' . $i);
+            $a = $engine->resolve($home, $away, $ctx);
+            $b = $engine->resolve($home, $away, $ctx->withCards($lift));
+            $plain  += ($a->homeScore > $a->awayScore || ($a->wentToPenalties && $a->penaltyHomeScore > $a->penaltyAwayScore)) ? 1 : 0;
+            $lifted += ($b->homeScore > $b->awayScore || ($b->wentToPenalties && $b->penaltyHomeScore > $b->penaltyAwayScore)) ? 1 : 0;
+            $this->assertSame(0.5, $b->computationAudit['tournamentCards']['homeLift']);
+            // A replay skips the narrative.
+            $this->assertNull($b->narrativePayload);
+        }
+        $this->assertGreaterThan($plain, $lifted);
+    }
+
     private function makeFixture(): array
     {
         return [

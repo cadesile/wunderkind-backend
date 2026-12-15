@@ -63,6 +63,10 @@ class CompetitionTemplate
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
     private int $victorPrize = 0;
 
+    /** Most tournament cards one entry may play. 0 = a no-cards cup. */
+    #[ORM\Column(type: 'smallint', options: ['default' => 5])]
+    private int $cardLimit = 5;
+
     /**
      * The trophy this competition awards, as the 16-bit trophy sprite's own
      * `TrophyConfig`: {style, finish, ribbons, ribbonPrimary, ribbonSecondary}.
@@ -195,6 +199,9 @@ class CompetitionTemplate
 
     public function getVictorPrize(): int { return $this->victorPrize; }
     public function setVictorPrize(int $victorPrize): static { $this->victorPrize = $victorPrize; return $this; }
+
+    public function getCardLimit(): int { return $this->cardLimit; }
+    public function setCardLimit(int $cardLimit): static { $this->cardLimit = max(0, min(10, $cardLimit)); return $this; }
 
     /** @return array{style:string,finish:string,ribbons:bool,ribbonPrimary:string,ribbonSecondary:string}|null */
     public function getTrophy(): ?array { return $this->trophy; }

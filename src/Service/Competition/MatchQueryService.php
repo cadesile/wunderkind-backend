@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service\Competition;
 
+use App\Entity\TournamentCard\CompetitionResultCard;
+use App\Repository\TournamentCard\CompetitionResultCardRepository;
+
 use App\Entity\Club;
 use App\Entity\Competition\CompetitionEntrant;
 use App\Entity\Competition\CompetitionFixture;
@@ -36,6 +39,7 @@ class MatchQueryService
         private readonly CompetitionEntrantSquadRepository $squadRepository,
         private readonly FriendlyChallengeRepository $friendlyRepository,
         private readonly FriendlyChallengeSquadRepository $friendlySquadRepository,
+        private readonly ?CompetitionResultCardRepository $resultCardRepository = null,
     ) {}
 
     /**
@@ -402,6 +406,16 @@ class MatchQueryService
                 ? CompetitionRegistrationService::formatLineupForClient($resultEntity->getAwayLineupJson())
                 : CompetitionRegistrationService::formatSnapshotXiForClient($awaySnapshotPlayers),
             'narrativePayload' => $resultEntity?->getNarrativePayload() ?? [],
+            // Tournament cards both sides played, with each card's verdict. Only once a result
+            // exists: before kick-off neither side may see the other's cards (nor, through
+            // this public endpoint, its own; that is the competition viewer block's job).
+            // Empty list = a played tie with no cards, null = not played yet.
+            'tournamentCards'  => $resultEntity !== null && $this->resultCardRepository !== null
+                ? array_map(
+                    static fn (CompetitionResultCard $c) => $c->toArray(),
+                    $this->resultCardRepository->findBy(['result' => $resultEntity], ['side' => 'DESC', 'createdAt' => 'ASC']),
+                )
+                : null,
         ];
     }
 

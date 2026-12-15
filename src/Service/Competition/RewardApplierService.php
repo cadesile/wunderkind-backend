@@ -180,6 +180,50 @@ class RewardApplierService
         $this->em->persist($message);
     }
 
+    /**
+     * A tournament money card's payout (Prize Boost, Fee Back), delivered like a round prize:
+     * an inbox offer the player accepts, idempotent per entry and trigger through the same
+     * claim table, so a re-resolved round never pays twice.
+     */
+    public function applyCardBonus(CompetitionEntrant $entrant, ActiveCompetition $activeCompetition, string $triggerContext, int $amountPence, string $effectType): void
+    {
+        $club = $entrant->getClub();
+        if ($club === null || $amountPence <= 0) {
+            return;
+        }
+
+        $effects = [['type' => 'ledger_delta', 'amountPence' => $amountPence]];
+        $claimId = $this->recordClaim($entrant, null, $triggerContext, $effects, new \DateTimeImmutable());
+        if ($claimId === null) {
+            return;
+        }
+
+        $templateName  = $activeCompetition->getTemplate()->getName();
+        $competitionId = (string) $activeCompetition->getId();
+        $pounds        = '£' . number_format(intdiv($amountPence, 100));
+        $cardName      = $effectType === 'fee_back' ? 'Fee Back' : 'Prize Boost';
+
+        $message = new InboxMessage(
+            club:       $club,
+            senderType: MessageSenderType::COMPETITION,
+            senderName: $templateName,
+            subject:    "{$cardName} card: {$pounds}",
+            body:       "Your {$cardName} card paid out in the {$templateName}. Accept to claim {$pounds}.",
+        );
+        $message->setOfferData([
+            'type'          => 'TOURNAMENT_CARD_BONUS',
+            'link'          => ['kind' => 'competition', 'id' => $competitionId],
+            'effects'       => $effects,
+            'competitionId' => $competitionId,
+            'cardEffect'    => $effectType,
+            'amountPence'   => $amountPence,
+        ]);
+        $message->setRelatedEntityType('EntrantRewardClaim');
+        $message->setRelatedEntityId((string) $claimId);
+
+        $this->em->persist($message);
+    }
+
     /** @param list<array<string, mixed>> $effects */
     private function recordClaim(
         CompetitionEntrant $entrant,
