@@ -9,6 +9,7 @@ use App\Entity\Competition\CompetitionResult;
 use App\Enum\TournamentCard\CardVerdict;
 use App\Repository\TournamentCard\CompetitionResultCardRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Uid\UuidV7;
 
 /**
@@ -24,7 +25,8 @@ class CompetitionResultCard
 {
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
-    private UuidV7 $id;
+    // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
+    private Uuid $id;
 
     #[ORM\ManyToOne(targetEntity: CompetitionResult::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -88,7 +90,7 @@ class CompetitionResultCard
         $this->createdAt    = new \DateTimeImmutable();
     }
 
-    public function getId(): UuidV7 { return $this->id; }
+    public function getId(): Uuid { return $this->id; }
     public function getResult(): CompetitionResult { return $this->result; }
     public function getEntrant(): CompetitionEntrant { return $this->entrant; }
     public function getSide(): string { return $this->side; }
