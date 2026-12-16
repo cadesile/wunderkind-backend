@@ -37,7 +37,7 @@ class OwnerAvatarControllerTest extends WebTestCase
     }
 
     /** @see AdminMessageControllerTest for why this reboot dance is necessary. */
-    private function authenticatedRequest(string $content, string $method = 'POST'): void
+    private function authenticatedRequest(string $content, string $method = 'POST', string $path = '/api/owner-avatar'): void
     {
         self::ensureKernelShutdown();
         $this->client = static::createClient();
@@ -48,7 +48,7 @@ class OwnerAvatarControllerTest extends WebTestCase
 
         $this->client->request(
             $method,
-            '/api/owner-avatar',
+            $path,
             server: ['CONTENT_TYPE' => 'application/json'],
             content: $method === 'GET' ? null : $content,
         );
@@ -255,5 +255,35 @@ class OwnerAvatarControllerTest extends WebTestCase
         $body = json_decode($this->client->getResponse()->getContent(), true);
         $this->assertNull($body['defaultCurrency']);
         $this->assertNotSame('Should Not Save', $body['name']);
+    }
+
+    /** PA screen tips (2026-12-16): DON'T SHOW AGAIN is stored on the account and read back. */
+    public function testDismissedTipsAreStoredOnTheAccountAndReadBack(): void
+    {
+        $this->createUser();
+
+        $this->authenticatedRequest('', 'GET');
+        $this->assertSame([], json_decode($this->client->getResponse()->getContent(), true)['dismissedTips']);
+
+        $this->authenticatedRequest(json_encode(['slug' => 'tournament-cards-intro']), 'POST', '/api/owner-avatar/tips');
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame(['tournament-cards-intro'], json_decode($this->client->getResponse()->getContent(), true)['dismissedTips']);
+
+        // Idempotent.
+        $this->authenticatedRequest(json_encode(['slug' => 'tournament-cards-intro']), 'POST', '/api/owner-avatar/tips');
+        $this->assertSame(['tournament-cards-intro'], json_decode($this->client->getResponse()->getContent(), true)['dismissedTips']);
+
+        $this->authenticatedRequest('', 'GET');
+        $this->assertSame(['tournament-cards-intro'], json_decode($this->client->getResponse()->getContent(), true)['dismissedTips']);
+
+        $this->authenticatedRequest(json_encode(['slug' => 'tournament-cards-intro', 'dismissed' => false]), 'POST', '/api/owner-avatar/tips');
+        $this->assertSame([], json_decode($this->client->getResponse()->getContent(), true)['dismissedTips']);
+    }
+
+    public function testABadTipSlugIsRejected(): void
+    {
+        $this->createUser();
+        $this->authenticatedRequest(json_encode(['slug' => 'Not A Slug!']), 'POST', '/api/owner-avatar/tips');
+        $this->assertResponseStatusCodeSame(422);
     }
 }

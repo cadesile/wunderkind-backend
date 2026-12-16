@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enum;
+
+/**
+ * The app screen a "screen tip" belongs to (Courtney, 2026-12-16). A tip with the trigger
+ * "When a screen opens" pops up, voiced by the owner's PA, each time the player opens that screen
+ * (once per app session) until they press DON'T SHOW AGAIN. The dismissal is stored on the
+ * owner's account (User::$dismissedTips), so it holds across saves and devices.
+ *
+ * The values are a contract with the app: each one is wired to a screen there. A value the app
+ * does not know is never shown. Add new cases at the end; never rename one.
+ */
+enum FeatureTipScreen: string
+{
+    /** Game hub › CARDS (MY CARDS / SHOP). */
+    case TOURNAMENT_CARDS = 'tournament_cards';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::TOURNAMENT_CARDS => 'Tournament cards (hub CARDS tab, My cards + Shop)',
+        };
+    }
+}

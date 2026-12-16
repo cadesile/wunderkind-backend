@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\FeatureTipScreen;
 use App\Enum\FeatureTipTarget;
 use App\Enum\FeatureTipTrigger;
 use App\Repository\FeatureTipRepository;
@@ -61,6 +62,13 @@ class FeatureTip
 
     #[ORM\Column(name: 'trigger_rule', length: 40, enumType: FeatureTipTrigger::class)]
     private FeatureTipTrigger $trigger = FeatureTipTrigger::AFTER_ADVANCE;
+
+    /**
+     * The screen a "When a screen opens" tip belongs to (2026-12-16). Required for that trigger,
+     * ignored (and cleared) for the others.
+     */
+    #[ORM\Column(length: 40, nullable: true, enumType: FeatureTipScreen::class)]
+    private ?FeatureTipScreen $screen = null;
 
     /** Higher wins when several tips fit at once. */
     #[ORM\Column]
@@ -128,6 +136,10 @@ class FeatureTip
             $context->buildViolation('Top tier must be a number no bigger than bottom tier (1 is the top league).')
                 ->atPath('minTier')->addViolation();
         }
+        if ($this->trigger === FeatureTipTrigger::SCREEN_OPEN && $this->screen === null) {
+            $context->buildViolation('Pick the screen this tip pops up on.')
+                ->atPath('screen')->addViolation();
+        }
         if ($this->startsAt !== null && $this->endsAt !== null && $this->startsAt > $this->endsAt) {
             $context->buildViolation('The start must be before the end.')
                 ->atPath('endsAt')->addViolation();
@@ -148,6 +160,8 @@ class FeatureTip
             'message'      => $this->message,
             'target'       => $this->target->value,
             'trigger'      => $this->trigger->value,
+            // Only for trigger screen_open; null otherwise (2026-12-16).
+            'screen'       => $this->trigger === FeatureTipTrigger::SCREEN_OPEN ? $this->screen?->value : null,
             'priority'     => $this->priority,
             'minWeek'      => $this->minWeek,
             'countries'    => $this->countries,
@@ -173,6 +187,9 @@ class FeatureTip
 
     public function getTrigger(): FeatureTipTrigger { return $this->trigger; }
     public function setTrigger(FeatureTipTrigger $trigger): void { $this->trigger = $trigger; }
+
+    public function getScreen(): ?FeatureTipScreen { return $this->screen; }
+    public function setScreen(?FeatureTipScreen $screen): void { $this->screen = $screen; }
 
     public function getPriority(): int { return $this->priority; }
     public function setPriority(?int $priority): void { $this->priority = $priority ?? 50; }
