@@ -3,7 +3,7 @@
   System → Import / Export, on bmc_page + bmc-pages.css/js.
   Data: DashboardController::importExport() — languages.
 
-  ONE PAGE FOR FIVE DOMAINS. The sidebar used to carry four separate entries all labelled
+  ONE PAGE FOR SIX DOMAINS (tournament cards added 2026-12-15). The sidebar used to carry four separate entries all labelled
   "Import / Export" with the same icon in four different submenus, so finding a file meant
   knowing which group its domain lived in.
 
@@ -48,6 +48,13 @@
         token: 'setup_quiz_import', file: 'quiz_file',
         danger: 'Contains the answer key, and the quiz pays a credit bonus — do not commit this file publicly or share it with players.',
         dry_run: true,
+    },
+    {
+        key: 'tcards', title: 'TOURNAMENT CARDS', icon: 'layers', details: 'admin_tournament_cards_content',
+        blurb: 'Card catalogue, pack bands (price range, colour, art, odds) and pack rewards. Matched on card <code class="bmc-code">slug</code>, pack band and reward trigger. Never deletes; owner collections are not in the file.',
+        export: 'admin_tournament_cards_export', import: 'admin_tournament_cards_import',
+        token: 'tournament_cards_import', file: 'tournament_cards_file',
+        dry_run: true, deactivate: 'Switch off cards missing from the file',
     },
 ] %}
 
@@ -99,6 +106,14 @@
                             <input type="checkbox" id="ie_clear_{{ d.key }}" name="clear_before_import">
                             <span class="bmc-tile"></span>
                             <span class="bmc-data ink-danger">{{ d.clear }}</span>
+                        </label>
+                    {% endif %}
+
+                    {% if d.deactivate is defined %}
+                        <label class="bmc-check" style="padding-left:0">
+                            <input type="checkbox" id="ie_{{ d.key }}_deactivate" name="deactivate_missing" value="1">
+                            <span class="bmc-tile"></span>
+                            <span class="bmc-data">{{ d.deactivate }}</span>
                         </label>
                     {% endif %}
 
