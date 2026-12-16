@@ -92,6 +92,7 @@ class FeatureTipConfigTest extends WebTestCase
             'message'      => 'Have you tried {club} tournaments?',
             'target'       => 'tournaments',
             'trigger'      => 'balance_falling',
+            'screen'       => null,
             'priority'     => 90,
             'minWeek'      => 3,
             'countries'    => ['EN', 'ES'],

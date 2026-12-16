@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Entity\FeatureTip;
+use App\Enum\FeatureTipScreen;
 use App\Enum\FeatureTipTarget;
 use App\Enum\FeatureTipTrigger;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -41,7 +42,7 @@ class FeatureTipCrudController extends AbstractCrudController
             ->setEntityLabelInPlural('Feature tips')
             ->setDefaultSort(['isActive' => 'DESC', 'priority' => 'DESC'])
             ->setSearchFields(['slug', 'message'])
-            ->setHelp(Crud::PAGE_INDEX, 'Short lines the player\'s Personal Assistant says in a pop-up after a week advance, to point them at a feature. Each player sees each tip once, and at most one tip per app session. Changes reach the app at its next launch.');
+            ->setHelp(Crud::PAGE_INDEX, 'Short lines the player\'s Personal Assistant says in a pop-up. After-advance tips point players at a feature: each player sees each one once, at most one per app session. Screen tips (When a screen opens) explain a screen each time it is opened, until the player presses DON\'T SHOW AGAIN. Changes reach the app at its next launch.');
     }
 
     public function configureActions(Actions $actions): Actions
@@ -66,7 +67,13 @@ class FeatureTipCrudController extends AbstractCrudController
             ->setChoices(FeatureTipTrigger::cases())
             ->setFormTypeOption('choice_label', static fn (FeatureTipTrigger $t) => $t->label())
             ->formatValue(static fn ($v) => $v instanceof FeatureTipTrigger ? $v->label() : $v)
-            ->setHelp('Checked on the device after each week advance, from the save\'s own data.');
+            ->setHelp('Checked on the device after each week advance, from the save\'s own data. "When a screen opens" is different: the tip pops up on the screen picked below, once per app session, until the player presses DON\'T SHOW AGAIN (remembered on their account, across saves).');
+        yield ChoiceField::new('screen', 'Screen')
+            ->setChoices(FeatureTipScreen::cases())
+            ->setFormTypeOption('choice_label', static fn (FeatureTipScreen $s) => $s->label())
+            ->formatValue(static fn ($v) => $v instanceof FeatureTipScreen ? $v->label() : ($v ?? ''))
+            ->setRequired(false)
+            ->setHelp('Only for "When a screen opens". If several active tips share a screen, the highest priority shows first; the next one shows after the player dismisses it for good. Week, country and tier filters and "Only if not used yet" are ignored for screen tips (they can open outside a save).');
         yield IntegerField::new('priority')
             ->setHelp('1 to 100. When several tips fit at once, the highest is shown.');
         yield BooleanField::new('isActive', 'Active');

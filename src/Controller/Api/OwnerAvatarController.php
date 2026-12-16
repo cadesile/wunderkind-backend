@@ -111,7 +111,36 @@ class OwnerAvatarController extends AbstractController
         return $this->json($this->serialize($user));
     }
 
-    /** @return array{name: ?string, nationality: ?string, gender: ?string, dob: ?string, avatar: ?array, defaultCurrency: ?string} */
+    /**
+     * POST /api/owner-avatar/tips — the owner pressed DON'T SHOW AGAIN on a PA screen tip
+     * (Courtney, 2026-12-16), or a debug tool undid it. Body {slug, dismissed?: bool = true}.
+     * Stored on the account so it holds across saves and devices. Idempotent. Any slug of the
+     * right shape is accepted (the tip may since have been deleted in admin; harmless).
+     */
+    #[Route('/tips', name: 'api_owner_avatar_tips', methods: ['POST'])]
+    #[IsGranted('ROLE_CLUB')]
+    public function tips(Request $request, EntityManagerInterface $em): JsonResponse
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        try {
+            $body = $request->toArray();
+        } catch (\Throwable) {
+            $body = [];
+        }
+        $slug = is_string($body['slug'] ?? null) ? trim($body['slug']) : '';
+        if ($slug === '' || strlen($slug) > 60 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
+            return $this->json(['error' => 'invalid_slug', 'message' => 'slug must be a tip slug, e.g. tournament-cards-intro.'], 422);
+        }
+        $dismissed = array_key_exists('dismissed', $body) ? (bool) $body['dismissed'] : true;
+        if ($user->setTipDismissed($slug, $dismissed)) {
+            $em->flush();
+        }
+
+        return $this->json(['dismissedTips' => $user->getDismissedTips()]);
+    }
+
+    /** @return array{name: ?string, nationality: ?string, gender: ?string, dob: ?string, avatar: ?array, defaultCurrency: ?string, dismissedTips: list<string>} */
     private function serialize(User $user): array
     {
         return [
@@ -122,6 +151,8 @@ class OwnerAvatarController extends AbstractController
             'avatar'      => $user->getAppearance(),
             // The hub's display currency (2026-12-01); null = GBP.
             'defaultCurrency' => $user->getDefaultCurrency(),
+            // PA screen tips this owner turned off with DON'T SHOW AGAIN (2026-12-16).
+            'dismissedTips' => $user->getDismissedTips(),
         ];
     }
 
