@@ -887,6 +887,36 @@ class CompetitionControllerTest extends WebTestCase
         $this->assertSame(75_000, $this->responseJson()['club']['balance']);
     }
 
+    public function testMyEntryReturnsOnlyTheViewersOwnXi(): void
+    {
+        $template = $this->createTemplate(capacity: 4);
+        $instance = $this->createOpenInstance($template);
+        $alpha    = $this->createClub('Alpha FC');
+        $bravo    = $this->createClub('Bravo FC');
+
+        $this->login($alpha);
+        $payload = $this->validSnapshotPayload((string) $alpha->getId(), $alpha->getName());
+        $payload['players'][0]['name'] = 'Ada Keeper';
+        $payload['players'][0]['position'] = 'GK';
+        $this->authenticatedRequest('POST', "/api/competitions/{$instance->getId()}/register", json_encode($payload));
+        $this->assertResponseStatusCodeSame(201);
+
+        $this->authenticatedRequest('GET', "/api/competitions/{$instance->getId()}/entry");
+        $this->assertResponseStatusCodeSame(200);
+        $body = $this->responseJson();
+        $this->assertSame('registered', $body['status']);
+        $this->assertCount(11, $body['players']);
+        $this->assertSame(['id' => 'player-0', 'name' => 'Ada Keeper', 'position' => 'GK'], $body['players'][0]);
+        // Display fields only: no ratings leave the server.
+        $this->assertArrayNotHasKey('currentAbility', $body['players'][1]);
+
+        // Another club with no entry gets 404, never Alpha's squad.
+        $this->login($bravo);
+        $this->authenticatedRequest('GET', "/api/competitions/{$instance->getId()}/entry");
+        $this->assertResponseStatusCodeSame(404);
+        $this->assertSame('not_registered', $this->responseJson()['error']);
+    }
+
     public function testWithdrawRejectedWhenCompetitionAlreadyLocked(): void
     {
         $template = $this->createTemplate(capacity: 4);

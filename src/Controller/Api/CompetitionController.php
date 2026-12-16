@@ -13,6 +13,7 @@ use App\Enum\Competition\CompetitionRoundStatus;
 use App\Exception\ClubIdRequiredException;
 use App\Repository\Competition\ActiveCompetitionRepository;
 use App\Repository\Competition\CompetitionEntrantRepository;
+use App\Repository\Competition\CompetitionEntrantSquadRepository;
 use App\Repository\Competition\CompetitionRoundRepository;
 use App\Repository\Competition\CompetitionTemplateRepository;
 use App\Service\ClubResolver;
@@ -54,6 +55,7 @@ class CompetitionController extends AbstractController
         private readonly CompetitionResponseBuilder $responseBuilder,
         private readonly CompetitionResponseCacheService $responseCache,
         private readonly HallOfFameService $hallOfFame,
+        private readonly CompetitionEntrantSquadRepository $squadRepository,
     ) {}
 
     #[Route('', name: 'api_competitions_list', methods: ['GET'])]
@@ -418,6 +420,64 @@ class CompetitionController extends AbstractController
             // than queueing — but stated rather than implied, since this is how a client
             // confirms a FAILED entry actually recovered.
             'entrant'         => $this->responseBuilder->serializeEntrantPreview($entrant),
+        ]);
+    }
+
+    /**
+     * MY ENTRY (game hub redesign, Courtney 2026-12-15): the XI the viewer's own club sent
+     * with its entry, so the owner can see their registration per cup from the hub.
+     *
+     * Only ever the caller's own entrant (X-Club-Id must be one of the user's clubs), and only
+     * the display fields of each player: no ratings, no engine tuning, no staff. This is the
+     * one client read of competition_entrant_squad, and it is bounded to a single row, so the
+     * split that keeps squads off the bracket read path is untouched.
+     */
+    #[Route('/{id}/entry', name: 'api_competitions_my_entry', methods: ['GET'])]
+    #[IsGranted('ROLE_CLUB')]
+    public function myEntry(string $id, Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+        $club = $this->resolveClubForWrite($user, $request);
+        if ($club instanceof JsonResponse) {
+            return $club;
+        }
+
+        if (!Uuid::isValid($id)) {
+            return $this->json(['error' => 'not_found'], Response::HTTP_NOT_FOUND);
+        }
+
+        $activeCompetition = $this->activeCompetitionRepository->find($id);
+        if ($activeCompetition === null) {
+            return $this->json(['error' => 'not_found'], Response::HTTP_NOT_FOUND);
+        }
+
+        $entrant = $this->entrantRepository->findByCompetitionAndClub($activeCompetition, $club);
+        if ($entrant === null || $entrant->getStatus() === CompetitionEntrantStatus::WITHDRAWN) {
+            return $this->json(['error' => 'not_registered'], Response::HTTP_NOT_FOUND);
+        }
+
+        $squad   = $this->squadRepository->findForEntrant($entrant);
+        $players = [];
+        foreach ($squad?->getPlayersJson() ?? [] as $p) {
+            if (!is_array($p)) {
+                continue;
+            }
+            $players[] = [
+                'id'       => isset($p['id']) ? (string) $p['id'] : null,
+                'name'     => is_string($p['name'] ?? null) ? $p['name'] : null,
+                'position' => is_string($p['position'] ?? null) ? $p['position'] : null,
+            ];
+        }
+
+        return $this->json([
+            'instanceId'   => (string) $activeCompetition->getId(),
+            'entrantId'    => (string) $entrant->getId(),
+            'status'       => $entrant->getStatus()->value,
+            'formation'    => $entrant->getSnapshotFormation(),
+            'playingStyle' => $entrant->getSnapshotPlayingStyle(),
+            'registeredAt' => $entrant->getRegisteredAt()->format(DATE_ATOM),
+            'players'      => $players,
         ]);
     }
 
