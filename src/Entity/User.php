@@ -80,6 +80,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 3, nullable: true)]
     private ?string $defaultCurrency = null;
 
+    /**
+     * Slugs of the PA screen tips this owner pressed DON'T SHOW AGAIN on (Courtney, 2026-12-16),
+     * e.g. the tournament cards tip. On the account, not the save, so it holds for every club and
+     * device. Written by POST /api/owner-avatar/tips, read back in the owner-avatar response.
+     * Null = none. @var list<string>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $dismissedTips = null;
+
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $isVerified = false;
 
@@ -241,6 +250,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $code = $code === null ? null : strtoupper(trim($code));
         $this->defaultCurrency = $code === '' ? null : $code;
+    }
+
+    /** @return list<string> */
+    public function getDismissedTips(): array { return $this->dismissedTips ?? []; }
+
+    /** Adds or removes one tip slug. Returns whether anything changed. */
+    public function setTipDismissed(string $slug, bool $dismissed): bool
+    {
+        $list = $this->getDismissedTips();
+        $has = in_array($slug, $list, true);
+        if ($dismissed === $has) {
+            return false;
+        }
+        $list = $dismissed ? [...$list, $slug] : array_values(array_filter($list, static fn (string $s) => $s !== $slug));
+        $this->dismissedTips = $list === [] ? null : $list;
+        return true;
     }
 
     public function isVerified(): bool { return $this->isVerified; }

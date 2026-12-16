@@ -165,3 +165,22 @@ is JSON now regardless of `Accept`; see "Error responses" in
 if your app currently sends one there, it's now silently ignored (harmless,
 not an error). Owner identity is set exactly once per account via this new
 endpoint instead, independent of which/how many clubs that account creates.
+
+
+## PA screen tips: DON'T SHOW AGAIN (2026-12-16)
+
+Both responses carry `dismissedTips: string[]`: the slugs of the PA screen tips (feature tips with
+trigger `screen_open`, admin Comms › Feature tips) this owner turned off with DON'T SHOW AGAIN. It is
+on the account, so it holds across every save and device.
+
+```
+POST /api/owner-avatar/tips
+{ "slug": "tournament-cards-intro", "dismissed": true }
+```
+`dismissed` defaults to `true`; `false` undoes it (the app's CHECKS tools use that). Idempotent.
+Returns `200 {"dismissedTips": [...]}`; a slug that is not lowercase letters, digits and single
+hyphens (max 60) is `422 invalid_slug`.
+
+Screen tips are served in `GET /api/game-config` `featureTips` like the others, with `trigger:
+"screen_open"` and `screen` (e.g. `"tournament_cards"`, the hub CARDS tab). `screen` is null for
+every other trigger. An app that does not know a trigger or screen never shows the tip.
