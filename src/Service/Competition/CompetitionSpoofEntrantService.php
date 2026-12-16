@@ -5,6 +5,8 @@ namespace App\Service\Competition;
 use App\Entity\Club;
 use App\Entity\Competition\ActiveCompetition;
 use App\Entity\Competition\CompetitionEntrant;
+use App\Entity\TournamentCard\OwnerTournamentCard;
+use App\Entity\TournamentCard\TournamentCardDefinition;
 use App\Entity\User;
 use App\Enum\Appearance\AppearanceRole;
 use App\Enum\Competition\ActiveCompetitionStatus;
@@ -13,6 +15,7 @@ use App\Enum\RecruitmentSource;
 use App\Exception\SpoofSnapshotValidationException;
 use App\Repository\Competition\CompetitionEntrantRepository;
 use App\Repository\Competition\CompetitionEntrantSquadRepository;
+use App\Repository\TournamentCard\TournamentCardDefinitionRepository;
 use App\Service\Appearance\AppearanceGeneratorService;
 use App\Service\ClubInitializationService;
 use App\Service\NameGeneratorService;
@@ -64,7 +67,84 @@ class CompetitionSpoofEntrantService
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly SnapshotValidator $snapshotValidator,
         private readonly AppearanceGeneratorService $appearanceGenerator = new AppearanceGeneratorService(),
+        private readonly ?TournamentCardDefinitionRepository $cardDefinitionRepository = null,
     ) {}
+
+    /**
+     * Tournament cards for a spoof entry (Courtney, 2026-12-16): so a real club registering into a
+     * spoof-filled cup meets cards on the other side (boosts, counters, verdicts), every spoof
+     * account is granted between one card and the cup's card limit, each a different effect at a
+     * random band, and plays them all into its entry. A cup with a limit of 0 gets none.
+     *
+     * @return list<string> Owner card ids, ready to pass to register().
+     */
+    private function grantSpoofCards(ActiveCompetition $activeCompetition, User $owner): array
+    {
+        if ($this->cardDefinitionRepository === null) {
+            return [];
+        }
+        $limit = $activeCompetition->getTemplate()->getCardLimit();
+        if ($limit <= 0) {
+            return [];
+        }
+        $defs = self::pickSpoofCardDefinitions(
+            $this->cardDefinitionRepository->findBy(['active' => true]),
+            $limit,
+            static fn (int $min, int $max): int => random_int($min, $max),
+        );
+        if ($defs === []) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($defs as $def) {
+            $card = new OwnerTournamentCard($owner, $def);
+            $this->em->persist($card);
+            $ids[] = $card->getId()->toRfc4122();
+        }
+        // register() enters the cards over the raw connection, so the rows must exist first.
+        $this->em->flush();
+
+        return $ids;
+    }
+
+    /**
+     * Picks a spoof entry's cards: 1..$limit of them, one per effect (registration refuses two of
+     * the same effect), each at a random band among that effect's active definitions.
+     *
+     * @param TournamentCardDefinition[] $definitions
+     * @param callable(int, int): int    $rand Inclusive random int, injectable for tests.
+     * @return list<TournamentCardDefinition>
+     */
+    public static function pickSpoofCardDefinitions(array $definitions, int $limit, callable $rand): array
+    {
+        $byEffect = [];
+        foreach ($definitions as $def) {
+            if (!$def->isActive()) {
+                continue;
+            }
+            $byEffect[$def->getEffectType()->value][] = $def;
+        }
+        if ($limit <= 0 || $byEffect === []) {
+            return [];
+        }
+
+        $effects = array_keys($byEffect);
+        // Fisher-Yates with the injected source, so a test can pin the outcome.
+        for ($i = count($effects) - 1; $i > 0; $i--) {
+            $j = $rand(0, $i);
+            [$effects[$i], $effects[$j]] = [$effects[$j], $effects[$i]];
+        }
+
+        $count = $rand(1, min($limit, count($effects)));
+        $out   = [];
+        foreach (array_slice($effects, 0, $count) as $effect) {
+            $options = $byEffect[$effect];
+            $out[]   = $options[$rand(0, count($options) - 1)];
+        }
+
+        return $out;
+    }
 
     /**
      * Fills an ActiveCompetition to capacity with spoof entrants in one call — for
@@ -247,7 +327,8 @@ class CompetitionSpoofEntrantService
             ? array_map(fn (array $m) => $this->renameStaffMember($m), array_values(array_filter($staff, 'is_array')))
             : array_values($staff);
 
-        $result = $this->registrationService->register($activeCompetition, $spoofClub, $finalSnapshot);
+        $cardIds = $this->grantSpoofCards($activeCompetition, $spoofClub->getUser());
+        $result  = $this->registrationService->register($activeCompetition, $spoofClub, $finalSnapshot, $cardIds);
 
         return $result['entrant'];
     }
@@ -315,7 +396,8 @@ class CompetitionSpoofEntrantService
 
             $snapshot = $this->buildSpoofSnapshot($baseSnapshot, $spoofClub);
 
-            $result    = $this->registrationService->register($activeCompetition, $spoofClub, $snapshot);
+            $cardIds   = $this->grantSpoofCards($activeCompetition, $spoofClub->getUser());
+            $result    = $this->registrationService->register($activeCompetition, $spoofClub, $snapshot, $cardIds);
             $created[] = $result['entrant'];
         }
 
