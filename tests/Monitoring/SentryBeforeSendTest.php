@@ -6,6 +6,7 @@ namespace App\Tests\Monitoring;
 
 use App\Monitoring\SentryBeforeSend;
 use Doctrine\DBAL\Driver\Exception as DriverException;
+use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\Exception\ConnectionLost;
 use PHPUnit\Framework\TestCase;
 use Sentry\Event;
@@ -28,5 +29,30 @@ final class SentryBeforeSendTest extends TestCase
         $event = Event::createEvent();
 
         self::assertSame($event, (new SentryBeforeSend())($event, $hint));
+    }
+
+    /** WUNDERKIND-BACKEND-W/-X: Postgres unreachable during a deploy, seen from a messenger worker. */
+    public function testAMessengerWorkerThatCannotReachTheDatabaseIsDropped(): void
+    {
+        $refused = new ConnectionException($this->createStub(DriverException::class), null);
+        $event = Event::createEvent();
+        $event->setTag('console.command', 'messenger:consume');
+
+        self::assertNull((new SentryBeforeSend())($event, EventHint::fromArray(['exception' => $refused])));
+    }
+
+    public function testAnyOtherCommandThatCannotReachTheDatabaseStillReports(): void
+    {
+        $refused = new ConnectionException($this->createStub(DriverException::class), null);
+        $event = Event::createEvent();
+        $event->setTag('console.command', 'app:some-cron');
+        $argv = $_SERVER['argv'] ?? null;
+        $_SERVER['argv'] = ['bin/console', 'app:some-cron'];
+
+        try {
+            self::assertSame($event, (new SentryBeforeSend())($event, EventHint::fromArray(['exception' => $refused])));
+        } finally {
+            $_SERVER['argv'] = $argv;
+        }
     }
 }
