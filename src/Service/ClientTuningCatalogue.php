@@ -41,6 +41,7 @@ final class ClientTuningCatalogue
         'npc-clubs'           => 'NPC Clubs',
         'staff-retirement'    => 'Staff Retirement',
         'pa-memos'            => 'Personal Assistant Memos',
+        'new-players'         => 'New Players',
     ];
 
     public const KEYS = [
@@ -114,6 +115,7 @@ final class ClientTuningCatalogue
         'staffSeverancePercent' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 50, 'label' => 'STAFF SEVERANCE PERCENT', 'help' => '% of remaining contract value paid as severance on early release.'],
         'staffBuyoutCompensationPercent' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 100, 'label' => 'STAFF BUYOUT COMPENSATION PERCENT', 'help' => '% of remaining contract value paid to an NPC club as compensation when their staff is poached (Office > Hire).'],
         'npcStaffDefaultContractWeeks' => ['group' => 'transfers-contracts', 'type' => 'int', 'default' => 104, 'label' => 'NPC STAFF DEFAULT CONTRACT WEEKS', 'help' => 'Default contract length (weeks) synthesized for NPC pyramid staff, since the backend worldpack doesn\'t send salary/contract data for them yet.'],
+        'quickStartEnabled' => ['group' => 'new-players', 'type' => 'bool', 'default' => false, 'label' => 'QUICK START ENABLED', 'help' => 'Shows QUICK START on the first setup screen for a brand-new player (Courtney, 2026-12-13): a random owner, no bonus question, a random club in the phone\'s country (else England) with a Mid squad and the minimum FUND, built behind a reveal, straight to the dashboard. The full setup stays for every later new game. Off until ticked.'],
         'clubSaleMinSeasons' => ['group' => 'economy', 'type' => 'int', 'default' => 0, 'label' => 'CLUB SALE MIN SEASONS', 'help' => 'Completed seasons a club must have before its owner may sell it (Office > Club and the hub LOCATIONS card show SELL CLUB only from then). 0 = any club can be sold.'],
         'clubSaleValueDecreasePercent' => ['group' => 'economy', 'type' => 'int', 'default' => 30, 'label' => 'CLUB SALE VALUE DECREASE PERCENT', 'help' => 'Taken off the club value when an owner sells their club, so a rushed sale is no easy profit (Courtney, 2026-12-01). The plot (land) value is never decreased: price = land + (club value - land) x (100 - this)%, never below the land. Clubs at or above CLUB SALE FULL VALUE REPUTATION are paid the full club value. 0 = no decrease.'],
         'clubSaleFullValueReputation' => ['group' => 'economy', 'type' => 'choice', 'options' => ['local', 'regional', 'national', 'elite'], 'default' => 'elite', 'label' => 'CLUB SALE FULL VALUE REPUTATION', 'help' => 'Club reputation tier from which a sold club is paid its full value, with no CLUB SALE VALUE DECREASE PERCENT (local, regional, national or elite; club reputation 15+ is regional, 40+ national, 75+ elite).'],
