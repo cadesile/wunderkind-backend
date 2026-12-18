@@ -4509,6 +4509,27 @@ button:focus-visible,
     .lg-sub { font-size: 14px; }
 }
 
+/* ── Privacy policy lists (shared by the #privacy modal and /privacy) ── */
+.privacy-body ul { margin: 0 0 10px 18px; }
+.privacy-body li {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 4px;
+}
+.privacy-body strong { color: var(--text); }
+.privacy-body a { color: var(--gold); }
+.privacy-updated { margin-top: 20px; }
+
+/* ── Standalone legal pages: /privacy and /support ───────────────────── */
+.legal-section { padding: 140px 0 96px; }
+.legal-section .privacy-body { overflow: visible; padding: 0; margin-top: 28px; }
+.legal-section .privacy-body h3 { font-size: 10px; margin-top: 32px; }
+.legal-section .privacy-body p,
+.legal-section .privacy-body li { font-size: 20px; }
+.support-faq { margin-top: 28px; }
+
 /* ════════════════════════════════════════════════════════════════════════════
    2026-12-18 refresh (thread "Refresh the website landing page")
    Owner's loop, Cups, Tournament Cards, Under the bonnet tabs, FAQ, and the

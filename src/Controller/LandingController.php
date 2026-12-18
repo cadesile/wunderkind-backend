@@ -124,6 +124,24 @@ class LandingController extends AbstractController
     }
 
     /**
+     * The privacy policy as its own page. App Store Connect and Google Play need a
+     * policy URL that opens straight onto the policy; the home page #privacy modal
+     * shows the same text (both include _privacy_policy_content).
+     */
+    #[Route('/privacy', name: 'landing_privacy', methods: ['GET'])]
+    public function privacy(): Response
+    {
+        return $this->render('landing/privacy.html.twig');
+    }
+
+    /** The store listings' support URL: contact details and common questions. */
+    #[Route('/support', name: 'landing_support', methods: ['GET'])]
+    public function support(): Response
+    {
+        return $this->render('landing/support.html.twig');
+    }
+
+    /**
      * The Cups section's prize ladder and counts. The ladder is drawn for a real cup (the
      * first open one, else the first live one) when one with a prize exists, otherwise for
      * an 8-club £2m example, which the template then labels as an example.
