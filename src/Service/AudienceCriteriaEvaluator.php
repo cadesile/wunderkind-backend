@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\AudienceGroup;
 use App\Entity\Club;
 use App\Enum\AudienceCriteriaType;
+use App\Service\AppVersion;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -33,6 +34,9 @@ class AudienceCriteriaEvaluator
         'minWeek',
         'maxWeek',
         'setupCompleted',
+        'appVersion',
+        'minAppVersion',
+        'maxAppVersion',
     ];
 
     /**
@@ -128,6 +132,19 @@ class AudienceCriteriaEvaluator
                     array_map('intval', $this->toList($value)),
                     true,
                 ),
+
+            // App release of the club's owner (User::$lastAppVersion, reported from 1.3.2).
+            // No version means a release before 1.3.2: "none" in an appVersion list matches it,
+            // and maxAppVersion counts it as older than anything; minAppVersion never matches it.
+            'appVersion' => in_array(
+                $club->getUser()->getLastAppVersion() ?? 'none',
+                array_map('strval', $this->toList($value)),
+                true,
+            ),
+            'minAppVersion' => $club->getUser()->getLastAppVersion() !== null
+                && AppVersion::compare($club->getUser()->getLastAppVersion(), (string) $value) >= 0,
+            'maxAppVersion' => $club->getUser()->getLastAppVersion() === null
+                || AppVersion::compare($club->getUser()->getLastAppVersion(), (string) $value) <= 0,
 
             default => false,
         };

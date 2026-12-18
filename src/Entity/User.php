@@ -12,6 +12,7 @@ use Symfony\Component\Uid\UuidV7;
 #[ORM\Entity]
 #[ORM\Table(name: '`user`')]
 #[ORM\Index(name: 'idx_user_created_at', columns: ['created_at'])]
+#[ORM\Index(name: 'idx_user_last_app_version', columns: ['last_app_version'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     public const ROLE_CLUB = 'ROLE_CLUB';
@@ -102,6 +103,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
     private ?\DateTimeImmutable $lastLoginAt = null;
+
+    /**
+     * The app store release this account last called the API from ("1.3.2"), from the
+     * `X-App-Version` header, with its platform (ios/android) and when it was last seen.
+     * Written by AppVersionRecorderSubscriber; null until the account uses a release that
+     * sends the header (1.3.2 onwards), so null means "an older release".
+     * Used to target admin notices by release (AppVersionNotifyController).
+     */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $lastAppVersion = null;
+
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $lastAppPlatform = null;
+
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
+    private ?\DateTimeImmutable $lastAppVersionAt = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -254,6 +271,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getLastLoginAt(): ?\DateTimeImmutable { return $this->lastLoginAt; }
     public function setLastLoginAt(?\DateTimeImmutable $lastLoginAt): void { $this->lastLoginAt = $lastLoginAt; }
+
+    public function getLastAppVersion(): ?string { return $this->lastAppVersion; }
+    public function setLastAppVersion(?string $v): void { $this->lastAppVersion = $v; }
+    public function getLastAppPlatform(): ?string { return $this->lastAppPlatform; }
+    public function setLastAppPlatform(?string $v): void { $this->lastAppPlatform = $v; }
+    public function getLastAppVersionAt(): ?\DateTimeImmutable { return $this->lastAppVersionAt; }
+    public function setLastAppVersionAt(?\DateTimeImmutable $v): void { $this->lastAppVersionAt = $v; }
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 }

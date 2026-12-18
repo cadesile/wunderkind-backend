@@ -146,6 +146,8 @@ framework:
             'App\Message\SendPushNotificationMessage': async
             'App\Message\ResolveAdminMessageAudienceForPushMessage': async
             'App\Message\ResolveNewCompetitionAudienceForPushMessage': async
+            # Bulk admin notices by app release — see AppVersionNotifyController. One per account.
+            'App\Message\Notice\NotifyUserMessage': async
             # Admin-triggered World Pack Cache regeneration — see WorldPackGenerationOrchestrator.
             # Own transport (`worldpack`, not `async`) — see the transport comment above.
             'App\Message\WorldPack\WarmWorldPackTierMessage': worldpack

@@ -3139,6 +3139,24 @@ class GameConfig
     public function getMinClientApiVersion(): int { return $this->minClientApiVersion; }
     public function setMinClientApiVersion(int $v): static { $this->minClientApiVersion = max(0, min(1000, $v)); return $this; }
 
+    /**
+     * The oldest app store release ("1.3.2") allowed to use the API. Every release from 1.3.2
+     * sends `X-App-Version`; a request with an older version, or with none (1.3.1 and before),
+     * gets the same 426 `update_required` as the API contract gate, which every release since
+     * go-live shows as the UPDATE REQUIRED screen. Null/empty = off. Only raise it once that
+     * release is live in both stores, or nobody can play.
+     */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $minAppVersion = null;
+
+    public function getMinAppVersion(): ?string { return $this->minAppVersion; }
+    public function setMinAppVersion(?string $v): static
+    {
+        $v = trim((string) $v);
+        $this->minAppVersion = \App\Service\AppVersion::normalise($v);
+        return $this;
+    }
+
     // ── Developer / Debug ─────────────────────────────────────────────────
 
     /** When true, the in-app debug log panel is visible to users. Default: false */

@@ -226,6 +226,7 @@ class AudienceCriteriaEvaluatorTest extends TestCase
         $club->setCountry('EN');
         $club->setTutorialCompletedAt(new \DateTimeImmutable());
         $club->setCurrentLeague($this->league(8));
+        $club->getUser()->setLastAppVersion('1.3.2');
 
         $satisfied = [
             'minReputation'     => 1,
@@ -235,6 +236,9 @@ class AudienceCriteriaEvaluatorTest extends TestCase
             'minWeek'           => 1,
             'maxWeek'           => 100,
             'setupCompleted'    => true,
+            'appVersion'        => '1.3.2',
+            'minAppVersion'     => '1.3.0',
+            'maxAppVersion'     => '1.3.2',
         ];
 
         $this->assertSame(
@@ -254,5 +258,22 @@ class AudienceCriteriaEvaluatorTest extends TestCase
     private function league(int $tier): League
     {
         return new League('EN', $tier, sprintf('Tier %d', $tier));
+    }
+
+    public function testAppVersionCriteria(): void
+    {
+        $club = $this->club();
+
+        // Not reported (before 1.3.2).
+        $this->assertTrue($this->evaluator->matches($this->group(['appVersion' => ['none', '1.3.1']]), $club));
+        $this->assertTrue($this->evaluator->matches($this->group(['maxAppVersion' => '1.3.1']), $club));
+        $this->assertFalse($this->evaluator->matches($this->group(['minAppVersion' => '1.3.2']), $club));
+
+        $club->getUser()->setLastAppVersion('1.3.2');
+        $this->assertTrue($this->evaluator->matches($this->group(['appVersion' => '1.3.2']), $club));
+        $this->assertFalse($this->evaluator->matches($this->group(['appVersion' => ['none', '1.3.1']]), $club));
+        $this->assertTrue($this->evaluator->matches($this->group(['minAppVersion' => '1.3.2']), $club));
+        $this->assertFalse($this->evaluator->matches($this->group(['maxAppVersion' => '1.3.1']), $club));
+        $this->assertTrue($this->evaluator->matches($this->group(['maxAppVersion' => '1.3.10']), $club));
     }
 }
