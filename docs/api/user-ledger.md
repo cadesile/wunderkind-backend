@@ -279,3 +279,13 @@ Three consequences for a client:
 
 A reversal never edits the entry it corrects: it is a new, opposing row. Both remain
 visible in history.
+
+## `GET /api/account/rich-list-rank` (2026-12-18)
+
+Where the signed-in owner stands on the homepage Rich List (ranked on dividends drawn, owners holding a non-spoof club, ties on latest balance). Used by the game hub's PA guide. Private, never cached.
+
+```json
+{ "rank": 4, "total": 37, "dividendsPence": 1250000, "abovePence": 1900000, "lastPence": 1200 }
+```
+
+`rank` is null when the owner is not on the board (no dividend drawn yet, or no club). `abovePence` is the dividends of the owner one place higher (null at rank 1). `lastPence` is the lowest figure on the board (null when the board is empty).
