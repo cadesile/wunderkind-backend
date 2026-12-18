@@ -39,10 +39,10 @@ use App\Service\TournamentCard\CardModifiers;
  * Cup knockout resolution: every Competition fixture in this codebase is a single-elimination
  * bracket match, which can never end level — a 90-minute draw triggers a real extra-time
  * simulation (30 more minutes, same dominance ratio, genuine additional goal events), and
- * only falls to a penalty shootout if still level after that. The shootout winner is decided
- * by a literal coin flip (not a per-kick model) with a fabricated but plausible scoreline
- * for display — see resolve()'s inline comments and MatchEngineResult's wentToExtraTime/
- * wentToPenalties/penaltyHomeScore/penaltyAwayScore fields.
+ * only falls to a penalty shootout if still level after that. Since match report v2
+ * (2026-12-18) the shootout is taken kick by kick (PenaltyShootout), after bookings so a player
+ * sent off cannot take one, and the score is counted from the kicks. Every result also carries
+ * a public `report` (MatchReportBuilder: structured events, team stats, kicks, star player).
  */
 class DeterministicEngine implements MatchEngineInterface
 {
@@ -143,6 +143,12 @@ class DeterministicEngine implements MatchEngineInterface
             [$etHomeGoalEvents, $etHomeGoalAudit] = $this->distributeGoalsAndAssists($rng, $home, 'home', $etHomeGoals, $this->rollExtraTimeGoalMinute(...));
             [$etAwayGoalEvents, $etAwayGoalAudit] = $this->distributeGoalsAndAssists($rng, $away, 'away', $etAwayGoals, $this->rollExtraTimeGoalMinute(...));
 
+            // Tagged so the report and the commentary never mistake a 92' extra-time goal for
+            // regulation stoppage time (match report v2).
+            $tagEt = static fn (array $e): array => $e + ['period' => 'extra_time'];
+            $etHomeGoalEvents = array_map($tagEt, $etHomeGoalEvents);
+            $etAwayGoalEvents = array_map($tagEt, $etAwayGoalEvents);
+
             $homeGoalEvents = array_merge($homeGoalEvents, $etHomeGoalEvents);
             $awayGoalEvents = array_merge($awayGoalEvents, $etAwayGoalEvents);
 
@@ -160,24 +166,9 @@ class DeterministicEngine implements MatchEngineInterface
                 'awayGoalEvents'     => $etAwayGoalAudit['events'],
             ];
 
-            if ($homeGoals === $awayGoals) {
-                $wentToPenalties = true;
-
-                $homeWinsShootout = $rng->chance(0.5 + $cards->shootoutHomeEdge);
-                $winnerPens       = 5;
-                $loserPens        = 5 - $rng->pick([1, 2, 3]);
-                $penaltyHomeScore = $homeWinsShootout ? $winnerPens : $loserPens;
-                $penaltyAwayScore = $homeWinsShootout ? $loserPens : $winnerPens;
-
-                $penaltyShootoutAudit = [
-                    'triggered'        => true,
-                    'homeWinsShootout' => $homeWinsShootout,
-                    'winnerPens'       => $winnerPens,
-                    'loserPens'        => $loserPens,
-                    'penaltyHomeScore' => $penaltyHomeScore,
-                    'penaltyAwayScore' => $penaltyAwayScore,
-                ];
-            }
+            // Still level: a shoot-out, taken kick by kick further down, once bookings are known
+            // (a player sent off cannot take a penalty).
+            $wentToPenalties = $homeGoals === $awayGoals;
         }
 
         $homeGoalStats = $this->tallyGoalStats($homeGoalEvents);
@@ -187,10 +178,42 @@ class DeterministicEngine implements MatchEngineInterface
         [$awayCardEvents, $awayCardStats, $awayCardAudit] = $this->distributeCards($rng, $away, 'away', $config, $awayGoals - $homeGoals, $cards->awayBookingFactor);
 
         $eventLog = array_merge($homeGoalEvents, $awayGoalEvents, $homeCardEvents, $awayCardEvents);
-        usort($eventLog, static fn (array $a, array $b) => $a['minute'] <=> $b['minute']);
+        usort($eventLog, static fn (array $a, array $b) => MatchReportBuilder::orderKey($a) <=> MatchReportBuilder::orderKey($b));
+
+        // Kick-by-kick shoot-out (match report v2): replaces the coin flip and the made-up score.
+        $shootout = null;
+        if ($wentToPenalties) {
+            $sentOff = array_values(array_map(
+                static fn (array $e) => (string) $e['player'],
+                array_filter($eventLog, static fn (array $e) => $e['type'] === 'red_card'),
+            ));
+            $shootout         = PenaltyShootout::take($rng, $this->playersOf($home), $this->playersOf($away), $sentOff, $cards->shootoutHomeEdge);
+            $penaltyHomeScore = $shootout['home'];
+            $penaltyAwayScore = $shootout['away'];
+
+            $penaltyShootoutAudit = [
+                'triggered'        => true,
+                'model'            => 'kicks',
+                'homeWinsShootout' => $shootout['winner'] === 'home',
+                'kicksTaken'       => count($shootout['kicks']),
+                'edge'             => $cards->shootoutHomeEdge,
+                'penaltyHomeScore' => $penaltyHomeScore,
+                'penaltyAwayScore' => $penaltyAwayScore,
+            ];
+        }
 
         [$homeLineup, $homeRatingsAudit] = $this->calculatePerformance($rng, $home, $homeGoals, $awayGoals, $homeGoalStats, $homeCardStats, $config);
         [$awayLineup, $awayRatingsAudit] = $this->calculatePerformance($rng, $away, $awayGoals, $homeGoals, $awayGoalStats, $awayCardStats, $config);
+
+        // Match report v2: stats come from their own RNG stream, so they move nothing above.
+        $report = MatchReportBuilder::build(
+            $eventLog,
+            $homeLineup,
+            $awayLineup,
+            MatchStatsBuilder::build($matchId, $homeRatio, $homeGoals, $awayGoals, $eventLog, $wentToExtraTime),
+            $shootout,
+            $wentToExtraTime,
+        );
 
         $narrativePayload = $replay ? null : $this->narrativeGenerator->generate(
             $matchId,
@@ -203,6 +226,7 @@ class DeterministicEngine implements MatchEngineInterface
             $wentToPenalties,
             $penaltyHomeScore,
             $penaltyAwayScore,
+            $report,
         );
 
         $computationAudit = [
@@ -300,6 +324,7 @@ class DeterministicEngine implements MatchEngineInterface
             $penaltyHomeScore,
             $penaltyAwayScore,
             $computationAudit,
+            $report,
         );
     }
 

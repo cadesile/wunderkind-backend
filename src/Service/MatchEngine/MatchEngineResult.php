@@ -26,5 +26,7 @@ final class MatchEngineResult
         public readonly ?int $penaltyHomeScore = null,
         public readonly ?int $penaltyAwayScore = null,
         public readonly ?array $computationAudit = null,
+        /** Public match report v2 (MatchReportBuilder): events, stats, shoot-out kicks, star player. */
+        public readonly ?array $report = null,
     ) {}
 }
