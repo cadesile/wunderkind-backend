@@ -50,8 +50,8 @@ class ResolveAdminMessageAudienceForPushMessageHandler
             return 0;
         }
 
-        $title = $adminMessage->getTitle();
-        $body  = strip_tags($adminMessage->getBodyHtml());
+        $title = $adminMessage->resolvePushTitle();
+        $body  = $adminMessage->resolvePushText();
         $data  = ['type' => 'ADMIN_MESSAGE', 'adminMessageId' => (string) $adminMessage->getId()];
 
         foreach (array_chunk($userIds, self::CHUNK_SIZE) as $chunk) {
