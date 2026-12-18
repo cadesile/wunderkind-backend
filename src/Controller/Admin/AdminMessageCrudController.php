@@ -105,6 +105,18 @@ class AdminMessageCrudController extends AbstractCrudController
         yield BooleanField::new('sendAsPush', 'Also send as push')
             ->setHelp('Sends an OS push notification to every matching device, once, in addition to the normal poll delivery — fires the first time this message is saved Active with this checked. Re-saving afterward does not resend it.');
 
+        yield TextField::new('pushTitle', 'Push title')
+            ->hideOnIndex()
+            ->setRequired(false)
+            ->setFormTypeOption('attr', ['maxlength' => 100])
+            ->setHelp('Optional. The headline on the phone notification, e.g. "Build My Club 1.3.2 is here". Blank uses the message title.');
+
+        yield TextField::new('pushText', 'Push text')
+            ->hideOnIndex()
+            ->setRequired(false)
+            ->setFormTypeOption('attr', ['maxlength' => 255])
+            ->setHelp('Optional. The line under the headline, e.g. "Update from Google Play to keep getting new features and fixes." Blank uses the body with formatting removed. Only used when "Also send as push" is ticked.');
+
         yield DateTimeField::new('pushSentAt', 'Push sent at')
             ->setFormat('yyyy-MM-dd HH:mm')
             ->onlyOnDetail()
