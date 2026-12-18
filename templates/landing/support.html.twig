@@ -1,0 +1,58 @@
+{% extends 'landing/base.html.twig' %}
+
+{% block title %}Support — Build My Club{% endblock %}
+{% block description %}Get help with Build My Club: contact us, recover your account, report a bug or delete your account.{% endblock %}
+
+{% block body %}
+{% include 'landing/sections/_nav.html.twig' %}
+
+{# The App Store Connect "Support URL": it must lead to a way to contact us. #}
+<section class="legal-section">
+    <div class="wrap wrap-narrow">
+        <div class="section-label">Help</div>
+        <h1 class="section-title">Support</h1>
+        <p class="section-sub">
+            Stuck, found a bug or have an idea? Build My Club is made by a small independent
+            developer and every message is read.
+        </p>
+
+        <div class="delete-note">
+            <h2 class="delete-note-title">Contact us</h2>
+            <p>
+                Email <a href="mailto:admin@buildmyclub.co.uk?subject=Build%20My%20Club%20support">admin@buildmyclub.co.uk</a>.
+                We usually reply within a few days.
+            </p>
+            <p>
+                To help us fix a problem quickly, tell us your phone model, the app version
+                (shown on the loading screen) and what you were doing when it happened.
+                A screenshot helps too.
+            </p>
+        </div>
+
+        <div class="privacy-body support-faq">
+            <h3>I forgot my password</h3>
+            <p>On the sign-in screen tap <strong>FORGOT YOUR PASSWORD?</strong> and we'll email you a reset code.</p>
+
+            <h3>I played as a guest and lost my game</h3>
+            <p>Guest accounts belong to the device they were created on. If the app was deleted or you changed phone, the guest account can't be recovered. Register with an email address to keep your account across devices.</p>
+
+            <h3>My verification or reset email hasn't arrived</h3>
+            <p>Check your spam or junk folder, then wait a few minutes and try again. If it still doesn't arrive, email us from that address.</p>
+
+            <h3>Do I need an internet connection?</h3>
+            <p>A connection is needed to sign in, to download your world when you start a new game, and for cups, rankings and the shared world. Once your world is downloaded, your season plays offline.</p>
+
+            <h3>Does the game cost anything?</h3>
+            <p>No. There are no in-app purchases and no adverts. Card packs and everything else in the game are earned or bought with in-game owner money, which can't be bought with real money.</p>
+
+            <h3>How do I delete my account?</h3>
+            <p>In the app, open the game hub and tap <strong>DELETE ACCOUNT</strong>. Registered accounts can also delete at <a href="{{ path('landing_delete_account') }}">buildmyclub.co.uk/delete-account</a>. This removes your account and every club you own, and can't be undone.</p>
+
+            <h3>How is my data used?</h3>
+            <p>See our <a href="{{ path('landing_privacy') }}">privacy policy</a>.</p>
+        </div>
+    </div>
+</section>
+
+{% include 'landing/sections/_footer.html.twig' %}
+{% endblock %}
