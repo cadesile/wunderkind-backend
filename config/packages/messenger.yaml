@@ -144,6 +144,13 @@ framework:
             # rip for up to a minute. Each message carries only a pack id and is a no-op once
             # the pack has been rolled, so duplicates and redeliveries are free.
             cardpack: 'doctrine://default?queue_name=cardpack'
+            # AI match commentary (Courtney, 2026-12-18), queued once an ai_assisted or
+            # ai_narrative round has published. Its own transport because one message is one
+            # Claude call per match in the round (tens of seconds each): behind `competition` it
+            # would delay the next draw, and behind `enrichment` an admin sweep would delay the
+            # words players are waiting for. Always-on worker (docker/supervisord.conf) for the
+            # cardpack reason: a player may open the result straight away.
+            matchai: 'doctrine://default?queue_name=matchai'
 
         routing:
             # Admin-triggered leaderboard recalculation, from the list pages'
@@ -193,6 +200,7 @@ framework:
             'App\Message\Club\SellClubMessage': clubsale
             'App\Message\Club\NotifyOwnerAfterSalesMessage': clubsale
             'App\Message\TournamentCard\RollCardPackMessage': cardpack
+            'App\Message\Competition\EnhanceMatchReportsMessage': matchai
 
 when@test:
     framework:
@@ -236,5 +244,8 @@ when@test:
                 # sync://, like registration: a pack roll is the second half of a purchase,
                 # and a test that only saw the envelope would assert against an empty pack.
                 cardpack: 'sync://'
+                # in-memory: tests assert the dispatch; the enhancer is tested directly with a
+                # fake client, never against the real API.
+                matchai: 'in-memory://'
 
                 registration: 'sync://'

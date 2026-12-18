@@ -10,6 +10,8 @@ use App\Repository\Competition\CompetitionRoundRepository;
 use App\Service\Competition\CompetitionResultsService;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use App\Enum\Competition\MatchEngineIdentifier;
+use App\Message\Competition\EnhanceMatchReportsMessage;
 use App\Message\Competition\WarmCompetitionResponseMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -62,5 +64,11 @@ final class ResolveCompetitionRoundMessageHandler
         $this->messageBus->dispatch(new WarmCompetitionResponseMessage(
             (string) $round->getActiveCompetition()->getId(),
         ));
+
+        // AI rounds get their commentary written now that the results have committed. The
+        // result itself never waits on the model; see EnhanceMatchReportsMessage.
+        if (\in_array($round->getMatchEngineIdentifier(), [MatchEngineIdentifier::AI_ASSISTED, MatchEngineIdentifier::AI_NARRATIVE], true)) {
+            $this->messageBus->dispatch(new EnhanceMatchReportsMessage((string) $round->getId()));
+        }
     }
 }

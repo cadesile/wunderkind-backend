@@ -129,8 +129,10 @@ class CompetitionTemplateCrudController extends AbstractCrudController
                 'JSON object keyed by round label -> engine identifier. Labels by capacity: '
                 . '4=[SF,FINAL], 8=[QF,SF,FINAL], 16=[R16,QF,SF,FINAL], 32=[R32,R16,QF,SF,FINAL], '
                 . '64=[R64,R32,R16,QF,SF,FINAL]. A "default" key covers any round not listed. '
-                . 'Engine identifiers: deterministic, ai_assisted, ai_narrative (the latter two are '
-                . 'both served by a stub that falls back to deterministic scoring in Phase 1). '
+                . 'Engine identifiers: deterministic (game commentary), ai_assisted (programmatic + AI: '
+                . 'AI rewrites each commentary line) and ai_narrative (AI-led story: AI also adds its own '
+                . 'play-by-play and a match report, meant for finals). The result is ALWAYS decided by the '
+                . 'same game mechanics; AI only writes the words, a few seconds after the round publishes. '
                 . 'Unset rounds default to deterministic. Example: {"FINAL":"ai_narrative","default":"deterministic"}',
             )
             ->hideOnIndex();

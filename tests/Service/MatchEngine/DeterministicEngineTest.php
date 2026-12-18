@@ -14,6 +14,7 @@ use App\Service\MatchEngine\DeterministicEngine;
 use App\Service\MatchEngine\MatchEngineContext;
 use App\Service\MatchEngine\MatchEngineSide;
 use App\Service\MatchEngine\MatchNarrativeGeneratorService;
+use App\Service\TournamentCard\CardModifiers;
 use PHPUnit\Framework\TestCase;
 
 class DeterministicEngineTest extends TestCase
@@ -408,7 +409,7 @@ class DeterministicEngineTest extends TestCase
         $this->assertTrue($foundExtraTime, 'Expected at least one regulation-time draw across 300 equal-strength seeds.');
     }
 
-    public function testStillLevelAfterExtraTimeGoesToACoinFlipPenaltyShootout(): void
+    public function testStillLevelAfterExtraTimeGoesToAKickByKickPenaltyShootout(): void
     {
         $capturedCalls = [];
         $engine        = $this->makeEngineCapturingNarrativeArgs($capturedCalls);
@@ -434,10 +435,96 @@ class DeterministicEngineTest extends TestCase
                 $this->assertNotSame($result->penaltyHomeScore, $result->penaltyAwayScore, 'A penalty shootout must always produce a decisive tally.');
                 $this->assertSame($call['penaltyHomeScore'], $result->penaltyHomeScore);
                 $this->assertSame($call['penaltyAwayScore'], $result->penaltyAwayScore);
+
+                // Report v2: the shoot-out score is counted from the kicks, never made up.
+                $shootout = $result->report['shootout'];
+                $this->assertNotNull($shootout);
+                $kicks = $shootout['kicks'];
+                $this->assertSame($result->penaltyHomeScore, count(array_filter($kicks, static fn ($k) => $k['side'] === 'home' && $k['scored'])));
+                $this->assertSame($result->penaltyAwayScore, count(array_filter($kicks, static fn ($k) => $k['side'] === 'away' && $k['scored'])));
+                $this->assertGreaterThanOrEqual(6, count($kicks), 'A shoot-out takes at least three kicks each.');
+                foreach ($kicks as $n => $kick) {
+                    $this->assertSame($n % 2 === 0 ? 'home' : 'away', $kick['side'], 'Kicks alternate, home first.');
+                    $this->assertNotNull($kick['taker']);
+                }
             }
         }
 
         $this->assertTrue($foundPenalties, 'Expected at least one shootout across 1000 equal-strength seeds.');
+    }
+
+    public function testReportStatsAgreeWithTheScore(): void
+    {
+        $engine = $this->makeEngine();
+        for ($i = 0; $i < 200; $i++) {
+            $result = $engine->resolve($this->makeSide('Home', 20 + $i % 40), $this->makeSide('Away', 40), MatchEngineContext::forCupTie("stats-$i"));
+            $report = $result->report;
+            $this->assertSame(2, $report['version']);
+            foreach (['home' => $result->homeScore, 'away' => $result->awayScore] as $side => $goals) {
+                $st = $report['stats'][$side];
+                $this->assertGreaterThanOrEqual($goals, $st['shotsOnTarget'], "seed $i $side: every goal is a shot on target");
+                $this->assertLessThanOrEqual($st['shots'], $st['shotsOnTarget']);
+                $this->assertSame($goals, count(array_filter($report['events'], static fn ($e) => $e['type'] === 'goal' && $e['side'] === $side)));
+                $this->assertSame(
+                    count(array_filter($result->eventLog, static fn ($e) => $e['type'] === 'yellow_card' && $e['team'] === $side)),
+                    $st['yellowCards'],
+                );
+            }
+            $this->assertSame(100, $report['stats']['home']['possession'] + $report['stats']['away']['possession']);
+            $this->assertNotNull($report['starPlayer']);
+        }
+    }
+
+    public function testStatsUseTheirOwnRandomStreamSoTheResultIsUnchanged(): void
+    {
+        // Same seed twice: identical report, so the stats stream is seeded, not random.
+        $engine = $this->makeEngine();
+        $a = $engine->resolve($this->makeSide('Home', 30), $this->makeSide('Away', 30), MatchEngineContext::forCupTie('same-seed'));
+        $b = $engine->resolve($this->makeSide('Home', 30), $this->makeSide('Away', 30), MatchEngineContext::forCupTie('same-seed'));
+        $this->assertSame($a->report, $b->report);
+    }
+
+    public function testExtraTimeGoalsAreTaggedAndOrderedAfterRegulation(): void
+    {
+        $engine = $this->makeEngine();
+        $found = false;
+        for ($i = 0; $i < 600 && !$found; $i++) {
+            $result = $engine->resolve($this->makeSide('Home', 15), $this->makeSide('Away', 15), MatchEngineContext::forCupTie("et-$i"));
+            $etGoals = array_values(array_filter($result->report['events'], static fn ($e) => $e['period'] === 'extra_time'));
+            if ($etGoals === []) {
+                continue;
+            }
+            $found = true;
+            $this->assertTrue($result->wentToExtraTime);
+            $periods = array_column($result->report['events'], 'period');
+            $firstEt = array_search('extra_time', $periods, true);
+            foreach (array_slice($periods, $firstEt) as $p) {
+                $this->assertSame('extra_time', $p, 'Nothing from regulation follows an extra-time event.');
+            }
+        }
+        $this->assertTrue($found, 'Expected an extra-time goal across 600 equal-strength seeds.');
+    }
+
+    public function testASpotKickAceEdgeWinsMoreShootouts(): void
+    {
+        $engine = $this->makeEngine();
+        $withEdge = 0;
+        $withoutEdge = 0;
+        $shootouts = 0;
+        for ($i = 0; $i < 3000 && $shootouts < 120; $i++) {
+            $ctx = MatchEngineContext::forCupTie("pens-$i");
+            $plain = $engine->resolve($this->makeSide('Home', 15), $this->makeSide('Away', 15), $ctx);
+            if (!$plain->wentToPenalties) {
+                continue;
+            }
+            $shootouts++;
+            $edged = $engine->resolve($this->makeSide('Home', 15), $this->makeSide('Away', 15), MatchEngineContext::forCupTie("pens-$i", null, new CardModifiers(shootoutHomeEdge: 0.45)));
+            $withoutEdge += $plain->penaltyHomeScore > $plain->penaltyAwayScore ? 1 : 0;
+            $withEdge    += $edged->penaltyHomeScore > $edged->penaltyAwayScore ? 1 : 0;
+            $this->assertSame($plain->homeScore, $edged->homeScore, 'The shoot-out edge changes nothing before the shoot-out.');
+        }
+        $this->assertGreaterThan(20, $shootouts);
+        $this->assertGreaterThan($withoutEdge, $withEdge);
     }
 
     public function testResolveProducesFullComputationAuditBreakdown(): void
@@ -496,7 +583,7 @@ class DeterministicEngineTest extends TestCase
         $this->assertSame($result->awayScore, $audit['outcome']['awayScore']);
     }
 
-    public function testAiEngineStubPreservesComputationAuditAndRecordsFallbackMetadata(): void
+    public function testAiEnginesKeepTheDeterministicResultAndQueueTheirCommentaryMode(): void
     {
         $engine = $this->makeEngine();
         $stub   = new \App\Service\MatchEngine\AiEngineStub($engine, new \Psr\Log\NullLogger());
@@ -514,8 +601,17 @@ class DeterministicEngineTest extends TestCase
         $this->assertSame('ai_assisted', $audit['engine']['requestedEngine']);
         $this->assertSame('deterministic', $audit['engine']['resolvedBy']);
         $this->assertSame('ai_assisted', $audit['engine']['delegatedFrom']);
-        $this->assertNotEmpty($audit['engine']['fallbackReason']);
+        $this->assertNotEmpty($audit['engine']['note']);
         $this->assertArrayHasKey('dominance', $audit);
         $this->assertArrayHasKey('regulation', $audit);
+
+        // Same mechanics decide the result whatever the engine (Courtney, 2026-12-18).
+        $plain = $engine->resolve($home, $away, $context);
+        $this->assertSame([$plain->homeScore, $plain->awayScore], [$result->homeScore, $result->awayScore]);
+        $this->assertSame($plain->eventLog, $result->eventLog);
+        $this->assertSame(['status' => 'pending', 'mode' => 'rewrite'], $result->report['ai']);
+
+        $story = $stub->resolve($home, $away, MatchEngineContext::forCupTie(uniqid('fixture-', true), MatchEngineIdentifier::AI_NARRATIVE));
+        $this->assertSame('story', $story->report['ai']['mode']);
     }
 }
