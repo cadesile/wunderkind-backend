@@ -1,0 +1,22 @@
+{% extends 'landing/base.html.twig' %}
+
+{% block title %}Privacy Policy — Build My Club{% endblock %}
+{% block description %}How Build My Club collects, uses and protects your data, and how to delete your account.{% endblock %}
+
+{% block body %}
+{% include 'landing/sections/_nav.html.twig' %}
+
+{# Standalone page, not only the home page modal: App Store Connect and Google
+   Play need a privacy policy URL that opens straight onto the policy. #}
+<section class="legal-section">
+    <div class="wrap wrap-narrow">
+        <div class="section-label">Account &amp; Data</div>
+        <h1 class="section-title">Privacy Policy</h1>
+        <div class="privacy-body">
+            {% include 'landing/sections/_privacy_policy_content.html.twig' %}
+        </div>
+    </div>
+</section>
+
+{% include 'landing/sections/_footer.html.twig' %}
+{% endblock %}

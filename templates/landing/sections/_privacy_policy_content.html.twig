@@ -1,0 +1,78 @@
+{#
+   The privacy policy text, shared by the standalone /privacy page and the home
+   page's #privacy modal so the two can never say different things.
+
+   Keep it true to what the app and site actually do. App Store and Google Play
+   reviewers compare it with the data-safety / App Privacy answers, so when a
+   new SDK, processor or data flow is added, add it here and bump
+   privacy_updated below.
+#}
+{% set privacy_updated = '18 December 2026' %}
+
+<h3>Who we are</h3>
+<p>Build My Club ("we", "us", "our") is a football club ownership game for iPhone and Android, made by a small independent developer in the United Kingdom. We are the controller of the personal data described here. Contact us at <a href="mailto:admin@buildmyclub.co.uk">admin@buildmyclub.co.uk</a>.</p>
+
+<h3>What we collect</h3>
+<ul>
+    <li><strong>Account details.</strong> If you register, your email address and a password (stored only as a secure hash). If you play as a guest, the app creates an account tied to your device instead, and no email address is collected.</li>
+    <li><strong>Game data.</strong> Your owner profile (the owner name and avatar you choose), your clubs, plots, cup entries, card packs, owner money and the game progress your app syncs to our server. Most of your season is played and stored on your device.</li>
+    <li><strong>Device and app information.</strong> Your app version and platform (iOS or Android) with each request, and, if you allow notifications, a push notification token.</li>
+    <li><strong>Usage analytics.</strong> Events about how the game is used (for example screens opened, weeks played, features used), with device model, operating system, app version, language and approximate location derived from your IP address. These are linked to your account and, for registered accounts, your email address.</li>
+    <li><strong>Crash and error reports.</strong> Technical details when something goes wrong: error messages, device and app information and the steps leading up to the error. We set these reports not to include your email address.</li>
+    <li><strong>Messages you send us.</strong> If you email us, we keep the conversation so we can help you.</li>
+</ul>
+<p>We do not collect your real name, phone number, contacts, photos, precise location or payment details. The game has no in-app purchases and no advertising.</p>
+
+<h3>How we use it</h3>
+<ul>
+    <li>To run your account, sign you in, and sync and restore your game.</li>
+    <li>To run the shared world: cups, rankings, plots and the club market.</li>
+    <li>To send you emails you need (verification codes, password resets, important account notices) and occasional game announcements. You can ask us to stop announcements at any time.</li>
+    <li>To send push notifications about your game, if you allow them.</li>
+    <li>To find and fix bugs, improve performance and understand which features are used.</li>
+    <li>To detect and prevent cheating and abuse.</li>
+</ul>
+<p>We rely on performing our agreement with you (providing the game) and our legitimate interests (keeping the game working, fair and improving) as our legal bases under UK and EU data protection law.</p>
+
+<h3>AI-generated text</h3>
+<p>Some in-game text, such as advice from your Personal Assistant, is written by an AI model (Anthropic's Claude) on our server. We send it game figures only, such as your club's finances, squad and league position, together with a preset question. We do not send your email address, account details, device identifiers or anything you type. Anthropic's commercial terms do not allow it to use this data to train its models.</p>
+
+<h3>What other players and the public can see</h3>
+<p>Build My Club has a shared world. Your owner name and avatar, your club names, badges and kits, the plots you own and your clubs' results, rankings and cup performance can appear to other players in the game, on buildmyclub.co.uk (for example leaderboards, the rich list and the plot map) and in automated posts on our X and Facebook accounts. Your email address is never shown.</p>
+
+<h3>Who we share it with</h3>
+<p>We do not sell your personal data or share it for advertising. We use these service providers, who process data on our behalf:</p>
+<ul>
+    <li><strong>Hetzner</strong> (Germany): hosts our servers and database.</li>
+    <li><strong>Amplitude</strong> (USA): usage analytics.</li>
+    <li><strong>Sentry</strong> (USA): crash and error reports.</li>
+    <li><strong>Google Firebase Cloud Messaging and Apple Push Notification service</strong>: delivering push notifications.</li>
+    <li><strong>Expo</strong> (USA): delivering app updates, which sees your IP address, device type and app version when the app checks for an update.</li>
+    <li><strong>Anthropic</strong> (USA): AI-generated text, as described above. No personal data is sent.</li>
+    <li><strong>Our email delivery provider</strong>: sending account and game emails.</li>
+    <li><strong>Google Analytics and Google Fonts</strong>: this website only, see below.</li>
+</ul>
+<p>Some of these providers are in the USA. Where data leaves the UK or EU we rely on the safeguards the law provides, such as standard contractual clauses or the UK-US data bridge. We may also disclose data if the law requires it.</p>
+
+<h3>This website</h3>
+<p>buildmyclub.co.uk uses Google Analytics to count visits and see how the site is used, which sets cookies, and loads fonts from Google Fonts. The account deletion form sends your email and password to our server only to verify and delete your account.</p>
+
+<h3>How long we keep it</h3>
+<p>We keep your account and game data while your account exists. When you delete your account, we delete it and every club you own, including squads, history, finances and leaderboard entries. We keep only a dated record that the deletion was requested and completed. Analytics and crash reports are kept by those providers for a limited period and then deleted. Guest accounts that are never played may be removed after a period of inactivity.</p>
+
+<h3>Deleting your account</h3>
+<p>In the app, open the game hub and tap <strong>DELETE ACCOUNT</strong>. Registered accounts can also use <a href="{{ path('landing_delete_account') }}">buildmyclub.co.uk/delete-account</a>, or email us.</p>
+
+<h3>Security</h3>
+<p>All traffic between the app, this website and our server is encrypted with HTTPS. Passwords are stored only as secure hashes. Access to our servers and admin tools is restricted.</p>
+
+<h3>Children</h3>
+<p>Build My Club is not directed at children under 13 and we do not knowingly collect their personal data. If you believe a child has given us personal data, contact us and we will delete it.</p>
+
+<h3>Your rights</h3>
+<p>Depending on where you live, you can ask to access, correct, export or delete your data, and to object to or restrict how we use it. Email <a href="mailto:admin@buildmyclub.co.uk">admin@buildmyclub.co.uk</a> and we will reply within one month. In the UK you can also complain to the Information Commissioner's Office (ico.org.uk), or to your local data protection authority elsewhere.</p>
+
+<h3>Changes to this policy</h3>
+<p>If we change this policy we will update it here and change the date below. If a change is significant we will tell you in the game or by email.</p>
+
+<p class="privacy-updated">Last updated: {{ privacy_updated }}</p>

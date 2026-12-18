@@ -110,6 +110,24 @@ class LandingController extends AbstractController
     }
 
     /**
+     * The privacy policy as its own page. App Store Connect and Google Play need a
+     * policy URL that opens straight onto the policy; the home page #privacy modal
+     * shows the same text (both include _privacy_policy_content).
+     */
+    #[Route('/privacy', name: 'landing_privacy', methods: ['GET'])]
+    public function privacy(): Response
+    {
+        return $this->render('landing/privacy.html.twig');
+    }
+
+    /** The store listings' support URL: contact details and common questions. */
+    #[Route('/support', name: 'landing_support', methods: ['GET'])]
+    public function support(): Response
+    {
+        return $this->render('landing/support.html.twig');
+    }
+
+    /**
      * Standalone page, deliberately not a modal on the home page: Google Play
      * requires a deletion URL that can be pasted into the Play Console and that
      * works for someone who has never installed the app.
