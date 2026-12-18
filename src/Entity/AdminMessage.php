@@ -77,6 +77,16 @@ class AdminMessage
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $pushSentAt = null;
 
+    /**
+     * Optional OS push wording. Blank falls back to the message title / plain-text body, so
+     * the in-game inbox item and the lock-screen push can say different things.
+     */
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $pushTitle = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $pushText = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -236,6 +246,48 @@ class AdminMessage
     public function getPushSentAt(): ?\DateTimeImmutable
     {
         return $this->pushSentAt;
+    }
+
+    public function getPushTitle(): ?string
+    {
+        return $this->pushTitle;
+    }
+
+    public function setPushTitle(?string $pushTitle): self
+    {
+        $pushTitle       = $pushTitle === null ? null : trim($pushTitle);
+        $this->pushTitle = $pushTitle === '' ? null : $pushTitle;
+
+        return $this;
+    }
+
+    public function getPushText(): ?string
+    {
+        return $this->pushText;
+    }
+
+    public function setPushText(?string $pushText): self
+    {
+        $pushText       = $pushText === null ? null : trim($pushText);
+        $this->pushText = $pushText === '' ? null : $pushText;
+
+        return $this;
+    }
+
+    /** Title the OS push shows: pushTitle when set, else the message title. */
+    public function resolvePushTitle(): string
+    {
+        return $this->pushTitle ?? $this->title;
+    }
+
+    /** Text the OS push shows: pushText when set, else the body with tags stripped. */
+    public function resolvePushText(): string
+    {
+        if ($this->pushText !== null) {
+            return $this->pushText;
+        }
+
+        return trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->bodyHtml), ENT_QUOTES | ENT_HTML5)));
     }
 
     public function markPushSent(\DateTimeImmutable $at): self
