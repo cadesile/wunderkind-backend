@@ -100,6 +100,7 @@ class CompetitionResultCard
     public function getCancelledBy(): ?string { return $this->cancelledBy; }
     public function getEffectKey(): string { return $this->effectKey; }
     public function getAudit(): array { return $this->audit; }
+    public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 
     /** Client shape for the post-match card report. */
     public function toArray(): array

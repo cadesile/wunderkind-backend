@@ -23,7 +23,7 @@
     <meta name="description" content="{% block description %}Build My Club is a football owner game for mobile — own the club, invest the capital, build the infrastructure, and climb the league pyramid offline. If you love games like Football Manager mobile, this is the offline football sim built for you.{% endblock %}">
     <meta name="theme-color" content="#0d2e28">
     <meta property="og:title" content="{{ block('title') }}">
-    <meta property="og:description" content="Own the club. Build the empire. Climb the pyramid. A mobile football club management game built for tactical depth.">
+    <meta property="og:description" content="Buy the land. Build the club. Win the cup. A mobile football club owner game with cups against other owners and tournament cards.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="/logo-512.png">
     {% block robots %}{% endblock %}
@@ -66,6 +66,11 @@
      see public/assets/trophy-compositor.js's own docblock. Used only by the Club
      Spotlight's honours board. -->
 <script src="{{ asset('assets/trophy-compositor.js') }}?v={{ landing_v }}"></script>
+{# Tournament logo (tournament16) and card art (card16) compositors, both built from the
+   app's own sprite code (scripts/build-tournament-compositor.sh, build-card-compositor.sh).
+   The landing page draws every cup's logo beside its trophy, and the card faces and packs. #}
+<script src="{{ asset('assets/tournament-compositor.js') }}?v={{ landing_v }}"></script>
+<script src="{{ asset('assets/card-compositor.js') }}?v={{ landing_v }}"></script>
 <script src="{{ asset('landing.js') }}?v={{ landing_v }}"></script>
 {% block javascripts %}{% endblock %}
 </body>

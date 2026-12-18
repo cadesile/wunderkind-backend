@@ -18,27 +18,47 @@
    #get is on the button row, not the section, because the header's PLAY NOW
    targets it and the design anchors it there.
 #}
-<section class="hero" id="top">
+{# Refresh 2026-12-18 (thread "Refresh the website landing page"): the subline now tells the
+   owner's loop (land, club, cups, prize money, cards) instead of the league ladder alone, and
+   the fact line adds the live cup count. The festive ribbon follows the app's Christmas theme
+   switch and dates (LandingController::isChristmas), so it shows exactly when the game does. #}
+<section class="hero{% if christmas|default(false) %} hero--festive{% endif %}" id="top">
     <div class="wrap">
         <div class="hero-inner">
+            {% if christmas|default(false) %}
+                <p class="hero-festive pixel">&#10052; CHRISTMAS CUPS ARE ON &#10052;</p>
+            {% endif %}
             <p class="hero-kicker vt">MOBILE FOOTBALL CLUB OWNERSHIP SIM</p>
 
             <h1 class="hero-title">DON'T MANAGE THE CLUB. <span class="glow-gold">OWN IT.</span></h1>
 
             <p class="hero-sub">
-                Hire a Director of Football, build the stadium, grow the fanbase and watch
-                your club rise through the divisions. Deep simulation, pixel-art charm and
-                no pay-to-win. It plays offline and syncs weekly across
-                {{ world.totals.tierCount }} tiers and
-                {{ world.totals.leaderboardCategories }} global leaderboards.
+                Buy a plot of land, build a club on it and take it into cups against other
+                owners. Win a round and the prize money is yours to spend: on your stadium,
+                on bigger land, or on packs of tournament cards. Plays offline, no pay-to-win.
             </p>
+
+            <ul class="hero-facts vt" aria-label="The world right now">
+                {% if world.totals.playableCountries > 0 %}
+                    <li><strong>{{ world.totals.playableCountries }}</strong> {{ world.totals.playableCountries == 1 ? 'country' : 'countries' }}</li>
+                {% endif %}
+                {% if world.totals.tierCount > 0 %}
+                    <li><strong>{{ world.totals.tierCount }}</strong> tiers</li>
+                {% endif %}
+                {% if cupShowcase is defined and (cupShowcase.liveCount + cupShowcase.openCount) > 0 %}
+                    <li><strong>{{ cupShowcase.liveCount + cupShowcase.openCount }}</strong> {{ (cupShowcase.liveCount + cupShowcase.openCount) == 1 ? 'cup' : 'cups' }} running</li>
+                {% endif %}
+                {% if cardShowcase %}
+                    <li><strong>{{ cardShowcase.cards|length }}</strong> tournament cards</li>
+                {% endif %}
+            </ul>
 
             <div class="hero-actions" id="get">
                 <a href="#" class="btn btn-gold btn-lg" data-store-link="android" style="display:none">GET IT ON GOOGLE PLAY</a>
                 <a href="#" class="btn btn-outline btn-lg" data-store-link="ios" style="display:none">JOIN ON TESTFLIGHT</a>
                 {# Shown only when neither store link resolves, so the row is never
                    empty — including when /api/app-links fails outright. #}
-                <a href="#testers" class="btn btn-gold btn-lg" data-store-link="pending" style="display:none">GET THE GAME</a>
+                <a href="#download" class="btn btn-gold btn-lg" data-store-link="pending" style="display:none">GET THE GAME</a>
             </div>
 
             <p class="hero-release vt">Live on Google Play. iOS available through TestFlight.</p>

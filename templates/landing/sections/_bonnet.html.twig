@@ -1,0 +1,39 @@
+{#
+   Under the bonnet (#bonnet), added 2026-12-18 (thread "Refresh the website landing page").
+
+   The four depth sections (Your Role, Facilities, Dressing Room, Scouting & Transfers) used
+   to run one after another down the page. They now sit behind one tab strip, so the page
+   is about half as long and every point is still there. Each panel is the section's own
+   template, unchanged, so their ids (#role, #facilities, …) and every inbound link still work:
+   landing.js opens the tab that holds a linked id.
+
+   Without JS every panel shows, one after another, as before: the panels are only hidden
+   once landing.js adds .bonnet--tabs.
+#}
+<section class="bonnet-section" id="bonnet" aria-labelledby="bonnet-title">
+    <div class="wrap">
+        <div class="section-label">Under the bonnet</div>
+        <h2 class="section-title" id="bonnet-title">A DEEP SIM UNDER THE PIXELS</h2>
+        <p class="section-sub">Staff with opinions, a squad with relationships, a transfer market with scarcity and 22 facilities to build. Pick a tab.</p>
+
+        <div class="bonnet-tabs" role="tablist" aria-label="Under the bonnet" hidden>
+            <button type="button" class="bonnet-tab pixel" role="tab" id="bonnet-tab-role" aria-controls="bonnet-panel-role" aria-selected="true">STAFF</button>
+            <button type="button" class="bonnet-tab pixel" role="tab" id="bonnet-tab-facilities" aria-controls="bonnet-panel-facilities" aria-selected="false" tabindex="-1">FACILITIES</button>
+            <button type="button" class="bonnet-tab pixel" role="tab" id="bonnet-tab-squad" aria-controls="bonnet-panel-squad" aria-selected="false" tabindex="-1">SQUAD</button>
+            <button type="button" class="bonnet-tab pixel" role="tab" id="bonnet-tab-scouting" aria-controls="bonnet-panel-scouting" aria-selected="false" tabindex="-1">SCOUTING</button>
+        </div>
+    </div>
+
+    <div class="bonnet-panel" role="tabpanel" id="bonnet-panel-role" aria-labelledby="bonnet-tab-role">
+        {% include 'landing/sections/_role.html.twig' %}
+    </div>
+    <div class="bonnet-panel" role="tabpanel" id="bonnet-panel-facilities" aria-labelledby="bonnet-tab-facilities">
+        {% include 'landing/sections/_facilities.html.twig' %}
+    </div>
+    <div class="bonnet-panel" role="tabpanel" id="bonnet-panel-squad" aria-labelledby="bonnet-tab-squad">
+        {% include 'landing/sections/_dressing_room.html.twig' %}
+    </div>
+    <div class="bonnet-panel" role="tabpanel" id="bonnet-panel-scouting" aria-labelledby="bonnet-tab-scouting">
+        {% include 'landing/sections/_scouting.html.twig' %}
+    </div>
+</section>

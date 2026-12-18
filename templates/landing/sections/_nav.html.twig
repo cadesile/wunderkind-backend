@@ -24,18 +24,16 @@
             {% if spotlight.isLive %}
                 <li><a href="#spotlight" class="nav-spotlight-cta pixel">CLUB SPOTLIGHT</a></li>
             {% endif %}
-            {# Gated on the same emptiness the section itself is gated on, exactly as
-               .nav-spotlight-cta is gated on spotlight.isLive — a jump link to a section
-               that rendered nothing is a dead anchor. #}
-            {% if periodAwards is not empty %}
-                <li><a href="#period-awards">Awards</a></li>
+            {# The links follow the owner's loop (2026-12-18): ground, cups, cards, then the
+               club's depth and the FAQ. #cards is gated on the same check as the section, so a
+               jump link never scrolls to a section that rendered nothing. #}
+            <li><a href="#plot-map">Ground</a></li>
+            <li><a href="#cups">Cups</a></li>
+            {% if cardShowcase %}
+                <li><a href="#cards">Cards</a></li>
             {% endif %}
-            {% if cupResults is not null %}
-                <li><a href="#cup-results">Cups</a></li>
-            {% endif %}
-            <li><a href="#role">Your role</a></li>
-            <li><a href="#facilities">Facilities</a></li>
-            <li><a href="#leagues">Leagues</a></li>
+            <li><a href="#bonnet">Club</a></li>
+            <li><a href="#faq">FAQ</a></li>
         </ul>
 
         <div class="nav-actions">
