@@ -66,6 +66,13 @@ class CompetitionResultCard
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * When the card shows in the match UI (match report v2, 2026-12-18): {period, minute, kind},
+     * or null for a card with no live moment. See CardMoment.
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $moment = null;
+
     public function __construct(
         CompetitionResult $result,
         CompetitionEntrant $entrant,
@@ -76,6 +83,7 @@ class CompetitionResultCard
         ?string $cancelledBy,
         string $effectKey,
         array $audit = [],
+        ?array $moment = null,
     ) {
         $this->id           = new UuidV7();
         $this->result       = $result;
@@ -87,6 +95,7 @@ class CompetitionResultCard
         $this->cancelledBy  = $cancelledBy;
         $this->effectKey    = $effectKey;
         $this->audit        = $audit;
+        $this->moment       = $moment;
         $this->createdAt    = new \DateTimeImmutable();
     }
 
@@ -100,6 +109,8 @@ class CompetitionResultCard
     public function getCancelledBy(): ?string { return $this->cancelledBy; }
     public function getEffectKey(): string { return $this->effectKey; }
     public function getAudit(): array { return $this->audit; }
+    public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
+    public function getMoment(): ?array { return $this->moment; }
 
     /** Client shape for the post-match card report. */
     public function toArray(): array
@@ -110,6 +121,7 @@ class CompetitionResultCard
             'verdict'     => $this->verdict->value,
             'cancelled'   => $this->cancelledBy !== null,
             'effectKey'   => $this->effectKey,
+            'moment'      => $this->moment,
         ];
     }
 }

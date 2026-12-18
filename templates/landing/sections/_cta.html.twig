@@ -7,18 +7,23 @@
    platforms are not yet available, and otherwise states the three things that are
    true on both (free, offline, no gameplay ads).
 #}
+{# 2026-12-18: the separate Testers Wanted section (_testers.html.twig, kept on disk) was
+   folded in here, now the game is live: its two store fallbacks (android-missing and
+   ios-fallback, see landing.js) and the email line moved into this section. #}
 <section class="cta-section" id="download">
     <div class="cta-glow" aria-hidden="true"></div>
     <div class="wrap">
         <h2 class="cta-title">TAKE THE <span class="glow-gold">OWNER'S SEAT.</span></h2>
-        <p class="cta-sub">Live on Google Play now. Join the iOS build on TestFlight.</p>
+        <p class="cta-sub">Buy the land. Build the club. Win the cup.</p>
 
         <div class="cta-actions" id="download-buttons">
             <a href="#" class="btn btn-gold btn-lg" data-store-link="android" style="display:none">GET IT ON GOOGLE PLAY</a>
             <a href="#" class="btn btn-outline btn-lg" data-store-link="ios" style="display:none">JOIN ON TESTFLIGHT</a>
-            <button type="button" class="btn btn-outline btn-lg" onclick="openBetaModal()">REQUEST ACCESS</button>
+            <button type="button" class="btn btn-outline btn-lg" data-store-link="ios-fallback" style="display:none" onclick="openBetaModal()">REQUEST TESTFLIGHT ACCESS</button>
         </div>
+        <p class="testers-pending" data-store-link="android-missing" style="display:none">Android not yet available — <button type="button" class="link-button" onclick="openBetaModal()">ask us for access</button>.</p>
 
         <p id="download-note" class="cta-note"></p>
+        <p class="cta-testers vt">Found a bug or have an idea? Email <a href="mailto:admin@buildmyclub.co.uk">admin@buildmyclub.co.uk</a> with your device. We read every one.</p>
     </div>
 </section>

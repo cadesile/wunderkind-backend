@@ -98,6 +98,13 @@ class CompetitionResult
     private \DateTimeImmutable $generatedAt;
 
     /**
+     * Public match report v2 (MatchReportBuilder, 2026-12-18): structured events, team stats,
+     * shoot-out kicks, star player. Null for results generated before v2.
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $report = null;
+
+    /**
      * @param array<string, mixed> $homeClubJson
      * @param array<string, mixed> $awayClubJson
      * @param list<array{id: ?string, name: ?string, position: ?string, goals: int, assists: int, yellowCards: int, redCards: int, rating: float}> $homeLineupJson
@@ -202,4 +209,8 @@ class CompetitionResult
             'generatedAt'          => $this->generatedAt->format(DATE_ATOM),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }
+
+    public function getReport(): ?array { return $this->report; }
+
+    public function setReport(?array $report): void { $this->report = $report; }
 }

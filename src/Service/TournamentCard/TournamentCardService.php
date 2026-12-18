@@ -302,6 +302,7 @@ final class TournamentCardService
                     $plan->cancelled[$played->ownerCardId] ?? null,
                     'tcard.report.' . $verdict->value,
                     $audit + ['modifiers' => $plan->modifiers->toAudit()],
+                    CardMoment::for($played, $side, $verdict, $actual),
                 ));
 
                 // Money cards pay as their own inbox offer, idempotent per entry + round.

@@ -17,6 +17,8 @@ use App\Service\Location\LiveCountriesMapService;
 use App\Service\Location\OwnedPlotsMapService;
 use App\Service\OwnerSpotlightService;
 use App\Service\WorldOverviewService;
+use App\Service\Location\PlotMarketService;
+use App\Service\TournamentCard\CardShowcaseService;
 use App\Service\YouTubeFeedService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -52,6 +54,8 @@ class LandingController extends AbstractController
         private readonly OwnedPlotsMapService $ownedPlotsMapService,
         private readonly LiveCountriesMapService $liveCountriesMapService,
         private readonly CountryClubShowcaseService $countryClubShowcase,
+        private readonly CardShowcaseService $cardShowcaseService,
+        private readonly PlotMarketService $plotMarketService,
     ) {}
 
     #[Route('/', name: 'landing_home', methods: ['GET'])]
@@ -66,6 +70,7 @@ class LandingController extends AbstractController
 
         $plotMap = $this->ownedPlotsMapService->getMap();
         $liveCountries = $this->liveCountriesMapService->getMap();
+        $cups = $this->cupTelemetryService->getBand();
 
         return $this->render('landing/index.html.twig', [
             'world'      => $this->worldOverviewService->getOverview(),
@@ -95,7 +100,12 @@ class LandingController extends AbstractController
             // current, and a 15-minute-old "RESULTS IN" is 15 minutes wrong. Bounded
             // reads — see CupTelemetryService for the limits and for why a short cache
             // would still be safe if traffic ever warrants one.
-            'cups' => $this->cupTelemetryService->getBand(),
+            'cups' => $cups,
+            // #cups: the prize ladder for a real cup (the first open one, else the first live
+            // one, else an 8-club £2m example) and the prize money ties awarded this week.
+            'cupShowcase' => $this->cupShowcase($cups),
+            // #cards: the live card catalogue, pack bands, how packs are earned, totals only.
+            'cardShowcase' => $this->cardShowcaseService->getShowcase(),
             // Countries with an owned plot, with every owner, club and town, for the #plot-map
             // world map. Live query behind a 10-minute cache, the ownerSpotlight pattern.
             'plotMap' => $plotMap,
@@ -106,7 +116,71 @@ class LandingController extends AbstractController
             // A few random NPC clubs per LIVE country for the country panel under the map
             // (badge, kit, stadium). Re-sampled every request, like `archetypes`.
             'countryClubs' => $this->countryClubShowcase->sample(array_column($liveCountries['countries'], 'code')),
+            // "Ground for sale" per LIVE country: towns open, sold out, plots free.
+            'plotMarket' => $this->plotMarketService->getMarket(),
+            // The festive hero ribbon follows the app's own Christmas theme switch + dates.
+            'christmas' => self::isChristmas($config->isChristmasThemeEnabled(), $config->getChristmasThemeFrom(), $config->getChristmasThemeTo(), new \DateTimeImmutable()),
         ]);
+    }
+
+    /**
+     * The privacy policy as its own page. App Store Connect and Google Play need a
+     * policy URL that opens straight onto the policy; the home page #privacy modal
+     * shows the same text (both include _privacy_policy_content).
+     */
+    #[Route('/privacy', name: 'landing_privacy', methods: ['GET'])]
+    public function privacy(): Response
+    {
+        return $this->render('landing/privacy.html.twig');
+    }
+
+    /** The store listings' support URL: contact details and common questions. */
+    #[Route('/support', name: 'landing_support', methods: ['GET'])]
+    public function support(): Response
+    {
+        return $this->render('landing/support.html.twig');
+    }
+
+    /**
+     * The Cups section's prize ladder and counts. The ladder is drawn for a real cup (the
+     * first open one, else the first live one) when one with a prize exists, otherwise for
+     * an 8-club £2m example, which the template then labels as an example.
+     *
+     * @param array{live: list<array>, open: list<array>}|null $cups
+     * @return array<string, mixed>
+     */
+    private function cupShowcase(?array $cups): array
+    {
+        $source = $cups['open'][0] ?? $cups['live'][0] ?? null;
+        $real   = $source !== null && (int) ($source['prizePence'] ?? 0) > 0;
+        $prize  = $real ? (int) $source['prizePence'] : 200_000_000;
+        $cap    = $real ? (int) $source['capacity'] : 8;
+
+        return [
+            'example' => [
+                'real'       => $real,
+                'name'       => $real ? $source['name'] : null,
+                'prizePence' => $prize,
+                'capacity'   => $cap,
+                'trophy'     => $real ? $source['trophy'] : null,
+                'branding'   => $real ? $source['branding'] : null,
+            ],
+            'ladder'    => CupTelemetryService::prizeLadder($prize, $cap),
+            'awarded7d' => $this->cupTelemetryService->prizesAwardedSince(new \DateTimeImmutable('-7 days')),
+            'liveCount' => count($cups['live'] ?? []),
+            'openCount' => count($cups['open'] ?? []),
+        ];
+    }
+
+    /** Same window rule as the app: from/to are MM-DD, inclusive, and may wrap the new year. */
+    public static function isChristmas(bool $enabled, string $from, string $to, \DateTimeImmutable $now): bool
+    {
+        if (!$enabled) {
+            return false;
+        }
+        $today = $now->format('m-d');
+
+        return $from <= $to ? ($today >= $from && $today <= $to) : ($today >= $from || $today <= $to);
     }
 
     /**

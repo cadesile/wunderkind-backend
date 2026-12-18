@@ -1,0 +1,117 @@
+{#
+   Tournament Cards (#cards), added 2026-12-18 (thread "Refresh the website landing page").
+
+   Data: CardShowcaseService (`cardShowcase`), read from the same catalogue, pack bands and
+   pack rewards the app's boot config serves, so admin changes show here within 10 minutes.
+   Renders nothing when no card is active.
+
+   Sprites: every card face and pack is drawn by landing.js from the card16 compositor
+   (public/assets/card-compositor.js, the app's own card16 code): [data-card-art] reads
+   {effect, art} and lays the stored art over CARD_ART_DEFAULTS[effect]; [data-pack-art]
+   reads {band, art} over PACK_ART_DEFAULTS[band]. Same layering the admin art widget uses.
+
+   Rules this copy must keep (Courtney, 2026-12-15):
+     - Bands are WORDS only (Low / Mid / High), never numbers.
+     - Cards are private until the result; then both sides' played cards and verdicts show.
+     - Packs are bought with owner money earned in the game. There is no real-money shop.
+#}
+{% macro card(c, extra) -%}
+    <article class="tcard tcard--{{ c.band }}{{ extra|default('') }}">
+        <div class="tcard-art" data-card-art="{{ {effect: c.effect, art: c.art}|json_encode|e('html_attr') }}" aria-hidden="true"></div>
+        <div class="tcard-body">
+            <h4 class="tcard-name pixel">{{ c.name|upper }}</h4>
+            <span class="tcard-band vt">{{ c.band|upper }}</span>
+            <p class="tcard-blurb">{{ c.blurb }}</p>
+        </div>
+    </article>
+{%- endmacro %}
+{% import _self as k %}
+{% if cardShowcase %}
+{% set s = cardShowcase %}
+{% set triggerWords = {season_finished: 'Finish a season', mandate_hit: 'Hit your mandate', mandate_beaten: 'Beat your mandate'} %}
+<section class="cards-section" id="cards" aria-labelledby="cards-title">
+    <div class="wrap">
+        <div class="section-label">Tournament Cards</div>
+        <h2 class="section-title" id="cards-title">A HAND THEY NEVER SEE COMING</h2>
+        <p class="section-sub">Pick your cards before the draw. Nobody sees them until the final whistle, and a counter card can wipe out theirs.</p>
+
+        <div class="cards-hand" role="list" aria-label="A hand of tournament cards">
+            {% for c in s.hand %}
+                <div class="cards-hand-slot" role="listitem" style="--i: {{ loop.index0 - (s.hand|length - 1) / 2 }}">{{ k.card(c) }}</div>
+            {% endfor %}
+        </div>
+
+        <div class="cards-rules">
+            <article class="pillar-card">
+                <div class="pillar-index pixel">SECRET UNTIL THE WHISTLE</div>
+                <h3 class="pillar-title">YOUR HAND STAYS HIDDEN</h3>
+                <p>Your opponent never sees the cards you entered. When the tie is settled, both sides' played cards are revealed in the match report, each with its verdict:</p>
+                <ul class="cards-verdicts vt">
+                    <li class="v-decisive">DECISIVE</li>
+                    <li class="v-helped">HELPED</li>
+                    <li class="v-none">NO DIFFERENCE</li>
+                    <li class="v-cancelled">CANCELLED</li>
+                    <li class="v-none">NOT NEEDED</li>
+                </ul>
+            </article>
+
+            {% if s.counter %}
+                <article class="pillar-card cards-counter">
+                    <div class="pillar-index pixel">COUNTER CARDS</div>
+                    <h3 class="pillar-title">CANCEL THEIRS</h3>
+                    <div class="cards-duel">
+                        {{ k.card(s.counter.boost, ' tcard--sm tcard--cancelled') }}
+                        <span class="cards-duel-vs pixel">VS</span>
+                        {{ k.card(s.counter.counter, ' tcard--sm') }}
+                    </div>
+                    <p>{{ s.counter.counter.name }} goes after their {{ s.counter.boost.name }} first. A cancelled card does nothing, so guessing what they'll play is half the game.</p>
+                </article>
+            {% endif %}
+
+            <article class="pillar-card">
+                <div class="pillar-index pixel">{{ s.cards|length }} CARDS</div>
+                <h3 class="pillar-title">BOOST, COUNTER, MONEY</h3>
+                <p><strong>{{ s.families.boost }}</strong> boost cards lift your side, <strong>{{ s.families.counter }}</strong> counter cards spoil theirs and <strong>{{ s.families.money }}</strong> money cards pay out. Each comes in Low, Mid and High.</p>
+            </article>
+        </div>
+
+        <div class="cards-packs">
+            <div class="cards-pack-row">
+                {% for p in s.packs %}
+                    <figure class="cpack cpack--{{ p.band }}"{% if p.colour %} style="--pack-colour: {{ p.colour }}"{% endif %}>
+                        <div class="cpack-foil">
+                            <div class="cpack-art" data-pack-art="{{ {band: p.band, art: p.art}|json_encode|e('html_attr') }}" aria-hidden="true"></div>
+                            <span class="cpack-band pixel">{{ p.label|upper }}</span>
+                        </div>
+                        <figcaption class="vt">{{ p.name }} · {{ p.cardsPerPack }} cards</figcaption>
+                    </figure>
+                {% endfor %}
+            </div>
+            <div class="cards-pack-copy">
+                <h3 class="pillar-title">EARN PACKS. OR BUY THEM WITH WHAT YOU'VE WON.</h3>
+                {% if s.rewards is not empty %}
+                    <ul class="cards-rewards">
+                        {% for r in s.rewards %}
+                            <li><strong>{{ triggerWords[r.trigger]|default(r.trigger) }}</strong> and get {{ r.count == 1 ? 'a' : r.count }} {{ r.band }} {{ r.count == 1 ? 'pack' : 'packs' }}.</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                <p>Or buy packs in the hub shop with owner money your clubs have earned. Prices change every week. There are no real-money purchases.</p>
+                {% if s.stats.packsOpened24h > 0 or s.stats.cardsRevealed7d > 0 %}
+                    <p class="cards-stats vt">
+                        {% if s.stats.packsOpened24h > 0 %}<span><strong>{{ s.stats.packsOpened24h }}</strong> {{ s.stats.packsOpened24h == 1 ? 'pack' : 'packs' }} opened today</span>{% endif %}
+                        {% if s.stats.cardsRevealed7d > 0 %}<span><strong>{{ s.stats.cardsRevealed7d }}</strong> cards played in cups this week{% if s.stats.decisive7d > 0 %}, <strong>{{ s.stats.decisive7d }}</strong> decisive{% endif %}</span>{% endif %}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <details class="cards-all">
+            <summary class="pixel">SEE ALL {{ s.cards|length }} CARDS</summary>
+            <div class="cards-grid">
+                {% for c in s.cards %}{{ k.card(c, ' tcard--sm') }}{% endfor %}
+            </div>
+        </details>
+    </div>
+</section>
+{% endif %}

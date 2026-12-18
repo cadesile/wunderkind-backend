@@ -198,6 +198,100 @@ class SeedMatchNarrativeTemplatesCommand extends AbstractSeedEventTemplatesComma
                     '{playerA} is frustrated after being starved of service so far.',
                 ],
             ],
+            // ── Match report v2 (2026-12-18): extra time, shoot-out, big moments ─────────────
+            // No graph edges in or out: MatchNarrativeGeneratorService calls these by node
+            // type at the right moment, never walks into them. Placeholders: {team},
+            // {score} ("2-1"), {scorer}, {count} ("7th"), {taker}, {goalkeeper}.
+            'ET_KICKOFF' => [
+                'next' => [],
+                'lines' => [
+                    'Extra time is under way.',
+                    'Thirty more minutes to settle it. Extra time begins.',
+                    'Tired legs everywhere as extra time gets going.',
+                ],
+            ],
+            'ET_HALF_TIME' => [
+                'next' => [],
+                'lines' => [
+                    'Half-time in extra time.',
+                    'The teams swap ends. Fifteen minutes left.',
+                ],
+            ],
+            'SHOOTOUT_START' => [
+                'next' => [],
+                'lines' => [
+                    'It goes to penalties!',
+                    'Nothing to separate them. Penalties it is!',
+                    'Penalties will decide this one.',
+                ],
+            ],
+            'SHOOTOUT_SCORED' => [
+                'next' => [],
+                'lines' => [
+                    '{taker} sends the keeper the wrong way. Scored!',
+                    '{taker} smashes it into the top corner!',
+                    '{taker} rolls it calmly into the bottom corner.',
+                    '{taker} scores, {goalkeeper} got a hand to it but not enough!',
+                ],
+            ],
+            'SHOOTOUT_SAVED' => [
+                'next' => [],
+                'lines' => [
+                    '{goalkeeper} saves from {taker}!',
+                    '{goalkeeper} guesses right and keeps out {taker}\'s kick!',
+                    'Saved! {goalkeeper} denies {taker}!',
+                ],
+            ],
+            'SHOOTOUT_MISSED' => [
+                'next' => [],
+                'lines' => [
+                    '{taker} blazes it over the bar!',
+                    '{taker} hits the post!',
+                    '{taker} drags it wide!',
+                ],
+            ],
+            'MOMENT_OPENER' => [
+                'next' => [],
+                'lines' => [
+                    '{team} take the lead!',
+                    'The deadlock is broken. {team} are in front.',
+                ],
+            ],
+            'MOMENT_EQUALISER' => [
+                'next' => [],
+                'lines' => [
+                    '{team} are level! It\'s {score}.',
+                    'Game on! {team} pull it back to {score}.',
+                ],
+            ],
+            'MOMENT_GO_AHEAD' => [
+                'next' => [],
+                'lines' => [
+                    '{team} are back in front!',
+                    '{team} edge ahead, {score}.',
+                ],
+            ],
+            'MOMENT_LATE_WINNER' => [
+                'next' => [],
+                'lines' => [
+                    'Surely that\'s the winner for {team}!',
+                    'Late drama! {team} snatch it at the death!',
+                ],
+            ],
+            'MOMENT_COMEBACK' => [
+                'next' => [],
+                'lines' => [
+                    'What a turnaround! {team} have come from behind!',
+                    'From behind to in front. {team} have turned this around!',
+                ],
+            ],
+            'GOAL_TALLY' => [
+                'next' => [],
+                'lines' => [
+                    'That\'s {scorer}\'s {count} goal of the season.',
+                    '{scorer} adds to the tally, the {count} of the season.',
+                ],
+            ],
         ];
 
         $templates = [];

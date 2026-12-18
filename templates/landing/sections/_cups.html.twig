@@ -1,0 +1,114 @@
+{#
+   Cups (#cups), added 2026-12-18 (thread "Refresh the website landing page").
+
+   Sits straight after the plot map and before the cards, in the order of the owner's loop.
+   Three panels:
+     - OPEN FOR ENTRY / IN PROGRESS: real cups from the same CupTelemetryService band the
+       telemetry terminal reads (`cups`), so the two never disagree.
+     - THE PRIZE LADDER: what each round pays, from CupTelemetryService::prizeLadder() for a
+       real cup when one has a prize, else an 8-club £2m example that says it is an example.
+     - AWARDED THIS WEEK: prize money settled ties awarded in the last 7 days.
+   The latest final (_cup_results) follows directly after this section.
+
+   RULE (Courtney, 2026-12-18): wherever a cup is shown, its tournament LOGO and its TROPHY are
+   shown together. Every cup here renders through the shared .cup-mark slot, which landing.js
+   fills with both sprites (mountCupMarks); never draw one without the other.
+#}
+{% macro money(pence) -%}
+    {%- set pounds = (pence / 100)|round(0, 'floor') -%}
+    {%- if pounds >= 1000000 -%}£{{ (pounds / 1000000)|round(pounds % 1000000 == 0 ? 0 : 1)|number_format(pounds % 1000000 == 0 ? 0 : 1) }}m
+    {%- elseif pounds >= 1000 -%}£{{ (pounds / 1000)|round(0)|number_format }}k
+    {%- else -%}£{{ pounds|number_format }}{%- endif -%}
+{%- endmacro %}
+{% macro mark(name, trophy, branding, size) -%}
+    <span class="cup-mark cup-mark--{{ size|default('md') }}"
+          data-cup-mark="{{ {name: name, trophy: trophy, logo: branding.logo|default(null), primary: branding.primaryColour|default(null), secondary: branding.secondaryColour|default(null)}|json_encode|e('html_attr') }}"
+          aria-hidden="true"></span>
+{%- endmacro %}
+{% import _self as c %}
+<section class="cups-section" id="cups" aria-labelledby="cups-title">
+    <div class="wrap">
+        <div class="section-label">Cups</div>
+        <h2 class="section-title" id="cups-title">PLAY OTHER OWNERS. EVERY ROUND PAYS.</h2>
+        <p class="section-sub">Knockout cups between players' clubs. Enter any of your clubs from the game hub, win a tie and the prize money is yours, then go again in the next round.</p>
+
+        <div class="cups-grid">
+            <div class="cups-panel">
+                {% if cups and cups.open is not empty %}
+                    <h3 class="cups-panel-title pixel">OPEN FOR ENTRY</h3>
+                    <ul class="cups-list">
+                        {% for cup in cups.open %}
+                            <li class="cups-row"{% if cup.branding.primaryColour|default(null) %} style="--cup-colour: {{ cup.branding.primaryColour }}"{% endif %}>
+                                {{ c.mark(cup.name, cup.trophy, cup.branding, 'md') }}
+                                <div class="cups-row-body">
+                                    <span class="cups-row-name pixel">{{ cup.name|upper }}</span>
+                                    <span class="cups-row-meta vt">{{ cup.entered }} of {{ cup.capacity }} clubs in{% if cup.entryFeePence > 0 %} · entry {{ c.money(cup.entryFeePence) }}{% else %} · free entry{% endif %}</span>
+                                </div>
+                                {% if cup.prizePence > 0 %}<span class="cups-row-prize pixel">{{ c.money(cup.prizePence) }}</span>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if cups and cups.live is not empty %}
+                    <h3 class="cups-panel-title pixel">IN PROGRESS</h3>
+                    <ul class="cups-list">
+                        {% for cup in cups.live %}
+                            <li class="cups-row"{% if cup.branding.primaryColour|default(null) %} style="--cup-colour: {{ cup.branding.primaryColour }}"{% endif %}>
+                                {{ c.mark(cup.name, cup.trophy, cup.branding, 'md') }}
+                                <div class="cups-row-body">
+                                    <span class="cups-row-name pixel">{{ cup.name|upper }}</span>
+                                    <span class="cups-row-meta vt">{{ cup.roundName|lower|capitalize }} · {{ cup.clubsLeft }} clubs left</span>
+                                </div>
+                                {% if cup.prizePence > 0 %}<span class="cups-row-prize pixel">{{ c.money(cup.prizePence) }}</span>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if not cups or (cups.open is empty and cups.live is empty) %}
+                    <h3 class="cups-panel-title pixel">NEXT CUPS</h3>
+                    <p class="cups-empty vt">No cup is taking entries right this minute. New cups open on a schedule: check the game hub's CUPS tab.</p>
+                {% endif %}
+
+                <ul class="cups-how">
+                    <li><strong>Enter from the hub.</strong> Pick which save's club to send. Each club needs its own entry.</li>
+                    <li><strong>The draw, then the ties.</strong> Rounds resolve on a timer, whether you are online or not.</li>
+                    <li><strong>Pick your cards.</strong> Up to the cup's card limit, hidden from your opponent until the final whistle.</li>
+                </ul>
+            </div>
+
+            <div class="cups-panel cups-ladder"{% if cupShowcase.example.branding.primaryColour|default(null) %} style="--cup-colour: {{ cupShowcase.example.branding.primaryColour }}"{% endif %}>
+                <h3 class="cups-panel-title pixel">THE PRIZE LADDER</h3>
+                {% if cupShowcase.example.real %}
+                    <div class="cups-pladder-head">
+                        {{ c.mark(cupShowcase.example.name, cupShowcase.example.trophy, cupShowcase.example.branding, 'lg') }}
+                        <div>
+                            <span class="cups-row-name pixel">{{ cupShowcase.example.name|upper }}</span>
+                            <span class="cups-row-meta vt">{{ cupShowcase.example.capacity }} clubs · what each win pays</span>
+                        </div>
+                    </div>
+                {% else %}
+                    <p class="cups-row-meta vt">Example: an {{ cupShowcase.example.capacity }}-club cup with a {{ c.money(cupShowcase.example.prizePence) }} victor's prize.</p>
+                {% endif %}
+
+                {% set top = (cupShowcase.ladder|first).prizePence %}
+                <ol class="prize-ladder">
+                    {% for r in cupShowcase.ladder %}
+                        <li class="pladder-row{% if loop.first %} pladder-row--final{% endif %}">
+                            <span class="pladder-round pixel">{{ r.name }}</span>
+                            <span class="pladder-bar" style="--w: {{ top > 0 ? max(6, (r.prizePence / top * 100)|round) : 6 }}%"></span>
+                            <span class="pladder-prize pixel">{{ c.money(r.prizePence) }}</span>
+                            <span class="pladder-who vt">{{ r.winners }} {{ r.winners == 1 ? 'winner' : 'winners' }}</span>
+                        </li>
+                    {% endfor %}
+                </ol>
+                {% set champion = cupShowcase.ladder|reduce((carry, r) => carry + r.prizePence, 0) %}
+                <p class="pladder-total vt">The champion wins every round on the way, so collects <strong class="tcup-gold">{{ c.money(champion) }}</strong> in all.</p>
+                {% if cupShowcase.awarded7d > 0 %}
+                    <p class="pladder-awarded vt"><strong>{{ c.money(cupShowcase.awarded7d) }}</strong> awarded in cup ties in the last 7 days.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>

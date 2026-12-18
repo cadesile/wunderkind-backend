@@ -120,6 +120,19 @@ services:
             $apiKey: '%env(string:LOCATION_ENRICHER_API_KEY)%'
             $model: '%env(string:PA_ADVICE_MODEL)%'
 
+    # AI match commentary (2026-12-18). Same key, its own model (MATCH_AI_MODEL) so commentary
+    # quality can be tried per deploy. With no key, AI rounds keep the programmatic commentary
+    # and their report says ai.status = unavailable.
+    app.ai.match_commentary_client:
+        class: App\Service\Ai\AnthropicJsonClient
+        arguments:
+            $apiKey: '%env(string:LOCATION_ENRICHER_API_KEY)%'
+            $model: '%env(string:MATCH_AI_MODEL)%'
+
+    App\Service\MatchEngine\Ai\MatchCommentaryEnhancer:
+        arguments:
+            $client: '@app.ai.match_commentary_client'
+
     App\Service\PersonalAssistant\PaAdviceGeneratorInterface:
         class: App\Service\PersonalAssistant\ClaudePaAdviceGenerator
         arguments:
