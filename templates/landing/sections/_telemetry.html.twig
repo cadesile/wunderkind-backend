@@ -147,6 +147,9 @@
                     {% if cups.nextResultAt %}
                         <span class="tcup-next vt">NEXT RESULT IN <span data-countdown-to="{{ cups.nextResultAt|date('c') }}">—</span></span>
                     {% endif %}
+                    {% if cupShowcase is defined and cupShowcase.awarded7d > 0 %}
+                        <span class="tcup-next vt">PRIZES AWARDED, 7 DAYS <span class="tcup-gold">£{{ (cupShowcase.awarded7d / 100)|round(0, 'floor')|number_format }}</span></span>
+                    {% endif %}
                 </div>
 
                 <div class="tcup-body">
@@ -160,7 +163,7 @@
 
                         {% for cup in cups.live %}
                             {% if cup.isFinal %}
-                                <article class="tcup-final">
+                                <article class="tcup-final"{% if cup.branding.primaryColour|default(null) %} style="--cup-colour: {{ cup.branding.primaryColour }}"{% endif %}>
                                     <div class="tcup-final-head">
                                         <span class="tcup-final-chip pixel">FINAL</span>
                                         <span class="tcup-final-name pixel">{{ cup.name|upper }}</span>
@@ -172,7 +175,7 @@
                                             <span class="tcup-final-club">{{ fx.home.name }}</span>
                                         </div>
                                         <div class="tcup-final-centre">
-                                            <span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                            <span class="cup-pair"><span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo|default(null), name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
                                             <span class="tcup-final-lbl vt">{{ cup.timerLabel }}</span>
                                             {% if cup.timerAt %}
                                                 <span class="tcup-final-timer pixel" data-countdown-to="{{ cup.timerAt|date('c') }}">—</span>
@@ -189,9 +192,9 @@
                                     </div>
                                 </article>
                             {% else %}
-                                <article class="tcup-card">
+                                <article class="tcup-card"{% if cup.branding.primaryColour|default(null) %} style="--cup-colour: {{ cup.branding.primaryColour }}"{% endif %}>
                                     <div class="tcup-card-head">
-                                        <span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                        <span class="cup-pair"><span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo|default(null), name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
                                         <div class="tcup-card-id">
                                             <div class="tcup-card-name pixel">{{ cup.name|upper }}</div>
                                             <div class="tcup-card-meta vt">{{ cup.roundName }} · {{ cup.clubsLeft }} OF {{ cup.capacity }} LEFT</div>
@@ -218,9 +221,9 @@
                         {% endfor %}
 
                         {% for cup in cups.open %}
-                            <article class="tcup-card">
+                            <article class="tcup-card"{% if cup.branding.primaryColour|default(null) %} style="--cup-colour: {{ cup.branding.primaryColour }}"{% endif %}>
                                 <div class="tcup-card-head">
-                                    <span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                    <span class="cup-pair"><span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo|default(null), name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
                                     <div class="tcup-card-id">
                                         <div class="tcup-card-name pixel">{{ cup.name|upper }}</div>
                                         <div class="tcup-card-meta vt">{{ cup.capacity }} CLUBS{% if cup.entryFeePence > 0 %} · ENTRY £{{ (cup.entryFeePence / 100)|round(0, 'floor')|number_format }}{% endif %}</div>
@@ -250,7 +253,7 @@
                             <ol class="tcup-winners-list">
                                 {% for w in cups.winners %}
                                     <li class="tcup-winner" data-club-badge="{{ w.badge|json_encode|e('html_attr') }}">
-                                        <span class="tcup-trophy tcup-trophy--sm" data-trophy="{{ w.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                        <span class="cup-pair cup-pair--sm"><span class="tcup-logo tcup-logo--sm" data-tournament-logo="{{ {logo: w.branding.logo|default(null), name: w.cupName}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy tcup-trophy--sm" data-trophy="{{ w.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
                                         <span class="tcup-badge tcup-badge--only" aria-hidden="true"></span>
                                         <span class="tcup-winner-text">
                                             <span class="tcup-winner-club">{{ w.clubName }}</span>
@@ -259,7 +262,7 @@
                                     </li>
                                 {% endfor %}
                             </ol>
-                            <a href="#cup-results" class="btn btn-outline btn-sm pixel">ALL CUP RESULTS</a>
+                            <a href="#cups" class="btn btn-outline btn-sm pixel">ALL CUPS</a>
                         </aside>
                     {% endif %}
                 </div>
@@ -282,8 +285,23 @@
                                 <span class="terminal-feed-category pixel">{{ event.categoryLabel }}</span>
                                 <span class="terminal-feed-line">
                                     {# NEW: cup events carry the cup's TrophyConfig in event.trophy. #}
-                                    {% if event.trophy|default(null) %}
-                                        <span class="terminal-feed-trophy" data-trophy="{{ event.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                    {# CUP and CARD lines carry the cup's TrophyConfig in event.trophy and,
+                                       from 2026-12-18, its branding (logo) in event.branding: the logo
+                                       and trophy are always drawn as a pair. CARD lines also draw the
+                                       played card. Snapshots written before then have no branding, so
+                                       the logo slot is simply left out for them. #}
+                                    {% if event.card|default(null) %}
+                                        <span class="terminal-feed-card" data-card-art="{{ {effect: event.card.effect, art: event.card.art}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                    {% endif %}
+                                    {% if event.trophy|default(null) or event.branding|default(null) %}
+                                        <span class="cup-pair cup-pair--sm">
+                                            {% if event.branding|default(null) %}
+                                                <span class="tcup-logo tcup-logo--sm" data-tournament-logo="{{ {logo: event.branding.logo|default(null), name: event.meta.cupName|default('')}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                            {% endif %}
+                                            {% if event.trophy|default(null) %}
+                                                <span class="terminal-feed-trophy" data-trophy="{{ event.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                            {% endif %}
+                                        </span>
                                     {% endif %}
                                     {% for named in event.clubs|default([]) %}
                                         {% if named.badge %}
