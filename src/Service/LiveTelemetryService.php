@@ -9,6 +9,10 @@ use App\Repository\MatchResultRepository;
 use App\Repository\SeasonRecordRepository;
 use App\Repository\SyncRecordRepository;
 use App\Service\Competition\CupTelemetryService;
+use App\Entity\TournamentCard\CompetitionResultCard;
+use App\Enum\TournamentCard\CardEffectType;
+use App\Enum\TournamentCard\CardVerdict;
+use App\Repository\TournamentCard\CompetitionResultCardRepository;
 use App\Entity\LiveTelemetrySnapshot;
 
 /**
@@ -80,6 +84,13 @@ class LiveTelemetryService
     private const TOP_TRANSFER_EVENTS_LIMIT  = 5;
     private const TOP_SCORER_EVENTS_LIMIT    = 5;
     private const CUP_EVENTS_LIMIT           = 5;
+    private const CARD_EVENTS_LIMIT          = 5;
+
+    /** How cup round labels read inside a sentence ("in the Winter Cup semi-final"). */
+    private const ROUND_PHRASES = [
+        'R64' => 'round of 64', 'R32' => 'round of 32', 'R16' => 'round of 16',
+        'QF' => 'quarter-final', 'SF' => 'semi-final', 'FINAL' => 'final',
+    ];
 
     /**
      * Cap on the merged feed after all sources are combined — without this, adding
@@ -207,6 +218,9 @@ class LiveTelemetryService
         // Sync payload text may hold the app's saved-text and money tokens
         // (⟦t:key|{…}⟧, ⟦mw…⟧): drawn as English here, once, before the snapshot is stored.
         private readonly SavedTextRenderer $savedTextRenderer,
+        // Tournament cards revealed after a tie (CARD lines). Only settled results ever hold
+        // a CompetitionResultCard row, so nothing private can reach the feed from here.
+        private readonly CompetitionResultCardRepository $resultCardRepository,
     ) {}
 
     public function refresh(): void
@@ -233,6 +247,15 @@ class LiveTelemetryService
             self::CUP_EVENTS_LIMIT,
         );
 
+        $cardRows = array_map(
+            self::cardRow(...),
+            $this->resultCardRepository->findRevealedSince(
+                $now->modify('-' . self::EVENTS_WINDOW_DAYS . ' days'),
+                [CardVerdict::DECISIVE, CardVerdict::CANCELLED],
+                self::CARD_EVENTS_LIMIT,
+            ),
+        );
+
         $dressingRoomEvents = self::buildDressingRoomEvents($syncRows, $now);
         $dilutionEvents     = self::buildDilutionEvents($syncRows, $now);
         $covenantEvents     = self::buildCovenantEvents($syncRows, $now);
@@ -252,6 +275,7 @@ class LiveTelemetryService
             self::buildTopTransferEvents($syncRows, $now, self::TOP_TRANSFER_EVENTS_LIMIT),
             array_slice($topScorerEvents, 0, self::TOP_SCORER_EVENTS_LIMIT),
             self::buildCupEvents($cupRows, $now),
+            self::buildCardEvents($cardRows, $now),
         ], self::TOTAL_FEED_LIMIT));
 
         $events = self::renderSavedText($events, $this->savedTextRenderer);
@@ -549,7 +573,7 @@ class LiveTelemetryService
      * than into the sentence: the feed's convention is one figure per item, formatted once,
      * and the boardroom overlay reads it from there.
      *
-     * @param list<array{clubName: string, clubId: ?string, clubBadge: array{home: ?array, away: ?array, badge: ?array}, trophy: ?array, cupName: string, winnerScore: int, loserScore: int, wentToExtraTime: bool, wentToPenalties: bool, penaltyWinner: ?int, penaltyLoser: ?int, prizePence: int, completedAt: \DateTimeImmutable}> $rows
+     * @param list<array{clubName: string, clubId: ?string, clubBadge: array{home: ?array, away: ?array, badge: ?array}, trophy: ?array, branding: array, cupName: string, winnerScore: int, loserScore: int, wentToExtraTime: bool, wentToPenalties: bool, penaltyWinner: ?int, penaltyLoser: ?int, prizePence: int, completedAt: \DateTimeImmutable}> $rows
      * @return array<int, array<string, mixed>>
      */
     public static function buildCupEvents(array $rows, \DateTimeImmutable $now): array
@@ -569,10 +593,124 @@ class LiveTelemetryService
                 clubBadge: $row['clubBadge'],
                 clubId: $row['clubId'],
                 trophy: $row['trophy'],
+                branding: $row['branding'] ?? null,
             );
         }
 
         return $events;
+    }
+
+    /**
+     * The eleventh source: tournament cards that swung a tie (DECISIVE) or were wiped out by a
+     * counter card (CANCELLED). Pure function (given $now) over rows from cardRow().
+     *
+     * A card is private until its tie resolves; CompetitionResultCard is written at that
+     * moment, so every row here is already shown to both owners in the match report. Cards
+     * that were never played, and cards waiting on a draw, are never read.
+     *
+     * Carries the cup's `trophy` and `branding` like a CUP line, plus `card` so the page can
+     * draw the card sprite.
+     *
+     * @param list<array{at: \DateTimeImmutable, clubName: string, clubId: ?string, clubBadge: array, opponentName: string, cupName: string, roundLabel: string, verdict: string, won: bool, card: array, trophy: ?array, branding: ?array}> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildCardEvents(array $rows, \DateTimeImmutable $now): array
+    {
+        $events = [];
+
+        foreach ($rows as $row) {
+            $text = self::describeCardMoment($row);
+            if ($text === null) {
+                continue;
+            }
+
+            $events[] = self::event(
+                $row['at'],
+                $now,
+                'CARD',
+                '[CUP // CARD PLAYED]',
+                $row['clubName'],
+                $text,
+                meta: ['cupName' => $row['cupName'], 'verdict' => $row['verdict']],
+                clubBadge: $row['clubBadge'],
+                clubId: $row['clubId'],
+                alsoNamed: [$row['opponentName']],
+                trophy: $row['trophy'],
+                branding: $row['branding'],
+                card: $row['card'],
+            );
+        }
+
+        return $events;
+    }
+
+    /**
+     * "Spot Kick Ace was decisive as Dover Athletic beat Hythe Town in the Winter Cup semi-final."
+     * "Hythe Town's Team Talk was cancelled by a Dover Athletic counter card in the Winter Cup final."
+     *
+     * @param array{clubName: string, opponentName: string, cupName: string, roundLabel: string, verdict: string, won: bool, card: array{name: string}} $row
+     */
+    public static function describeCardMoment(array $row): ?string
+    {
+        $where = sprintf('in the %s %s', $row['cupName'], self::ROUND_PHRASES[$row['roundLabel']] ?? 'tie');
+
+        return match ($row['verdict']) {
+            CardVerdict::DECISIVE->value => $row['won']
+                ? sprintf('%s was decisive as %s beat %s %s.', $row['card']['name'], $row['clubName'], $row['opponentName'], $where)
+                : null,
+            CardVerdict::CANCELLED->value => sprintf(
+                '%s %s was cancelled by a %s counter card %s.',
+                self::possessive($row['clubName']), $row['card']['name'], $row['opponentName'], $where,
+            ),
+            default => null,
+        };
+    }
+
+    /** "Hythe Town's", "Folkestone Rovers'". */
+    private static function possessive(string $name): string
+    {
+        return str_ends_with(strtolower($name), 's') ? $name . "'" : $name . "'s";
+    }
+
+    /**
+     * One revealed card as a plain row for buildCardEvents(). Club identities are the FROZEN
+     * copies on the result, like every other cup line, so a deleted club still names.
+     *
+     * @return array<string, mixed>
+     */
+    private static function cardRow(CompetitionResultCard $c): array
+    {
+        $result   = $c->getResult();
+        $fixture  = $result->getFixture();
+        $round    = $fixture->getRound();
+        $template = $round->getActiveCompetition()->getTemplate();
+        $home     = $c->getSide() === 'home';
+        $own      = $home ? $result->getHomeClubJson() : $result->getAwayClubJson();
+        $other    = $home ? $result->getAwayClubJson() : $result->getHomeClubJson();
+        $clubId   = $own['clubId'] ?? $own['id'] ?? null;
+        $snapshot = $c->getCardSnapshot();
+        $effect   = CardEffectType::tryFrom((string) ($snapshot['effectType'] ?? ''));
+
+        return [
+            'at'           => $c->getCreatedAt(),
+            'clubName'     => (string) ($own['name'] ?? $own['clubName'] ?? 'Unknown FC'),
+            'clubId'       => is_string($clubId) && $clubId !== '' ? $clubId : null,
+            'clubBadge'    => ['home' => $own['homeKitConfig'] ?? null, 'away' => $own['awayKitConfig'] ?? null, 'badge' => $own['badgeConfig'] ?? null],
+            'opponentName' => (string) ($other['name'] ?? $other['clubName'] ?? 'Unknown FC'),
+            'cupName'      => $template->getName(),
+            'roundLabel'   => $round->getLabel(),
+            'verdict'      => $c->getVerdict()->value,
+            'won'          => $fixture->getWinnerEntrant()?->getId()->equals($c->getEntrant()->getId()) === true,
+            'card'         => [
+                'effect'  => $effect?->value,
+                'band'    => (string) ($snapshot['band'] ?? ''),
+                'name'    => (string) (($snapshot['name'] ?? null) ?: ($effect?->label() ?? 'Card')),
+                'verdict' => $c->getVerdict()->value,
+                'art'     => $snapshot['art'] ?? null,
+            ],
+            'trophy'       => $template->getTrophy(),
+            'branding'     => $template->getBranding(),
+        ];
     }
 
     /**
@@ -1258,6 +1396,8 @@ class LiveTelemetryService
                 'clubId'        => $event['clubId'] ?? null,
                 'clubs'         => $event['clubs'] ?? [],
                 'trophy'        => $event['trophy'] ?? null,
+                'branding'      => $event['branding'] ?? null,
+                'card'          => $event['card'] ?? null,
             ],
             $events,
         );
@@ -1504,6 +1644,8 @@ class LiveTelemetryService
         ?string $clubId = null,
         array $alsoNamed = [],
         ?array $trophy = null,
+        ?array $branding = null,
+        ?array $card = null,
     ): array {
         return [
             'time'          => self::relativeTime($at, $now),
@@ -1537,6 +1679,13 @@ class LiveTelemetryService
             // not to a promotion or a transfer. Must also be listed in
             // mergeEventsByRecency()'s whitelist, or it is dropped before render.
             'trophy'        => $trophy,
+            // The cup's branding block (colours + tournament logo config), drawn beside the
+            // trophy so a cup line always shows the pair. Set wherever `trophy` is: CUP and
+            // CARD lines. Listed in mergeEventsByRecency()'s whitelist for the same reason.
+            'branding'      => $branding,
+            // CARD lines only: the played card {effect, band, name, verdict, art} so the line
+            // can draw the card sprite. Only cards already revealed post-match ever get here.
+            'card'          => $card,
             'at'            => $at,
         ];
     }

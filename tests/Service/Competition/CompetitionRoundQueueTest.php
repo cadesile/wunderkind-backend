@@ -215,6 +215,61 @@ class CompetitionRoundQueueTest extends KernelTestCase
     }
 
     /**
+     * An AI round publishes exactly like a programmatic one (same mechanics decide the result,
+     * Courtney 2026-12-18), marks its reports pending and queues the commentary on `matchai`.
+     * A programmatic round queues nothing there.
+     */
+    public function testAnAiRoundQueuesItsCommentaryAfterPublishing(): void
+    {
+        $instance = $this->lockedCompetition();
+        $round    = $this->firstRound($instance);
+        $round->setMatchEngineIdentifier(\App\Enum\Competition\MatchEngineIdentifier::AI_ASSISTED);
+        $this->em->flush();
+        $this->drawService->forceDrawRound($round);
+        $this->em->refresh($round);
+
+        /** @var InMemoryTransport $matchai */
+        $matchai = self::getContainer()->get('messenger.transport.matchai');
+        $matchai->reset();
+
+        (self::getContainer()->get(ResolveCompetitionRoundMessageHandler::class))(new ResolveCompetitionRoundMessage((string) $round->getId()));
+
+        $sent = $matchai->getSent();
+        self::assertCount(1, $sent);
+        self::assertInstanceOf(\App\Message\Competition\EnhanceMatchReportsMessage::class, $sent[0]->getMessage());
+        self::assertSame((string) $round->getId(), $sent[0]->getMessage()->roundId);
+
+        $results = self::getContainer()->get(\App\Repository\Competition\CompetitionResultRepository::class)->findAll();
+        self::assertNotEmpty($results);
+        foreach ($results as $result) {
+            self::assertSame('pending', $result->getReport()['ai']['status'] ?? null);
+        }
+
+        // With no API key in tests the handler leaves the programmatic words and says why.
+        self::getContainer()->get(\App\MessageHandler\Competition\EnhanceMatchReportsMessageHandler::class)($sent[0]->getMessage());
+        $this->em->clear();
+        foreach (self::getContainer()->get(\App\Repository\Competition\CompetitionResultRepository::class)->findAll() as $result) {
+            self::assertSame('unavailable', $result->getReport()['ai']['status']);
+            self::assertNotEmpty($result->getNarrativePayload());
+        }
+    }
+
+    public function testAProgrammaticRoundQueuesNoCommentary(): void
+    {
+        $instance = $this->lockedCompetition();
+        $round    = $this->firstRound($instance);
+        $this->drawService->forceDrawRound($round);
+        $this->em->refresh($round);
+
+        /** @var InMemoryTransport $matchai */
+        $matchai = self::getContainer()->get('messenger.transport.matchai');
+        $matchai->reset();
+        (self::getContainer()->get(ResolveCompetitionRoundMessageHandler::class))(new ResolveCompetitionRoundMessage((string) $round->getId()));
+
+        self::assertCount(0, $matchai->getSent());
+    }
+
+    /**
      * A successful draw must queue a response-cache warm, and must not warm inline.
      *
      * Inline is the thing that was wrong before: this handler has the round's entrants in its

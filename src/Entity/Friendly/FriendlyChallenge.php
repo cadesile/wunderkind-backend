@@ -146,6 +146,10 @@ class FriendlyChallenge
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $narrativePayload = null;
 
+    /** Public match report v2 (MatchReportBuilder, 2026-12-18); null before v2. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $report = null;
+
     public function __construct(
         Club $challengerClub,
         string $venue,
@@ -221,6 +225,8 @@ class FriendlyChallenge
     public function getAwayLineupJson(): ?array { return $this->awayLineupJson; }
     public function getNarrativePayload(): ?array { return $this->narrativePayload; }
 
+    public function getReport(): ?array { return $this->report; }
+
     /**
      * Records the played result.
      *
@@ -238,6 +244,7 @@ class FriendlyChallenge
         array $awayLineupJson,
         array $narrativePayload,
         \DateTimeImmutable $resolvedAt,
+        ?array $report = null,
     ): static {
         $this->homeScore        = $homeScore;
         $this->awayScore        = $awayScore;
@@ -246,6 +253,7 @@ class FriendlyChallenge
         $this->homeLineupJson   = $homeLineupJson;
         $this->awayLineupJson   = $awayLineupJson;
         $this->narrativePayload = $narrativePayload;
+        $this->report           = $report;
         $this->resolvedAt       = $resolvedAt;
         $this->status           = FriendlyChallengeStatus::COMPLETE;
 

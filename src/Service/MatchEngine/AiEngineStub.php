@@ -3,16 +3,23 @@
 namespace App\Service\MatchEngine;
 
 use App\Enum\Competition\MatchEngineIdentifier;
+use App\Service\MatchEngine\Ai\MatchCommentaryEnhancer;
 use Psr\Log\LoggerInterface;
 
 /**
- * Stands in for Type B (AI-Assisted) and Type C (Narrative AI) in Phase 1. Both
- * identifiers are real, selectable MatchEngineIdentifier values — a template can
- * already be configured to use either — but both are served by this single stub,
- * which delegates the scoreline (and its already-generated narrativePayload) to
- * DeterministicEngine. A template pointed at an AI tier still produces a playable round instead of
- * hard-failing a live tournament. Real LLM integration (prompt/data mapping) is
- * explicitly out of scope for Phase 1 per the source brief's own open question.
+ * Serves both AI engine identifiers (Courtney, 2026-12-18: "the AI side only enhances the story
+ * presented to the user; the same underlying mechanics decide results").
+ *
+ * The scoreline, events, shoot-out and card effects come from DeterministicEngine, unchanged,
+ * so an AI round is exactly as fair and reproducible as a programmatic one and card verdict
+ * replays still work. This class only marks the report `ai.status = pending` with the mode the
+ * identifier asks for; the words are written after the round publishes, off the resolve path,
+ * by EnhanceMatchReportsMessageHandler -> MatchCommentaryEnhancer (Claude can take tens of
+ * seconds per match, and a round must never wait on it). Until then, and for good if the AI is
+ * unavailable, players get the programmatic commentary.
+ *
+ *  - AI_ASSISTED  -> mode `rewrite` ("programmatic + AI")
+ *  - AI_NARRATIVE -> mode `story`   ("AI-led story", meant for finals; later video)
  */
 class AiEngineStub implements MatchEngineInterface
 {
@@ -28,10 +35,6 @@ class AiEngineStub implements MatchEngineInterface
 
     public function resolve(MatchEngineSide $home, MatchEngineSide $away, MatchEngineContext $context): MatchEngineResult
     {
-        $this->logger->warning('AI match engine is not implemented in Phase 1 — falling back to deterministic scoring.', [
-            'matchId' => $context->matchId,
-        ]);
-
         $result = $this->deterministicEngine->resolve($home, $away, $context);
 
         $requestedEngine  = ($context->requestedEngine ?? MatchEngineIdentifier::AI_ASSISTED)->value;
@@ -40,8 +43,11 @@ class AiEngineStub implements MatchEngineInterface
             'requestedEngine' => $requestedEngine,
             'resolvedBy'      => MatchEngineIdentifier::DETERMINISTIC->value,
             'delegatedFrom'   => $requestedEngine,
-            'fallbackReason'  => 'AI match engine is not implemented in Phase 1 — fell back to deterministic scoring.',
+            'note'            => 'Result decided by the deterministic engine; AI writes the commentary after publish.',
         ]);
+
+        $mode   = $requestedEngine === MatchEngineIdentifier::AI_NARRATIVE->value ? MatchCommentaryEnhancer::MODE_STORY : MatchCommentaryEnhancer::MODE_REWRITE;
+        $report = $result->report === null ? null : MatchCommentaryEnhancer::withAi($result->report, ['status' => MatchCommentaryEnhancer::STATUS_PENDING, 'mode' => $mode]);
 
         return new MatchEngineResult(
             $result->homeScore,
@@ -55,6 +61,7 @@ class AiEngineStub implements MatchEngineInterface
             $result->penaltyHomeScore,
             $result->penaltyAwayScore,
             $computationAudit,
+            $report,
         );
     }
 }

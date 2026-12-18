@@ -410,6 +410,9 @@ class MatchQueryService
                 ? CompetitionRegistrationService::formatLineupForClient($resultEntity->getAwayLineupJson())
                 : CompetitionRegistrationService::formatSnapshotXiForClient($awaySnapshotPlayers),
             'narrativePayload' => $resultEntity?->getNarrativePayload() ?? [],
+            // Match report v2 (2026-12-18): structured events, team stats, shoot-out kicks, star
+            // player. Null before a result and for results generated before v2.
+            'report'           => $resultEntity?->getReport(),
             // Tournament cards both sides played, with each card's verdict. Only once a result
             // exists: before kick-off neither side may see the other's cards (nor, through
             // this public endpoint, its own; that is the competition viewer block's job).
@@ -489,6 +492,7 @@ class MatchQueryService
                 ? CompetitionRegistrationService::formatLineupForClient($challenge->getAwayLineupJson(), $awaySnapshotPlayers)
                 : CompetitionRegistrationService::formatSnapshotXiForClient($awaySnapshotPlayers),
             'narrativePayload' => $challenge->getNarrativePayload() ?? [],
+            'report'           => $challenge->getReport(),
         ];
     }
 
