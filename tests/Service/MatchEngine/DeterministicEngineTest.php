@@ -583,7 +583,7 @@ class DeterministicEngineTest extends TestCase
         $this->assertSame($result->awayScore, $audit['outcome']['awayScore']);
     }
 
-    public function testAiEngineStubPreservesComputationAuditAndRecordsFallbackMetadata(): void
+    public function testAiEnginesKeepTheDeterministicResultAndQueueTheirCommentaryMode(): void
     {
         $engine = $this->makeEngine();
         $stub   = new \App\Service\MatchEngine\AiEngineStub($engine, new \Psr\Log\NullLogger());
@@ -601,8 +601,17 @@ class DeterministicEngineTest extends TestCase
         $this->assertSame('ai_assisted', $audit['engine']['requestedEngine']);
         $this->assertSame('deterministic', $audit['engine']['resolvedBy']);
         $this->assertSame('ai_assisted', $audit['engine']['delegatedFrom']);
-        $this->assertNotEmpty($audit['engine']['fallbackReason']);
+        $this->assertNotEmpty($audit['engine']['note']);
         $this->assertArrayHasKey('dominance', $audit);
         $this->assertArrayHasKey('regulation', $audit);
+
+        // Same mechanics decide the result whatever the engine (Courtney, 2026-12-18).
+        $plain = $engine->resolve($home, $away, $context);
+        $this->assertSame([$plain->homeScore, $plain->awayScore], [$result->homeScore, $result->awayScore]);
+        $this->assertSame($plain->eventLog, $result->eventLog);
+        $this->assertSame(['status' => 'pending', 'mode' => 'rewrite'], $result->report['ai']);
+
+        $story = $stub->resolve($home, $away, MatchEngineContext::forCupTie(uniqid('fixture-', true), MatchEngineIdentifier::AI_NARRATIVE));
+        $this->assertSame('story', $story->report['ai']['mode']);
     }
 }

@@ -99,3 +99,27 @@ A card with `moment: null` still shows in the report with its verdict.
 - Shoot-outs now happen after bookings are rolled, so a sent-off player cannot take one.
 - Storage: `competition_result.report`, `friendly_challenge.report`,
   `competition_result_card.moment` (migration `Version20261218200000`).
+
+## `report.ai` — AI commentary (2026-12-18)
+
+Present only on results from a round whose engine is `ai_assisted` or `ai_narrative` (set per
+round label in the template's Round Engine Config). The **result is always decided by the same
+deterministic mechanics**; AI only writes words (Courtney, 2026-12-18).
+
+| field | meaning |
+|---|---|
+| `status` | `pending` (round just published, words on the way), `ready`, `failed` (provider error, programmatic words kept), `unavailable` (no API key) |
+| `mode` | `rewrite` (ai_assisted: each commentary line rewritten) or `story` (ai_narrative: also up to 24 extra play-by-play lines + a longer match report) |
+| `headline`, `summary` | short headline and summary/match report, or null |
+| `model`, `linesTotal`, `linesRewritten`, `linesAdded`, `inputTokens`, `outputTokens`, `generatedAt` | bookkeeping when `ready` |
+
+When `ready`, `narrativePayload` already holds the AI lines, so old app builds show them without
+changes. Each rewritten line keeps its original in `baseText`; AI-added lines carry
+`source: "ai"` and are never key events. A line is only kept if it names the scorer (goal lines),
+quotes no scoreline that never happened, is Latin script and short; otherwise the programmatic
+line stays. Penalty-kick lines always end with the game's running score.
+
+The words are written off the resolve path by `EnhanceMatchReportsMessage` on the `matchai`
+transport (always-on supervisord worker), one Claude call per match. Model: `MATCH_AI_MODEL`
+(same key as location enrichment). Dev testing: `bin/console app:match-ai:enhance <resultId> [--mode=story]`
+re-runs any v2 result from its programmatic lines.
