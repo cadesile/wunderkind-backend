@@ -1991,8 +1991,85 @@ var Scenes = (function () {
             return compose([0, 1, 2].map(function (i) {
                 return { svg: staff('sca' + i), h: 240, x: 130 + i * 130 };
             }));
+        },
+
+        // ── The Owner's Loop (#loop), 260 x 200 each ───────────────────────────
+        // An empty plot: the stadium with nothing built, every stand at its floor.
+        'loop-land': function () {
+            var cfg = stadium(rng('ll'), {
+                north: 1, east: 1, south: 1, west: 1,
+                northConstruction: false, eastConstruction: false, southConstruction: false, westConstruction: false,
+                floodlights: false, scoreboard: false, shop: false, museum: false, carpark: false, trees: true
+            });
+            return compose([
+                { svg: FacilitySites.heroSvg('stadium', cfg, 3), h: 150, x: 130, y: 190 }
+            ], 260, 200);
+        },
+        'loop-build': function () {
+            var cfg = stadium(rng('lb'), {
+                north: 8, east: 6, south: 8, west: 6,
+                northConstruction: false, eastConstruction: false, southConstruction: false, westConstruction: false,
+                floodlights: true, scoreboard: true, shop: true, museum: true, carpark: true, trees: true
+            });
+            return compose([
+                { svg: FacilitySites.heroSvg('stadium', cfg, 3), h: 160, x: 130, y: 190 }
+            ], 260, 200);
+        },
+        // Logo and trophy, always together (Courtney, 2026-12-18).
+        'loop-cups': function () {
+            var r = rng('lc');
+            var logo = cupLogo(r, 'Winter Shield');
+            var items = [{ svg: trophy(r), h: 140, x: 170 }];
+            if (logo) items.unshift({ svg: logo, h: 92, x: 80, y: 150 });
+            return compose(items, 260, 200);
+        },
+        'loop-prize': function () {
+            var coins = cardArt({ motif: 'coins', frame: 'none', backdrop: 'plain', accent: 'spark', colour: '#f2c230', ground: '#1f8a4c' });
+            var items = [{ svg: staff('lp'), h: 150, x: 70 }];
+            if (coins) items.push({ svg: coins, h: 96, x: 175, y: 160 });
+            return compose(items, 260, 200);
+        },
+        'loop-cards': function () {
+            var D = window.CARD_ART_DEFAULTS || {};
+            var P = window.PACK_ART_DEFAULTS || {};
+            var items = [];
+            var pack = cardArt(P.high);
+            if (pack) items.push({ svg: pack, h: 70, x: 70, y: 110 });
+            ['spot_kick_ace', 'team_talk', 'calm_heads'].forEach(function (e, i) {
+                var art = cardArt(D[e]);
+                if (art) items.push({ svg: art, h: 52, x: 170 + (i - 1) * 18, y: 120 + i * 30 });
+            });
+            if (!items.length) return null;
+            return compose(items, 260, 200);
+        },
+        // Journey Chapter 04: two clubs' kits either side of a cup's logo and trophy.
+        cupnight: function () {
+            var r = rng('cn');
+            var c1 = club(rng('sc1'));
+            var c2 = club(rng('sc2'));
+            var logo = cupLogo(r, 'Frost Cup');
+            var items = [
+                { svg: kitFull(c1), h: 130, x: 90, y: 300 },
+                { svg: kitFull(c2), h: 130, x: 430, y: 300 },
+                { svg: trophy(r), h: 230, x: 300 }
+            ];
+            if (logo) items.push({ svg: logo, h: 120, x: 210, y: 160 });
+            return compose(items);
         }
     };
+
+    /** A seeded tournament logo with its own initials, or null when the compositor is missing. */
+    function cupLogo(r, name) {
+        if (typeof window.tournamentLogoFromSeed !== 'function') return null;
+        var cfg = window.tournamentLogoFromSeed(String(r.int(1, 1e9)), name);
+        return window.composeTournamentLogoSvg(cfg, 32, 32, 6, { name: name });
+    }
+
+    /** Card art (card16) as SVG, or null when the compositor is missing. */
+    function cardArt(cfg) {
+        if (!cfg || typeof window.composeCardArtSvg !== 'function') return null;
+        return window.composeCardArtSvg(cfg, 72, 38, 4);
+    }
 
     function staff(key) { return body(person(rng(key), null, true), 'staff', 6); }
     function player(key, c) { return body(person(rng(key), c, false), 'player', 6); }
@@ -2009,7 +2086,7 @@ var Scenes = (function () {
     /** A scene as a data URI, or null when a compositor is missing or the name is unknown. */
     function get(name) {
         if (!BUILDERS[name] || !ready()) return null;
-        if (!cache[name]) cache[name] = BUILDERS[name]();
+        if (!(name in cache)) cache[name] = BUILDERS[name]();
         return cache[name];
     }
 
@@ -2407,4 +2484,140 @@ var Scenes = (function () {
     if (initial) {
         mountWhenVisible(initial, function () { ensureDrawn(initial.getAttribute('data-code')); });
     }
+}());
+
+// ── Cup logos, always beside their trophies (2026-12-18) ─────────────────────
+//
+// Rule (Courtney, 2026-12-18): wherever a cup is shown, its tournament LOGO and its
+// TROPHY are shown together. Two hooks carry it:
+//
+//   [data-cup-mark]          the pair in one slot ({name, logo, trophy}): the Cups section.
+//   [data-tournament-logo]   a logo alone ({logo, name}), placed by the template directly
+//                            beside an existing [data-trophy] slot: telemetry, Cup Results.
+//
+// Logos come from composeTournamentLogoSvg() (tournament-compositor.js, the app's own
+// tournament16 code) using the template's stored branding.logo; a template with no stored
+// logo falls back to tournamentLogoFromSeed(name), the same fallback the app uses.
+var CupSprites = (function () {
+    var SIZES = { sm: { w: 14, h: 14, scale: 2, name: false }, md: { w: 32, h: 32, scale: 2, name: true }, lg: { w: 32, h: 32, scale: 3, name: true } };
+
+    function logoSvg(logo, name, size) {
+        if (typeof window.composeTournamentLogoSvg !== 'function') return '';
+        var s = SIZES[size] || SIZES.md;
+        var cfg = logo || (typeof window.tournamentLogoFromSeed === 'function' ? window.tournamentLogoFromSeed(name || 'cup', name || '') : null);
+        if (!cfg) return '';
+        return window.composeTournamentLogoSvg(cfg, s.w, s.h, s.scale, s.name && name ? { name: name } : {});
+    }
+
+    function trophySvg(cfg) {
+        if (!cfg || !cfg.style || typeof window.composeTrophySvg !== 'function') return '';
+        return window.composeTrophySvg(cfg, 1, { background: 'none' });
+    }
+
+    return { logoSvg: logoSvg, trophySvg: trophySvg };
+}());
+
+(function () {
+    document.querySelectorAll('[data-cup-mark]').forEach(function (slot) {
+        mountWhenVisible(slot, function () {
+            var d = jsonAttr(slot, 'data-cup-mark', {}) || {};
+            var size = slot.classList.contains('cup-mark--lg') ? 'lg' : (slot.classList.contains('cup-mark--sm') ? 'sm' : 'md');
+            slot.innerHTML = '<span class="cup-mark-logo">' + CupSprites.logoSvg(d.logo, d.name, size) + '</span>'
+                + '<span class="cup-mark-trophy">' + CupSprites.trophySvg(d.trophy) + '</span>';
+        });
+    });
+
+    document.querySelectorAll('[data-tournament-logo]').forEach(function (slot) {
+        mountWhenVisible(slot, function () {
+            var d = jsonAttr(slot, 'data-tournament-logo', {}) || {};
+            var small = slot.classList.contains('tcup-logo--sm');
+            slot.innerHTML = CupSprites.logoSvg(d.logo, d.name, small ? 'sm' : 'md');
+        });
+    });
+
+    // Cup Results draws its own trophies (data-sprite-kind="trophy"); nothing else to do.
+}());
+
+// ── Tournament cards and packs (#cards, telemetry CARD lines) ────────────────
+//
+// card16 art from card-compositor.js, layered the way the admin art widget layers it:
+// the effect's (or band's) default picture, with the stored art keys on top.
+(function () {
+    if (typeof window.composeCardArtSvg !== 'function') return;
+
+    document.querySelectorAll('[data-card-art]').forEach(function (slot) {
+        mountWhenVisible(slot, function () {
+            var d = jsonAttr(slot, 'data-card-art', {}) || {};
+            var base = (window.CARD_ART_DEFAULTS || {})[d.effect] || window.DEFAULT_CARD_ART_CONFIG || {};
+            var small = slot.classList.contains('terminal-feed-card');
+            slot.innerHTML = window.composeCardArtSvg(Object.assign({}, base, d.art || {}), small ? 45 : 72, small ? 24 : 38, small ? 1 : 2);
+        });
+    });
+
+    document.querySelectorAll('[data-pack-art]').forEach(function (slot) {
+        mountWhenVisible(slot, function () {
+            var d = jsonAttr(slot, 'data-pack-art', {}) || {};
+            var base = (window.PACK_ART_DEFAULTS || {})[d.band] || window.DEFAULT_CARD_ART_CONFIG || {};
+            slot.innerHTML = window.composeCardArtSvg(Object.assign({}, base, d.art || {}), 72, 38, 2);
+        });
+    });
+}());
+
+// ── Under the bonnet tabs (#bonnet) ──────────────────────────────────────────
+//
+// The four depth sections render one after another in the HTML; this turns them into
+// tabs. A link to an id inside a panel (#role, #facilities, #dressing-room, #scouting, or
+// anything deeper) opens that panel first, so every older inbound link still lands.
+(function () {
+    var root = document.getElementById('bonnet');
+    if (!root) return;
+    var tablist = root.querySelector('.bonnet-tabs');
+    var tabs = Array.prototype.slice.call(root.querySelectorAll('.bonnet-tab'));
+    var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute('aria-controls')); });
+    if (!tablist || !tabs.length || panels.some(function (p) { return !p; })) return;
+
+    function select(i, focus) {
+        tabs.forEach(function (t, j) {
+            var on = i === j;
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            t.tabIndex = on ? 0 : -1;
+            panels[j].hidden = !on;
+        });
+        if (focus) tabs[i].focus();
+        // Sprites in a panel mount on visibility, so a newly shown panel draws itself.
+        window.dispatchEvent(new Event('scroll'));
+    }
+
+    tablist.hidden = false;
+    root.classList.add('bonnet--tabs');
+    select(0, false);
+
+    tabs.forEach(function (t, i) {
+        t.addEventListener('click', function () { select(i, false); });
+        t.addEventListener('keydown', function (e) {
+            var n = tabs.length;
+            if (e.key === 'ArrowRight') { e.preventDefault(); select((i + 1) % n, true); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); select((i - 1 + n) % n, true); }
+            if (e.key === 'Home') { e.preventDefault(); select(0, true); }
+            if (e.key === 'End') { e.preventDefault(); select(n - 1, true); }
+        });
+    });
+
+    function openFor(hash) {
+        if (!hash || hash.length < 2) return;
+        var target;
+        try { target = document.querySelector(hash); } catch (err) { return; }
+        if (!target) return;
+        var i = panels.findIndex(function (p) { return p.contains(target); });
+        if (i < 0) return;
+        select(i, false);
+        target.scrollIntoView();
+    }
+
+    openFor(location.hash);
+    window.addEventListener('hashchange', function () { openFor(location.hash); });
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest('a[href^="#"]');
+        if (a) openFor(a.getAttribute('href'));
+    });
 }());

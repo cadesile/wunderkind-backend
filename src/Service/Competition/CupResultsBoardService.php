@@ -101,6 +101,7 @@ final class CupResultsBoardService
             'capacity'         => $competition->getEntrantCapacity(),
             'prizePence'       => $template->getVictorPrize(),
             'trophy'           => $template->getTrophy(),
+            'branding'         => $template->getBranding(),
             'winner'           => $winner,
             'runnerUp'         => $runnerUp,
             'wentToExtraTime'  => $final['result']->isWentToExtraTime(),

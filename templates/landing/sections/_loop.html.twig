@@ -1,0 +1,67 @@
+{#
+   The Owner's Loop (#loop). Replaced the five Owner's Seat pillar cards (_pillars.html.twig,
+   kept on disk) on 2026-12-18, thread "Refresh the website landing page": the pillars told
+   the pitch as five separate facts, where the game now runs as one loop, land → club → cups
+   → prize money → cards and bigger land → back to the club.
+
+   Each step's picture is drawn by landing.js (Scenes, data-scene="loop-*") with the game's
+   own sprites: an empty plot and a built stadium (facility compositor), a cup logo always
+   paired with its trophy (tournament + trophy compositors), coins and a pack of cards (card
+   compositor). The pictures are decorative and seeded, like the Journey scenes; the copy is
+   what states the facts.
+
+   The last arrow points back to step 02, which is the message: cup money goes back into the
+   club. Staff and offline-first, the two pillars with no place in the loop, live in the
+   Under the bonnet tabs and the FAQ.
+#}
+<section class="loop-section" id="loop" aria-labelledby="loop-title">
+    <div class="wrap">
+        <div class="section-label">The Owner's Loop</div>
+        <h2 class="section-title" id="loop-title">BUY THE LAND. BUILD THE CLUB. WIN THE CUP.</h2>
+        <p class="section-sub">Everything you earn goes back into the club. That is the whole game, and it never stops turning.</p>
+
+        <ol class="loop-strip">
+            <li class="loop-step">
+                <div class="scene loop-scene" data-scene="loop-land">
+                    <img alt="An empty pixel plot of land ready to build on" width="260" height="200" decoding="async">
+                </div>
+                <div class="pillar-index pixel">01</div>
+                <h3 class="pillar-title">BUY THE LAND</h3>
+                <p>Pick a country and a town, hold a plot and pay from owner money. The land is yours, not the save's.</p>
+            </li>
+            <li class="loop-step">
+                <div class="scene loop-scene" data-scene="loop-build">
+                    <img alt="A pixel stadium with stands, floodlights and a club shop" width="260" height="200" decoding="async">
+                </div>
+                <div class="pillar-index pixel">02</div>
+                <h3 class="pillar-title">BUILD THE CLUB</h3>
+                <p>Stadium, academy, staff and squad. Hire a Director of Football, a Chairman, a Manager and a Facility Manager to run it.</p>
+            </li>
+            <li class="loop-step">
+                <div class="scene loop-scene" data-scene="loop-cups">
+                    <img alt="A pixel cup logo beside its trophy" width="260" height="200" decoding="async">
+                </div>
+                <div class="pillar-index pixel">03</div>
+                <h3 class="pillar-title">ENTER CUPS</h3>
+                <p>Take any of your clubs into knockout cups against other owners' clubs, straight from the game hub.</p>
+            </li>
+            <li class="loop-step">
+                <div class="scene loop-scene" data-scene="loop-prize">
+                    <img alt="A pixel pile of gold coins" width="260" height="200" decoding="async">
+                </div>
+                <div class="pillar-index pixel">04</div>
+                <h3 class="pillar-title">EVERY ROUND PAYS</h3>
+                <p>Each win pays prize money, and the final pays the most. Spend it on the club, or draw it out as the owner.</p>
+            </li>
+            <li class="loop-step">
+                <div class="scene loop-scene" data-scene="loop-cards">
+                    <img alt="A pixel card pack with tournament cards fanned beside it" width="260" height="200" decoding="async">
+                </div>
+                <div class="pillar-index pixel">05</div>
+                <h3 class="pillar-title">PLAY YOUR CARDS</h3>
+                <p>Open packs, pick your hand of tournament cards for a cup and swing a tie. Or buy a bigger plot and start again.</p>
+            </li>
+        </ol>
+        <p class="loop-back vt" aria-hidden="true">&#8634; BACK TO 02: THE MONEY BUILDS THE CLUB</p>
+    </div>
+</section>

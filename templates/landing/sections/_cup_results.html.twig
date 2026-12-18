@@ -69,6 +69,10 @@
                                   data-sprite="{{ fig.sprite|json_encode|e('html_attr') }}"
                                   aria-hidden="true"></span>
                             {% if fig.kind == 'trophy' %}
+                                {# The cup's logo stands with its trophy (logo + trophy rule, 2026-12-18). #}
+                                {% if latest.branding.logo|default(null) %}
+                                    <span class="tcup-logo cupr-logo" data-tournament-logo="{{ {logo: latest.branding.logo, name: latest.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                {% endif %}
                                 <span class="visually-hidden">{{ fig.role }}: {{ fig.name }}</span>
                             {% else %}
                                 <span class="cupr-tag">
@@ -164,6 +168,9 @@
                 {% for cup in cupResults.earlier %}
                     <li class="cupr-card">
                         <div class="cupr-card-head">
+                            {% if cup.branding.logo|default(null) %}
+                                <span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo, name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                            {% endif %}
                             <span class="cupr-figure cupr-card-trophy" data-sprite-kind="trophy"
                                   data-sprite="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
                             <div>

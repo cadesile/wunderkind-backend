@@ -306,7 +306,7 @@ class LiveTelemetryServiceTest extends TestCase
         // which is how `clubs` reached dev silently empty. testMergingKeepsEveryKeyAnEvent
         // Carries() below is the one that compares against what event() actually emits.
         $this->assertSame([
-            'time', 'text', 'category', 'categoryLabel', 'club', 'detail', 'amountExact', 'timestampIso', 'meta', 'clubBadge', 'clubId', 'clubs', 'trophy',
+            'time', 'text', 'category', 'categoryLabel', 'club', 'detail', 'amountExact', 'timestampIso', 'meta', 'clubBadge', 'clubId', 'clubs', 'trophy', 'branding', 'card',
         ], array_keys($merged[0]));
         $this->assertSame('[BOARDROOM // OUTLAY]', $merged[0]['categoryLabel']);
         $this->assertSame('Ledger Club', $merged[0]['club']);

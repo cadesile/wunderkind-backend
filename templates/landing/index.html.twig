@@ -38,23 +38,31 @@
    awards feature has the wrong file.
 #}
 
+{% block description %}Build My Club is a mobile football club owner game. Buy land, build your club, enter cups against other owners and play tournament cards. Deep simulation, pixel art, plays offline, no pay-to-win.{% endblock %}
+
+{#
+   Refresh, 2026-12-18 (thread "Refresh the website landing page"): the page now follows
+   the owner's loop. New sections: _loop (replaces _pillars), _cups, _cards, _bonnet (tabs
+   holding _role, _facilities, _dressing_room and _scouting, unchanged and still with their
+   own ids) and _faq. _testers folded into _cta. _pillars and _testers stay on disk, like the
+   other retired sections, so restoring one is a single include.
+#}
 {% block body %}
     {% include 'landing/sections/_nav.html.twig' %}
     {% include 'landing/sections/_hero.html.twig' %}
     {% include 'landing/sections/_telemetry.html.twig' %}
+    {% include 'landing/sections/_loop.html.twig' %}
     {% include 'landing/sections/_plot_map.html.twig' %}
-    {% include 'landing/sections/_pillars.html.twig' %}
+    {% include 'landing/sections/_cups.html.twig' %}
+    {% include 'landing/sections/_cup_results.html.twig' %}
+    {% include 'landing/sections/_cards.html.twig' %}
     {% include 'landing/sections/_spotlight.html.twig' %}
-    {% include 'landing/sections/_role.html.twig' %}
-    {% include 'landing/sections/_journey.html.twig' %}
-    {% include 'landing/sections/_facilities.html.twig' %}
-    {% include 'landing/sections/_dressing_room.html.twig' %}
-    {% include 'landing/sections/_scouting.html.twig' %}
     {% include 'landing/sections/_no_pay_to_win.html.twig' %}
     {% include 'landing/sections/_owner_spotlight.html.twig' %}
     {% include 'landing/sections/_period_awards.html.twig' %}
-    {% include 'landing/sections/_cup_results.html.twig' %}
-    {% include 'landing/sections/_testers.html.twig' %}
+    {% include 'landing/sections/_bonnet.html.twig' %}
+    {% include 'landing/sections/_journey.html.twig' %}
+    {% include 'landing/sections/_faq.html.twig' %}
     {% include 'landing/sections/_cta.html.twig' %}
     {% include 'landing/sections/_footer.html.twig' %}
     {% include 'landing/sections/_beta_modal.html.twig' %}

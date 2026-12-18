@@ -53,6 +53,15 @@
                 No plots are owned yet. Buy your ground and your country will be the first to turn gold.{% if live is not empty %} Lit countries are open to play now.{% endif %}
             {% endif %}
         </p>
+        {# Ground for sale (PlotMarketService, 2026-12-18): the in-game town picker's own
+           availability, so the page never calls a town open that the game calls sold out. #}
+        {% if plotMarket is defined and plotMarket.totals.townsOpen + plotMarket.totals.townsSoldOut > 0 %}
+            <p class="pmap-market vt">
+                <span class="pmap-market-chip pmap-market-chip--open"><strong>{{ plotMarket.totals.townsOpen|number_format }}</strong> {{ plotMarket.totals.townsOpen == 1 ? 'town' : 'towns' }} with ground for sale</span>
+                <span class="pmap-market-chip"><strong>{{ plotMarket.totals.plotsFree|number_format }}</strong> free {{ plotMarket.totals.plotsFree == 1 ? 'plot' : 'plots' }}</span>
+                {% if plotMarket.totals.townsSoldOut > 0 %}<span class="pmap-market-chip pmap-market-chip--sold"><strong>{{ plotMarket.totals.townsSoldOut|number_format }}</strong> sold out</span>{% endif %}
+            </p>
+        {% endif %}
 
         <div class="pmap-frame">
             <div class="pmap-map">
@@ -123,7 +132,7 @@
         </div>
 
         {% if pyramidLive is not empty %}
-            {% include 'landing/sections/_country_league.html.twig' with { countries: pyramidLive, tiersByCountry: tiersByCountry, defaultCode: defaultCode, countryClubs: countryClubs ?? {} } only %}
+            {% include 'landing/sections/_country_league.html.twig' with { countries: pyramidLive, tiersByCountry: tiersByCountry, defaultCode: defaultCode, countryClubs: countryClubs ?? {}, plotMarket: plotMarket ?? null } only %}
         {% endif %}
     </div>
 </section>

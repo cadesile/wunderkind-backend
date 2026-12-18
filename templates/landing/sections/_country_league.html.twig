@@ -33,6 +33,10 @@
                 <h3 class="lg-title pixel">{{ c.name|upper }}</h3>
                 <span class="lg-stats pixel">{{ tier_total }} {{ tier_total == 1 ? 'TIER' : 'TIERS' }} · {{ club_total|number_format }} CLUBS</span>
             </header>
+            {% set mk = plotMarket.byCountry[c.code] ?? null %}
+            {% if mk %}
+                <p class="lg-market vt"><strong>{{ mk.townsOpen|number_format }}</strong> {{ mk.townsOpen == 1 ? 'town' : 'towns' }} with ground for sale · <strong>{{ mk.plotsFree|number_format }}</strong> free {{ mk.plotsFree == 1 ? 'plot' : 'plots' }}{% if mk.townsSoldOut > 0 %} · <strong>{{ mk.townsSoldOut|number_format }}</strong> sold out{% endif %}</p>
+            {% endif %}
             <p class="lg-sub">Start at the bottom of the {{ c.name }} pyramid and play everyone home and away. Rival clubs have fully simulated squads, staff, finances and tactics, so beating them means building something real.</p>
 
             <div class="lg-body{{ clubs is empty ? ' is-solo' }}">

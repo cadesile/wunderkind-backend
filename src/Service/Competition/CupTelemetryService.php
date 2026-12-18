@@ -122,6 +122,7 @@ final class CupTelemetryService
         return [
             'name'       => $template->getName(),
             'trophy'     => $template->getTrophy(),
+            'branding'   => $template->getBranding(),
             'prizePence' => $template->getVictorPrize(),
             'capacity'   => $c->getEntrantCapacity(),
             'roundKey'   => BracketLabeler::keyForLabel($label),
@@ -144,6 +145,7 @@ final class CupTelemetryService
         return [
             'name'          => $template->getName(),
             'trophy'        => $template->getTrophy(),
+            'branding'      => $template->getBranding(),
             'capacity'      => $c->getEntrantCapacity(),
             'entered'       => $this->entrantRepository->countForCompetition($c),
             'entryFeePence' => $template->getEntryFeePence(),
@@ -162,9 +164,69 @@ final class CupTelemetryService
             'clubName' => $settled['clubName'],
             'badge'    => $settled['clubBadge'],
             'trophy'   => $c->getTemplate()->getTrophy(),
+            'branding' => $c->getTemplate()->getBranding(),
             'cupName'  => $c->getTemplate()->getName(),
             'ago'      => $this->ago($c->getCompletedAt()),
         ];
+    }
+
+    /**
+     * Prize money cup ties paid out since $since: each settled tie's winner earns that round's
+     * share of the victor prize (RewardApplierService::roundPrizePence — the final pays the
+     * full prize, each earlier round half the next). Byes and unsettled ties pay nothing.
+     *
+     * Read from the bracket, not from any ledger: the money itself is paid on the device as an
+     * inbox offer (finance happens on device), so this is what was AWARDED, which is the figure
+     * the landing page states.
+     */
+    public function prizesAwardedSince(\DateTimeImmutable $since): int
+    {
+        $rows = $this->em->createQueryBuilder()
+            ->select('rd.roundIndex AS roundIndex', 'ac.entrantCapacity AS capacity', 't.victorPrize AS prize')
+            ->from(CompetitionFixture::class, 'f')
+            ->join('f.round', 'rd')
+            ->join('rd.activeCompetition', 'ac')
+            ->join('ac.template', 't')
+            ->where('f.processedAt >= :since')
+            ->andWhere('f.winnerEntrant IS NOT NULL')
+            ->andWhere('f.homeEntrant IS NOT NULL')
+            ->andWhere('f.awayEntrant IS NOT NULL')
+            ->setParameter('since', $since)
+            ->getQuery()
+            ->getArrayResult();
+
+        $total = 0;
+        foreach ($rows as $row) {
+            $rounds = count(BracketLabeler::labelsForCapacity((int) $row['capacity']));
+            $total += RewardApplierService::roundPrizePence((int) $row['prize'], (int) $row['roundIndex'], $rounds);
+        }
+
+        return $total;
+    }
+
+    /**
+     * What each round of a cup pays its winners, final first: [{key, name, prizePence, winners}].
+     * The landing page's Cups section draws this as the prize ladder.
+     *
+     * @return list<array{key: string, name: string, prizePence: int, winners: int}>
+     */
+    public static function prizeLadder(int $victorPrize, int $capacity): array
+    {
+        $labels = BracketLabeler::labelsForCapacity($capacity);
+        $total  = count($labels);
+        $out    = [];
+
+        foreach (array_values($labels) as $i => $label) {
+            $roundIndex = $i + 1;
+            $out[] = [
+                'key'        => $label,
+                'name'       => self::ROUND_NAMES[$label] ?? $label,
+                'prizePence' => RewardApplierService::roundPrizePence($victorPrize, $roundIndex, $total),
+                'winners'    => BracketLabeler::slotCountForRound($capacity, $roundIndex),
+            ];
+        }
+
+        return array_reverse($out);
     }
 
     /**
@@ -174,7 +236,7 @@ final class CupTelemetryService
      * itself (see its build* methods), so the wording of a cup win lives beside the wording
      * of a promotion rather than over here.
      *
-     * @return list<array{clubName: string, clubId: ?string, clubBadge: array{home: ?array, away: ?array, badge: ?array}, trophy: ?array, cupName: string, winnerScore: int, loserScore: int, wentToExtraTime: bool, wentToPenalties: bool, penaltyWinner: ?int, penaltyLoser: ?int, prizePence: int, completedAt: \DateTimeImmutable}>
+     * @return list<array{clubName: string, clubId: ?string, clubBadge: array{home: ?array, away: ?array, badge: ?array}, trophy: ?array, branding: array, cupName: string, winnerScore: int, loserScore: int, wentToExtraTime: bool, wentToPenalties: bool, penaltyWinner: ?int, penaltyLoser: ?int, prizePence: int, completedAt: \DateTimeImmutable}>
      */
     public function recentWinnerRows(\DateTimeImmutable $since, int $limit): array
     {
@@ -192,6 +254,7 @@ final class CupTelemetryService
             $template = $c->getTemplate();
             $rows[]   = $settled + [
                 'trophy'      => $template->getTrophy(),
+                'branding'    => $template->getBranding(),
                 'cupName'     => $template->getName(),
                 'prizePence'  => $template->getVictorPrize(),
                 'completedAt' => $completedAt,
