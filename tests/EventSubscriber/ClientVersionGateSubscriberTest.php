@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\EventSubscriber;
 
 use App\EventSubscriber\ClientVersionGateSubscriber;
+use App\Service\AppVersion;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,14 +18,20 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 class ClientVersionGateSubscriberTest extends TestCase
 {
-    private function gate(int $minimum, string $path, ?string $header, string $method = 'GET'): ?array
+    private function gate(int $minimum, string $path, ?string $header, string $method = 'GET', ?string $minAppVersion = null, ?string $appVersion = null): ?array
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->willReturn((string) $minimum);
+        $connection->method('fetchAssociative')->willReturn([
+            'min_client_api_version' => (string) $minimum,
+            'min_app_version'        => $minAppVersion,
+        ]);
 
         $request = Request::create($path, $method);
         if ($header !== null) {
             $request->headers->set(ClientVersionGateSubscriber::HEADER, $header);
+        }
+        if ($appVersion !== null) {
+            $request->headers->set(AppVersion::HEADER, $appVersion);
         }
 
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
@@ -78,11 +85,37 @@ class ClientVersionGateSubscriberTest extends TestCase
     public function testADatabaseErrorFailsOpen(): void
     {
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->willThrowException(new \RuntimeException('no column yet'));
+        $connection->method('fetchAssociative')->willThrowException(new \RuntimeException('no column yet'));
 
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), Request::create('/api/sync'), HttpKernelInterface::MAIN_REQUEST);
         (new ClientVersionGateSubscriber($connection))->onKernelRequest($event);
 
         self::assertNull($event->getResponse());
+    }
+
+    public function testAppVersionGateOffByDefault(): void
+    {
+        self::assertNull($this->gate(2, '/api/sync', '2', 'GET', null, null));
+    }
+
+    public function testAnOlderOrMissingAppVersionIsTurnedAway(): void
+    {
+        $body = $this->gate(2, '/api/sync', '2', 'POST', '1.3.2', '1.3.1');
+        self::assertSame(426, $body['status']);
+        self::assertSame('update_required', $body['error']);
+        self::assertSame('1.3.1', $body['appVersion']);
+        self::assertSame('1.3.2', $body['minAppVersion']);
+
+        // Releases before 1.3.2 send no version at all.
+        self::assertSame(426, $this->gate(2, '/api/sync', '2', 'POST', '1.3.2', null)['status']);
+        self::assertSame(426, $this->gate(0, '/api/sync', '2', 'POST', '1.3.2', 'junk')['status']);
+    }
+
+    public function testTheMinimumAppVersionAndNewerPass(): void
+    {
+        self::assertNull($this->gate(2, '/api/sync', '2', 'GET', '1.3.2', '1.3.2'));
+        self::assertNull($this->gate(2, '/api/sync', '2', 'GET', '1.3.2', '1.3.10'));
+        self::assertNull($this->gate(2, '/api/sync', '2', 'GET', '1.3.2', '2.0'));
+        self::assertNull($this->gate(2, '/admin/users', null, 'GET', '1.3.2', null));
     }
 }

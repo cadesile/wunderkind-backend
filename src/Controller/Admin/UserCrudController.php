@@ -36,6 +36,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\DateTimeFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
@@ -274,6 +275,13 @@ class UserCrudController extends AbstractCrudController
             ->formatValue(fn ($v, User $u) => $u->isVerified()
                 ? ['text' => '✓', 'tone' => 'positive']
                 : ['text' => '—', 'tone' => 'dim']);
+
+        // Latest app release this account called the API from (X-App-Version, 1.3.2 onwards).
+        yield TextField::new('lastAppVersion', 'App')
+            ->setTemplatePath('admin/field/bmc_cell.html.twig')
+            ->formatValue(fn ($v, User $u) => $u->getLastAppVersion() === null
+                ? ['text' => '—', 'tone' => 'dim']
+                : ['text' => $u->getLastAppVersion(), 'sub' => $u->getLastAppPlatform()]);
 
         // Unmapped: weeks synced across the user's clubs, read per row (25 small SUMs a page).
         // Sortable through createIndexQueryBuilder() below, since EasyAdmin itself
@@ -821,7 +829,8 @@ class UserCrudController extends AbstractCrudController
                 'Lapsed' => ActivityFilter::DORMANT,
                 'Never'  => ActivityFilter::NEVER,
             ]))
-            ->add(DateTimeFilter::new('createdAt', 'Created'));
+            ->add(DateTimeFilter::new('createdAt', 'Created'))
+            ->add(TextFilter::new('lastAppVersion', 'App version'));
     }
 
     public function configureResponseParameters(KeyValueStore $responseParameters): KeyValueStore
@@ -884,6 +893,11 @@ class UserCrudController extends AbstractCrudController
         yield DateTimeField::new('createdAt', 'Created')
             ->setFormat('yyyy-MM-dd HH:mm')
             ->hideOnForm();
+        yield TextField::new('lastAppVersion', 'App version')->hideOnForm()->hideOnIndex();
+        yield TextField::new('lastAppPlatform', 'App platform')->hideOnForm()->hideOnIndex();
+        yield DateTimeField::new('lastAppVersionAt', 'App version seen')
+            ->setFormat('yyyy-MM-dd HH:mm')
+            ->hideOnForm()->hideOnIndex();
 
         // ── Panel: Owner Identity ────────────────────────────────────────────
         yield FormField::addFieldset('Owner Identity', 'fa fa-user-circle')->hideOnIndex();
