@@ -186,6 +186,62 @@ class UserLedgerRepository extends ServiceEntityRepository
     }
 
     /**
+     * Where one owner stands on the Rich List (the game hub PA's line, Courtney 2026-12-18):
+     * the same board as findTopOwnersByDividends() (dividends drawn, owners holding a non-spoof
+     * club, ties broken on the latest balance), read for one user without a limit.
+     *
+     * `rank` is null when the owner is not on the board (no dividend drawn, or no club).
+     * `abovePence` is the dividends of the owner one place higher (null at rank 1);
+     * `lastPence` is the lowest figure on the board, for "draw a dividend to get on it".
+     *
+     * @return array{rank: ?int, total: int, dividendsPence: int, abovePence: ?int, lastPence: ?int}
+     */
+    public function findOwnerDividendRank(string $userId): array
+    {
+        $sql = "WITH d AS (
+                    SELECT l.user_id, SUM(l.amount_pence) AS dividends_pence
+                      FROM user_ledger l
+                     WHERE l.type = :dividendDraw
+                     GROUP BY l.user_id
+                ), latest AS (
+                    SELECT DISTINCT ON (b.user_id) b.user_id, b.balance_after_pence
+                      FROM user_ledger b
+                     ORDER BY b.user_id, b.recorded_at DESC, b.id DESC
+                ), board AS (
+                    SELECT d.user_id, d.dividends_pence,
+                           ROW_NUMBER() OVER (
+                               ORDER BY d.dividends_pence DESC, latest.balance_after_pence DESC, d.user_id
+                           ) AS rank
+                      FROM d
+                      JOIN latest ON latest.user_id = d.user_id
+                     WHERE EXISTS (
+                         SELECT 1 FROM club c WHERE c.user_id = d.user_id AND c.is_spoof = false
+                     )
+                )
+                SELECT (SELECT COUNT(*) FROM board)                AS total,
+                       (SELECT MIN(dividends_pence) FROM board)    AS last_pence,
+                       me.rank                                     AS rank,
+                       me.dividends_pence                          AS dividends_pence,
+                       above.dividends_pence                       AS above_pence
+                  FROM (SELECT 1) AS one
+                  LEFT JOIN board me ON me.user_id = CAST(:userId AS uuid)
+                  LEFT JOIN board above ON above.rank = me.rank - 1";
+
+        $row = $this->getEntityManager()->getConnection()->fetchAssociative($sql, [
+            'dividendDraw' => UserLedgerEntryType::DIVIDEND_DRAW->value,
+            'userId'       => $userId,
+        ]) ?: [];
+
+        return [
+            'rank'           => isset($row['rank']) ? (int) $row['rank'] : null,
+            'total'          => (int) ($row['total'] ?? 0),
+            'dividendsPence' => (int) ($row['dividends_pence'] ?? 0),
+            'abovePence'     => isset($row['above_pence']) ? (int) $row['above_pence'] : null,
+            'lastPence'      => isset($row['last_pence']) ? (int) $row['last_pence'] : null,
+        ];
+    }
+
+    /**
      * Total dividends drawn per club, shaped like the other aggregate leaderboard row
      * sets — backs the `career_earnings` category.
      *
