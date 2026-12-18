@@ -110,10 +110,12 @@ final class LocationCapacityService
             'SELECT l.id,
                     COUNT(DISTINCT p.id) FILTER (WHERE p.status = :activePlot) AS plots,
                     COUNT(DISTINCT n.id) AS npc_clubs,
-                    COUNT(DISTINCT pc.id) FILTER (WHERE pc.released_at IS NULL) AS claimed
+                    COUNT(DISTINCT pc.id) FILTER (WHERE pc.released_at IS NULL) AS claimed,
+                    COUNT(DISTINCT s.land_plot_id) FILTER (WHERE p.status = :activePlot) AS seated
                FROM location l
                LEFT JOIN land_plot p  ON p.location_id = l.id
                LEFT JOIN npc_club  n  ON n.location_id = l.id
+               LEFT JOIN npc_club  s  ON s.land_plot_id = p.id
                LEFT JOIN plot_claim pc ON pc.location_id = l.id
               WHERE l.id IN (:ids)
               GROUP BY l.id',
@@ -128,6 +130,7 @@ final class LocationCapacityService
                 (int) $row['plots'],
                 (int) $row['npc_clubs'],
                 (int) $row['claimed'],
+                (int) ($row['seated'] ?? 0),
             );
         }
 
@@ -140,14 +143,14 @@ final class LocationCapacityService
      */
     public function forLocation(string $locationId): array
     {
-        return $this->forLocations([$locationId])[$locationId] ?? $this->shape(0, 0, 0);
+        return $this->forLocations([$locationId])[$locationId] ?? $this->shape(0, 0, 0, 0);
     }
 
     /**
      * @return array{plots: int, npcClubs: int, npcOccupied: int, claimed: int, available: int,
      *     soldOut: bool, unprovisioned: bool, reason: ?string}
      */
-    private function shape(int $plots, int $npcClubs, int $claimed): array
+    private function shape(int $plots, int $npcClubs, int $claimed, int $seated = 0): array
     {
         // STILL THE CLUB COUNT, deliberately, now that npc_club.land_plot_id exists.
         //
@@ -160,7 +163,15 @@ final class LocationCapacityService
         // The seat's job is to name WHICH plot, so PlotHoldService can refuse that specific one
         // by the club's name. How MUCH land a town offers is unchanged by it, and these figures
         // mean exactly what they did before.
-        $npcOccupied = min($npcClubs, self::NPC_PLOT_CAP);
+        //
+        // BUT NEVER FEWER THAN THE PLOTS CLUBS ACTUALLY STAND ON (2026-12-18). A sold player club
+        // becomes an NPC club seated on the seller's own plot (PlayerClubNpcConversionService),
+        // and its claim is released with the sale. The count above stops at the cap, so a town
+        // whose two generated clubs and one converted club stand on all three plots reported a
+        // plot available, every free-looking plot was a club's ground, and RANDOM CLUB tried to
+        // hold it ("Sold out", Sentry REACT-NATIVE-3M Workington and 1Y Beith). The seated count
+        // is a FLOOR here, never a replacement, for the backfill reason above.
+        $npcOccupied = max(min($npcClubs, self::NPC_PLOT_CAP), $seated);
 
         // Floored at zero: a town can legitimately be over-subscribed — three NPC clubs in a
         // one-plot village, or a town that re-banded DOWN after its plots were already claimed.

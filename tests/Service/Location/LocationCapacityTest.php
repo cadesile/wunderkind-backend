@@ -192,6 +192,32 @@ class LocationCapacityTest extends KernelTestCase
         self::assertSame(0, $this->capacity->forLocation((string) $town->getId())['available']);
     }
 
+    public function testClubsSeatedPastTheCapStillCloseTheirPlots(): void
+    {
+        $town = $this->town('Midtown', CitySize::BIG);
+        $this->provisioner->provisionCountry(self::COUNTRY);
+
+        // Two generated clubs plus two sold player clubs, all four standing on real plots: the
+        // converted clubs are seated on the sellers' plots, past NPC_PLOT_CAP.
+        $plots = $this->connection->fetchFirstColumn(
+            "SELECT id FROM land_plot WHERE location_id = :id AND status = 'active' ORDER BY plot_number",
+            ['id' => (string) $town->getId()],
+        );
+        for ($i = 0; $i < count($plots); $i++) {
+            $club = $this->npcClub($town, 'Midtown Club ' . $i);
+            $this->connection->executeStatement(
+                'UPDATE npc_club SET land_plot_id = :plot WHERE id = :club',
+                ['plot' => $plots[$i], 'club' => (string) $club->getId()],
+            );
+        }
+
+        $capacity = $this->capacity->forLocation((string) $town->getId());
+
+        self::assertSame(count($plots), $capacity['npcOccupied']);
+        self::assertSame(0, $capacity['available']);
+        self::assertTrue($capacity['soldOut']);
+    }
+
     // ───────────────────────── what a player can buy ─────────────────────────
 
     public function testAPlayerCanStillBuyInATownWithClubsIfCapacityRemains(): void
