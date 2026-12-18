@@ -142,8 +142,12 @@ class OwnerNoticeService
 
     public function sendEmail(User $user, string $subject, string $body, ?string $overrideTo = null): string
     {
-        $to = $overrideTo ?? $user->getEmail();
+        return $this->sendEmailTo($overrideTo ?? $user->getEmail(), $subject, $body);
+    }
 
+    /** The branded notice email to any address (the bulk page's "Send test to me"). */
+    public function sendEmailTo(string $to, string $subject, string $body): string
+    {
         $this->mailer->send(
             (new Email())
                 ->from(new Address($this->mailerFrom, $this->mailerFromName))

@@ -1,0 +1,131 @@
+{% extends 'admin/bmc_page.html.twig' %}
+{#
+  Comms › Notify by app version (AppVersionNotifyController). Tick the releases to reach,
+  write the notice, COUNT RECIPIENTS, then type NOTIFY <n> and SEND. The form posts through
+  /admin?routeName=... (see src/Controller/Admin/CLAUDE.md).
+#}
+
+{% block bmc_title %}NOTIFY BY APP VERSION{% endblock %}
+
+{% block bmc_body %}
+<form method="post" action="{{ path('admin', {routeName: 'admin_notify_by_version'}) }}" id="nv-form">
+    <input type="hidden" name="_token" value="{{ csrf_token('notify_by_version') }}">
+
+<div class="bmc-grid">
+    <section class="bmc-card" data-domain="people">
+        <header class="bmc-card__head">
+            <i data-lucide="smartphone"></i>
+            <span class="bmc-card__title">Who is on which release</span>
+        </header>
+        <div class="bmc-card__body">
+            <p class="bmc-note">Each account's latest app version comes from its API calls. Releases before 1.3.2 do not send one, so they sit under "Not reported" together with accounts that have not opened the app since.</p>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label class="bmc-lbl" for="nv-active">Only accounts active in the last</label>
+                <select class="bmc-input" id="nv-active" name="active_days" onchange="this.form.querySelector('[name=mode]').value='count'; this.form.submit()">
+                    {% for d in activeDaysOptions %}
+                        <option value="{{ d }}" {{ form.activeDays == d ? 'selected' }}>{{ d == 0 ? 'any time' : d ~ ' days' }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="overflow-x:auto">
+                <table class="bmc-minitable">
+                    <thead><tr><th></th><th>Version</th><th class="is-right">Android</th><th class="is-right">iOS</th><th class="is-right">Other</th><th class="is-right">Total</th><th>Last seen</th></tr></thead>
+                    <tbody>
+                    {% for b in buckets %}
+                        <tr>
+                            <td><input type="checkbox" name="versions[]" value="{{ b.version }}" id="nv-v{{ loop.index }}" {{ b.version in form.versions ? 'checked' }}></td>
+                            <td><label for="nv-v{{ loop.index }}"><strong>{{ b.label }}</strong></label></td>
+                            <td class="is-right">{{ b.android|number_format }}</td>
+                            <td class="is-right">{{ b.ios|number_format }}</td>
+                            <td class="is-right bmc-note">{{ b.other|number_format }}</td>
+                            <td class="is-right"><strong>{{ b.total|number_format }}</strong></td>
+                            <td class="bmc-note">{{ b.lastSeen ? b.lastSeen|date('d M Y H:i') : '' }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="7" class="bmc-note">No accounts.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label class="bmc-lbl" for="nv-platform">Platform</label>
+                <select class="bmc-input" id="nv-platform" name="platform">
+                    <option value="" {{ form.platform == '' ? 'selected' }}>Any</option>
+                    <option value="android" {{ form.platform == 'android' ? 'selected' }}>Android only</option>
+                    <option value="ios" {{ form.platform == 'ios' ? 'selected' }}>iOS only</option>
+                </select>
+                <span class="bmc-note">"Not reported" accounts have no platform, so a platform filter leaves them out.</span>
+            </div>
+        </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+        <section class="bmc-card" data-domain="people">
+            <header class="bmc-card__head">
+                <i data-lucide="mail"></i>
+                <span class="bmc-card__title">Notice</span>
+            </header>
+            <div class="bmc-card__body">
+                <p class="bmc-note">[OWNER_NAME] is filled per player ("Chairman" if they have no name). Plain text: a blank line starts a paragraph, lines starting "* " become bullets.</p>
+                <label class="bmc-lbl" for="nv-subject">Subject (also the device message title)</label>
+                <span class="bmc-search"><input class="bmc-input" id="nv-subject" name="subject" type="text" maxlength="150" value="{{ form.subject }}"></span>
+                <label class="bmc-lbl" for="nv-body">Message</label>
+                <textarea class="bmc-input" id="nv-body" name="body" rows="10" style="width:100%;font-family:monospace;white-space:pre-wrap">{{ form.body }}</textarea>
+                <label class="bmc-lbl" for="nv-push">Push text</label>
+                <textarea class="bmc-input" id="nv-push" name="push_body" rows="3" maxlength="240" style="width:100%">{{ form.pushBody }}</textarea>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+                    <label class="bmc-lbl"><input type="checkbox" name="send_email" value="1" {{ form.sendEmail ? 'checked' }}> Email</label>
+                    <label class="bmc-lbl"><input type="checkbox" name="send_device" value="1" {{ form.sendDevice ? 'checked' }}> Device message</label>
+                    <label class="bmc-lbl"><input type="checkbox" name="send_push" value="1" {{ form.sendPush ? 'checked' }}> Push</label>
+                    <select class="bmc-input" name="display_type" aria-label="Device message shows as">
+                        <option value="modal_blocking" {{ form.displayType == 'modal_blocking' ? 'selected' }}>Pop-up</option>
+                        <option value="inbox_item" {{ form.displayType == 'inbox_item' ? 'selected' }}>Inbox item</option>
+                        <option value="bottom_sheet" {{ form.displayType == 'bottom_sheet' ? 'selected' }}>Bottom sheet</option>
+                    </select>
+                </div>
+                <p class="bmc-note">Guest accounts get no email (their address is made up), only the device message and push. A device message waits for the owner's next club if they have none.</p>
+            </div>
+        </section>
+
+        <section class="bmc-card" data-domain="people">
+            <header class="bmc-card__head">
+                <i data-lucide="check"></i>
+                <span class="bmc-card__title">Send</span>
+            </header>
+            <div class="bmc-card__body">
+                <input type="hidden" name="mode" value="count">
+                {% if error %}
+                    <div class="bmc-danger">
+                        <i data-lucide="triangle-alert"></i>
+                        <div class="bmc-danger__text">
+                            <span class="bmc-lbl bmc-lbl--ink">Not sent</span>
+                            <span class="bmc-note">{{ error }}</span>
+                        </div>
+                    </div>
+                {% endif %}
+                <table class="bmc-minitable">
+                    <tbody>
+                        <tr><td>Recipients</td><td class="is-right"><strong>{{ recipients is null ? 'tick versions, then count' : recipients|number_format }}</strong></td></tr>
+                    </tbody>
+                </table>
+                {% if phrase %}
+                    <label class="bmc-lbl" for="nv-phrase">Type <strong class="bmc-lbl--ink">{{ phrase }}</strong> to confirm</label>
+                    <span class="bmc-search"><input class="bmc-input" id="nv-phrase" name="confirmPhrase" type="text" autocomplete="off" spellcheck="false"></span>
+                {% endif %}
+                <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+                    <button type="submit" class="bmc-btn" onclick="this.form.mode.value='count'"><span>COUNT RECIPIENTS</span></button>
+                    <button type="submit" class="bmc-btn" onclick="this.form.mode.value='test'"><span>SEND TEST TO ME</span></button>
+                    {% if phrase %}
+                        <button type="submit" class="bmc-btn bmc-btn--red" onclick="this.form.mode.value='send'"><span>SEND</span></button>
+                    {% endif %}
+                </div>
+                <p class="bmc-note">The test only emails your own admin address. A real send queues one notice per account; changing the ticks or filters changes the count, so count again before sending.</p>
+            </div>
+        </section>
+    </div>
+</div>
+</form>
+{% endblock %}
