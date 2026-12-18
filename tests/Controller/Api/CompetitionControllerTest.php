@@ -804,6 +804,18 @@ class CompetitionControllerTest extends WebTestCase
             $this->assertArrayNotHasKey('id', $match['home']);
             $this->assertArrayNotHasKey('id', $match['away']);
 
+            // Match report v2 (2026-12-18): stored with the result and served beside the score.
+            $this->assertSame(2, $match['report']['version']);
+            $this->assertSame(
+                $match['score']['home'] + $match['score']['away'],
+                count(array_filter($match['report']['events'], static fn ($e) => $e['type'] === 'goal')),
+            );
+            $this->assertArrayHasKey('possession', $match['report']['stats']['home']);
+            $this->assertSame($match['score']['penalties'] !== null, $match['report']['shootout'] !== null);
+            foreach ($match['report']['events'] as $e) {
+                $this->assertArrayNotHasKey('playerId', $e, 'report events carry names, never player ids');
+            }
+
             $this->assertNotEmpty($match['narrativePayload'], 'a freshly generated result must carry a non-empty narrative timeline');
             foreach ($match['narrativePayload'] as $item) {
                 $this->assertArrayHasKey('side', $item, 'narrative events identify a side (HOME/AWAY/null), never a club id');

@@ -62,6 +62,8 @@ class MatchNarrativeGeneratorService
         bool $wentToPenalties = false,
         ?int $penaltyHomeScore = null,
         ?int $penaltyAwayScore = null,
+        /** Match report v2 (MatchReportBuilder): big-moment tags and shoot-out kicks. */
+        ?array $report = null,
     ): array {
         $rows = $this->templates->findByCategory(EventCategory::MATCH_NARRATIVE);
         if ($rows === []) {
@@ -77,36 +79,93 @@ class MatchNarrativeGeneratorService
 
         $items = [];
 
+        // Report goals line up one to one with the engine's goal events, in the same order.
+        $reportGoals = array_values(array_filter($report['events'] ?? [], static fn (array $e) => ($e['type'] ?? null) === 'goal'));
+        $goalNo      = 0;
+        $seasonGoals = ['home' => $this->seasonGoalsById($home), 'away' => $this->seasonGoalsById($away)];
+
         foreach ($eventLog as $event) {
             if ($event['type'] === 'goal') {
-                $items = array_merge($items, $this->buildGoalChainItems($rng, $event, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph));
+                $goalItems = $this->buildGoalChainItems($rng, $event, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph);
+                $items     = array_merge($items, $this->tagPeriod($goalItems, $event));
+                $items     = array_merge($items, $this->tagPeriod($this->buildGoalFlavourItems($rng, $event, $reportGoals[$goalNo] ?? null, $seasonGoals, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType), $event));
+                $goalNo++;
             } elseif ($event['type'] === 'yellow_card' || $event['type'] === 'red_card') {
-                $items = array_merge($items, $this->buildCardChainItems($rng, $event, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph));
+                $items = array_merge($items, $this->tagPeriod($this->buildCardChainItems($rng, $event, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph), $event));
             }
         }
 
-        $items = array_merge($items, $this->buildFillerItems($rng, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph, $eventLog, $wentToExtraTime ? 120 : 90));
-
-        $lastMinute = $wentToExtraTime ? 120 : 90;
-        foreach ($eventLog as $event) {
-            $lastMinute = max($lastMinute, (int) $event['minute']);
+        foreach ($this->buildFillerItems($rng, $home, $away, $homeLineup, $awayLineup, $homeName, $awayName, $rowsByNodeType, $graph, $eventLog, $wentToExtraTime ? 120 : 90) as $filler) {
+            $filler['period'] = $this->periodOf((int) $filler['minute'], $wentToExtraTime && $filler['minute'] > 90);
+            $items[] = $filler;
         }
 
-        $items[] = ['minute' => 45, 'isKeyEvent' => false, 'eventType' => null, 'text' => 'Half-time.', 'playerA' => null, 'playerB' => null, 'side' => null];
+        $lastMinute = 90;
+        foreach ($eventLog as $event) {
+            if (($event['period'] ?? null) !== 'extra_time') {
+                $lastMinute = max($lastMinute, (int) $event['minute']);
+            }
+        }
+        $etLast = 120;
+        foreach ($eventLog as $event) {
+            if (($event['period'] ?? null) === 'extra_time') {
+                $etLast = max($etLast, (int) $event['minute']);
+            }
+        }
+
+        $items[] = $this->marker(45, 'first_half', 'Half-time.');
 
         if ($wentToExtraTime) {
-            $items[] = ['minute' => 90, 'isKeyEvent' => false, 'eventType' => null, 'text' => 'Full-time in normal time — this one\'s going to extra time!', 'playerA' => null, 'playerB' => null, 'side' => null];
-            $items[] = ['minute' => $lastMinute + 1, 'isKeyEvent' => false, 'eventType' => null, 'text' => 'Full-time.', 'playerA' => null, 'playerB' => null, 'side' => null];
+            $items[] = $this->marker($lastMinute, 'second_half', 'Full-time in normal time — this one\'s going to extra time!');
+            $items[] = $this->marker(91, 'extra_time', $this->line($rng, 'ET_KICKOFF', $rowsByNodeType, [], 'Extra time is under way.'));
+            $items[] = $this->marker(105, 'extra_time', $this->line($rng, 'ET_HALF_TIME', $rowsByNodeType, [], 'Half-time in extra time.'));
+            $items[] = $this->marker($etLast + 1, 'extra_time', 'Full-time.');
+            $finalMinute = $etLast + 1;
         } else {
-            $items[] = ['minute' => $lastMinute + 1, 'isKeyEvent' => false, 'eventType' => null, 'text' => 'Full-time.', 'playerA' => null, 'playerB' => null, 'side' => null];
+            $items[] = $this->marker($lastMinute + 1, 'second_half', 'Full-time.');
+            $finalMinute = $lastMinute + 1;
         }
 
         if ($wentToPenalties && $penaltyHomeScore !== null && $penaltyAwayScore !== null) {
+            $shootoutMinute = $finalMinute + 1;
+            $kicks = $report['shootout']['kicks'] ?? [];
+            if ($kicks !== []) {
+                $items[] = $this->marker($shootoutMinute, 'penalties', $this->line($rng, 'SHOOTOUT_START', $rowsByNodeType, [], 'It goes to penalties!'));
+                $running = ['home' => 0, 'away' => 0];
+                foreach ($kicks as $kick) {
+                    $isHome   = $kick['side'] === 'home';
+                    if ($kick['scored']) {
+                        $running[$kick['side']]++;
+                    }
+                    $keeper   = $this->randomPlayerName($rng, $isHome ? $awayLineup : $homeLineup, 'GK');
+                    $nodeType = match ($kick['outcome']) { 'scored' => 'SHOOTOUT_SCORED', 'saved' => 'SHOOTOUT_SAVED', default => 'SHOOTOUT_MISSED' };
+                    $fallback = match ($kick['outcome']) {
+                        'scored' => '{taker} sends the keeper the wrong way. Scored!',
+                        'saved'  => '{goalkeeper} saves from {taker}!',
+                        default  => '{taker} blazes it over the bar!',
+                    };
+                    $taker    = $kick['taker'] ?? ($isHome ? $homeName : $awayName);
+                    $text     = $this->line($rng, $nodeType, $rowsByNodeType, array_filter(['taker' => $taker, 'goalkeeper' => $keeper]), $fallback, $isHome ? $homeName : $awayName);
+                    $items[]  = [
+                        'minute'     => $shootoutMinute,
+                        'isKeyEvent' => false,
+                        'eventType'  => 'PENALTY_KICK',
+                        'text'       => $text . " ({$running['home']}-{$running['away']})",
+                        'playerA'    => $kick['taker'] ?? null,
+                        'playerB'    => $keeper,
+                        'side'       => $isHome ? 'HOME' : 'AWAY',
+                        'period'     => 'penalties',
+                        'scored'     => (bool) $kick['scored'],
+                        'penaltyScore' => $running,
+                    ];
+                }
+            }
+
             $winnerName = $penaltyHomeScore > $penaltyAwayScore ? $homeName : $awayName;
             $winnerPens = max($penaltyHomeScore, $penaltyAwayScore);
             $loserPens  = min($penaltyHomeScore, $penaltyAwayScore);
             $items[]    = [
-                'minute'     => $lastMinute + 2,
+                'minute'     => $shootoutMinute,
                 'isKeyEvent' => true,
                 // Not 'GOAL'/'YELLOW_CARD'/'RED_CARD'/'FILLER' — a shootout belongs to neither
                 // side specifically, same as the half-time/full-time markers above, so this
@@ -117,12 +176,142 @@ class MatchNarrativeGeneratorService
                 'playerA'    => null,
                 'playerB'    => null,
                 'side'       => null,
+                'period'     => 'penalties',
             ];
         }
 
-        usort($items, static fn (array $a, array $b) => $a['minute'] <=> $b['minute']);
+        // Stable sort (PHP 8): period first, so extra time follows regulation stoppage time and
+        // the shoot-out follows everything; within a minute, the order items were added.
+        $rank = ['first_half' => 0, 'second_half' => 0, 'extra_time' => 1, 'penalties' => 2];
+        usort($items, static fn (array $a, array $b) => [$rank[$a['period'] ?? 'second_half'] ?? 0, $a['minute']] <=> [$rank[$b['period'] ?? 'second_half'] ?? 0, $b['minute']]);
 
         return array_values($items);
+    }
+
+    /** A whole-match marker: belongs to neither side. */
+    private function marker(int $minute, string $period, string $text): array
+    {
+        return ['minute' => $minute, 'isKeyEvent' => false, 'eventType' => null, 'text' => $text, 'playerA' => null, 'playerB' => null, 'side' => null, 'period' => $period];
+    }
+
+    private function periodOf(int $minute, bool $extraTime): string
+    {
+        if ($extraTime) {
+            return 'extra_time';
+        }
+
+        return $minute <= 45 ? 'first_half' : 'second_half';
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function tagPeriod(array $items, array $event): array
+    {
+        $et = ($event['period'] ?? null) === 'extra_time';
+        foreach ($items as &$item) {
+            $item['period'] = $this->periodOf((int) $item['minute'], $et);
+        }
+
+        return $items;
+    }
+
+    /**
+     * One line from an editable template node (admin: Narrative, MATCH_NARRATIVE category), or
+     * the built-in English line when that node has no rows yet.
+     *
+     * @param array<string, GameEventTemplate[]> $rowsByNodeType
+     * @param array<string, string> $entities
+     */
+    private function line(SeededRng $rng, string $nodeType, array $rowsByNodeType, array $entities, string $fallback, string $nameFallback = 'The team'): string
+    {
+        $template = $this->pickTemplateText($rng, $nodeType, $rowsByNodeType) ?? $fallback;
+
+        return $this->renderTemplate($template, $entities, $nameFallback);
+    }
+
+    /**
+     * Lines that follow a goal: its big moment (opener, equaliser, go-ahead, late winner,
+     * comeback) and, when the club sent the scorer's season tally in the snapshot
+     * (`players[].seasonGoals`, optional), how many that makes. Flavour only: the tally never
+     * feeds the engine.
+     *
+     * @param array{home: array<string,int>, away: array<string,int>} $seasonGoals
+     * @param array<string, GameEventTemplate[]> $rowsByNodeType
+     * @return list<array<string, mixed>>
+     */
+    private function buildGoalFlavourItems(SeededRng $rng, array $event, ?array $reportGoal, array &$seasonGoals, array $homeLineup, array $awayLineup, string $homeName, string $awayName, array $rowsByNodeType): array
+    {
+        $side     = ($event['team'] ?? 'home') === 'away' ? 'away' : 'home';
+        $lineup   = $side === 'home' ? $homeLineup : $awayLineup;
+        $teamName = $side === 'home' ? $homeName : $awayName;
+        $scorer   = $this->playerName($lineup, $event['scorer'] ?? null);
+        $score    = $reportGoal['score'] ?? null;
+        $entities = array_filter([
+            'scorer' => $scorer,
+            'team'   => $teamName,
+            'score'  => $score !== null ? "{$score['home']}-{$score['away']}" : null,
+        ], static fn ($v) => $v !== null);
+
+        $items = [];
+        $moment = $reportGoal['moment'] ?? null;
+        $momentLines = [
+            'opener'      => ['MOMENT_OPENER', '{team} take the lead!'],
+            'equaliser'   => ['MOMENT_EQUALISER', '{team} are level! It\'s {score}.'],
+            'go_ahead'    => ['MOMENT_GO_AHEAD', '{team} are back in front!'],
+            'late_winner' => ['MOMENT_LATE_WINNER', 'Surely that\'s the winner for {team}!'],
+            'comeback'    => ['MOMENT_COMEBACK', 'What a turnaround! {team} have come from behind!'],
+        ];
+        if ($moment !== null && isset($momentLines[$moment])) {
+            [$node, $fallback] = $momentLines[$moment];
+            $items[] = [
+                'minute'     => (int) $event['minute'],
+                'isKeyEvent' => false,
+                'eventType'  => 'FILLER',
+                'text'       => $this->line($rng, $node, $rowsByNodeType, $entities, $fallback, $teamName),
+                'playerA'    => $scorer,
+                'playerB'    => null,
+                'side'       => strtoupper($side),
+                'moment'     => $moment,
+            ];
+        }
+
+        $id = $event['scorer'] ?? null;
+        if (is_string($id) && isset($seasonGoals[$side][$id]) && $scorer !== null) {
+            $seasonGoals[$side][$id]++;
+            $n = $seasonGoals[$side][$id];
+            if ($n >= 2) {
+                $items[] = [
+                    'minute'     => (int) $event['minute'],
+                    'isKeyEvent' => false,
+                    'eventType'  => 'FILLER',
+                    'text'       => $this->line($rng, 'GOAL_TALLY', $rowsByNodeType, $entities + ['count' => self::ordinal($n)], 'That\'s {scorer}\'s {count} goal of the season.', $teamName),
+                    'playerA'    => $scorer,
+                    'playerB'    => null,
+                    'side'       => strtoupper($side),
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /** @return array<string, int> player id => goals this season before this match */
+    private function seasonGoalsById(MatchEngineSide $side): array
+    {
+        $out = [];
+        foreach ($side->players as $p) {
+            if (is_array($p) && is_string($p['id'] ?? null) && is_numeric($p['seasonGoals'] ?? null)) {
+                $out[$p['id']] = max(0, (int) $p['seasonGoals']);
+            }
+        }
+
+        return $out;
+    }
+
+    private static function ordinal(int $n): string
+    {
+        $suffix = ($n % 100 >= 11 && $n % 100 <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th');
+
+        return $n . $suffix;
     }
 
     /** @param GameEventTemplate[] $rows @return array<string, GameEventTemplate[]> */

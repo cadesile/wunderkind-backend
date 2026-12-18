@@ -503,6 +503,7 @@ class FriendlyChallengeService
             awayLineupJson: $engineResult->awayLineup,
             narrativePayload: $engineResult->narrativePayload,
             resolvedAt: $now,
+            report: $engineResult->report,
         );
 
         // Released in the same flush as the COMPLETE status, mirroring

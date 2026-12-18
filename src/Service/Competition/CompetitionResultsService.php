@@ -520,6 +520,7 @@ class CompetitionResultsService
             $matchResult->awayLineup,
         );
         $result->setNarrativePayload($matchResult->narrativePayload);
+        $result->setReport($matchResult->report);
         $result->setShootoutInfo($matchResult->wentToExtraTime, $matchResult->wentToPenalties, $matchResult->penaltyHomeScore, $matchResult->penaltyAwayScore);
 
         // The event log and the derivation audit go to their own row. Both are admin-only,

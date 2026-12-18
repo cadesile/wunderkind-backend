@@ -195,11 +195,13 @@ class MatchNarrativeGeneratorServiceTest extends TestCase
     {
         $service = $this->makeService();
         [$matchId, $home, $away] = $this->makeFixture();
-        $eventLog   = [['minute' => 105, 'type' => 'goal', 'team' => 'home', 'scorer' => 'Home-p8', 'assist' => null]];
+        // The engine tags extra-time events (match report v2).
+        $eventLog   = [['minute' => 105, 'type' => 'goal', 'team' => 'home', 'scorer' => 'Home-p8', 'assist' => null, 'period' => 'extra_time']];
         $homeLineup = $this->lineupFor($home, ['Home-p8' => ['goals' => 1]]);
         $awayLineup = $this->lineupFor($away);
 
         $items = $service->generate($matchId, $home, $away, $eventLog, $homeLineup, $awayLineup, wentToExtraTime: true);
+        $this->assertSame('extra_time', array_values(array_filter($items, static fn ($i) => $i['eventType'] === 'GOAL'))[0]['period']);
 
         $texts = array_column($items, 'text');
         $this->assertContains('Half-time.', $texts);
@@ -247,5 +249,63 @@ class MatchNarrativeGeneratorServiceTest extends TestCase
         // The shootout summary must be the very last item chronologically.
         $minutes = array_column($items, 'minute');
         $this->assertSame(max($minutes), $shootoutEvents[0]['minute']);
+    }
+
+    public function testShootoutKicksAreNarratedInOrderAfterFullTime(): void
+    {
+        $service = $this->makeService();
+        [$matchId, $home, $away] = $this->makeFixture();
+        $kicks = [
+            ['round' => 1, 'side' => 'home', 'taker' => 'Home Player 9', 'position' => 'ATT', 'scored' => true, 'outcome' => 'scored'],
+            ['round' => 1, 'side' => 'away', 'taker' => 'Away Player 9', 'position' => 'ATT', 'scored' => false, 'outcome' => 'saved'],
+            ['round' => 2, 'side' => 'home', 'taker' => 'Home Player 8', 'position' => 'ATT', 'scored' => true, 'outcome' => 'scored'],
+            ['round' => 2, 'side' => 'away', 'taker' => 'Away Player 8', 'position' => 'ATT', 'scored' => false, 'outcome' => 'missed'],
+            ['round' => 3, 'side' => 'home', 'taker' => 'Home Player 7', 'position' => 'ATT', 'scored' => true, 'outcome' => 'scored'],
+        ];
+        $report = ['events' => [], 'shootout' => ['firstSide' => 'home', 'home' => 3, 'away' => 0, 'winner' => 'home', 'kicks' => $kicks]];
+
+        $items = $service->generate($matchId, $home, $away, [], $this->lineupFor($home), $this->lineupFor($away), true, true, 3, 0, $report);
+
+        $kickItems = array_values(array_filter($items, static fn ($i) => $i['eventType'] === 'PENALTY_KICK'));
+        $this->assertCount(5, $kickItems);
+        $this->assertSame(['HOME', 'AWAY', 'HOME', 'AWAY', 'HOME'], array_column($kickItems, 'side'));
+        $this->assertSame(['home' => 3, 'away' => 0], $kickItems[4]['penaltyScore']);
+        $this->assertStringEndsWith('(1-0)', $kickItems[1]['text']);
+
+        $periods = array_column($items, 'period');
+        $firstPens = array_search('penalties', $periods, true);
+        $this->assertSame(['penalties'], array_values(array_unique(array_slice($periods, $firstPens))), 'The shoot-out comes after everything else.');
+        $this->assertSame('Home win 3-0 on penalties!', $items[array_key_last($items)]['text']);
+    }
+
+    public function testBigMomentsAndSeasonTallyFollowTheGoal(): void
+    {
+        $service = $this->makeService();
+        [$matchId, $home, $away] = $this->makeFixture();
+        // The scorer's season tally arrives on the snapshot (flavour only).
+        $players = $home->players;
+        foreach ($players as &$p) {
+            if ($p['id'] === 'Home-p8') {
+                $p['seasonGoals'] = 6;
+            }
+        }
+        unset($p);
+        $home = new MatchEngineSide($home->sideId, $home->clubId, $home->clubName, $home->seed, $home->snapshotVersion, $home->displayName, null, $players, [], []);
+
+        $eventLog = [
+            ['minute' => 20, 'type' => 'goal', 'team' => 'away', 'scorer' => 'Away-p8', 'assist' => null],
+            ['minute' => 60, 'type' => 'goal', 'team' => 'home', 'scorer' => 'Home-p8', 'assist' => null],
+        ];
+        $report = ['events' => [
+            ['type' => 'goal', 'side' => 'away', 'score' => ['home' => 0, 'away' => 1], 'moment' => 'opener'],
+            ['type' => 'goal', 'side' => 'home', 'score' => ['home' => 1, 'away' => 1], 'moment' => 'equaliser'],
+        ], 'shootout' => null];
+
+        $items = $service->generate($matchId, $home, $away, $eventLog, $this->lineupFor($home, ['Home-p8' => ['goals' => 1]]), $this->lineupFor($away, ['Away-p8' => ['goals' => 1]]), report: $report);
+
+        $moments = array_values(array_filter(array_column($items, 'moment')));
+        $this->assertSame(['opener', 'equaliser'], $moments);
+        $texts = implode("\n", array_column($items, 'text'));
+        $this->assertStringContainsString('7th', $texts, 'Six before plus this one makes his 7th.');
     }
 }

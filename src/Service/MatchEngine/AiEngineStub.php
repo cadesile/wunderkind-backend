@@ -55,6 +55,7 @@ class AiEngineStub implements MatchEngineInterface
             $result->penaltyHomeScore,
             $result->penaltyAwayScore,
             $computationAudit,
+            $result->report,
         );
     }
 }
