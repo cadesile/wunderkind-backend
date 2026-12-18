@@ -12,6 +12,7 @@ use Symfony\Component\Uid\UuidV7;
 #[ORM\Entity]
 #[ORM\Table(name: '`user`')]
 #[ORM\Index(name: 'idx_user_created_at', columns: ['created_at'])]
+#[ORM\Index(name: 'idx_user_last_app_version', columns: ['last_app_version'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     public const ROLE_CLUB = 'ROLE_CLUB';
@@ -80,6 +81,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 3, nullable: true)]
     private ?string $defaultCurrency = null;
 
+    /**
+     * Slugs of the PA screen tips this owner pressed DON'T SHOW AGAIN on (Courtney, 2026-12-16),
+     * e.g. the tournament cards tip. On the account, not the save, so it holds for every club and
+     * device. Written by POST /api/owner-avatar/tips, read back in the owner-avatar response.
+     * Null = none. @var list<string>|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $dismissedTips = null;
+
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $isVerified = false;
 
@@ -102,6 +112,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
     private ?\DateTimeImmutable $lastLoginAt = null;
+
+    /**
+     * The app store release this account last called the API from ("1.3.2"), from the
+     * `X-App-Version` header, with its platform (ios/android) and when it was last seen.
+     * Written by AppVersionRecorderSubscriber; null until the account uses a release that
+     * sends the header (1.3.2 onwards), so null means "an older release".
+     * Used to target admin notices by release (AppVersionNotifyController).
+     */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $lastAppVersion = null;
+
+    #[ORM\Column(length: 16, nullable: true)]
+    private ?string $lastAppPlatform = null;
+
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
+    private ?\DateTimeImmutable $lastAppVersionAt = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -243,6 +269,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->defaultCurrency = $code === '' ? null : $code;
     }
 
+    /** @return list<string> */
+    public function getDismissedTips(): array { return $this->dismissedTips ?? []; }
+
+    /** Adds or removes one tip slug. Returns whether anything changed. */
+    public function setTipDismissed(string $slug, bool $dismissed): bool
+    {
+        $list = $this->getDismissedTips();
+        $has = in_array($slug, $list, true);
+        if ($dismissed === $has) {
+            return false;
+        }
+        $list = $dismissed ? [...$list, $slug] : array_values(array_filter($list, static fn (string $s) => $s !== $slug));
+        $this->dismissedTips = $list === [] ? null : $list;
+        return true;
+    }
+
     public function isVerified(): bool { return $this->isVerified; }
     public function setIsVerified(bool $isVerified): void { $this->isVerified = $isVerified; }
 
@@ -254,6 +296,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getLastLoginAt(): ?\DateTimeImmutable { return $this->lastLoginAt; }
     public function setLastLoginAt(?\DateTimeImmutable $lastLoginAt): void { $this->lastLoginAt = $lastLoginAt; }
+
+    public function getLastAppVersion(): ?string { return $this->lastAppVersion; }
+    public function setLastAppVersion(?string $v): void { $this->lastAppVersion = $v; }
+    public function getLastAppPlatform(): ?string { return $this->lastAppPlatform; }
+    public function setLastAppPlatform(?string $v): void { $this->lastAppPlatform = $v; }
+    public function getLastAppVersionAt(): ?\DateTimeImmutable { return $this->lastAppVersionAt; }
+    public function setLastAppVersionAt(?\DateTimeImmutable $v): void { $this->lastAppVersionAt = $v; }
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 }

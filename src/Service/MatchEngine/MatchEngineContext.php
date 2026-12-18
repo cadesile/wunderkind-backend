@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\MatchEngine;
 
 use App\Enum\Competition\MatchEngineIdentifier;
+use App\Service\TournamentCard\CardModifiers;
 
 /**
  * The non-side inputs to resolving one match.
@@ -36,11 +37,24 @@ final class MatchEngineContext
         public readonly string $matchId,
         public readonly bool $allowDraws = false,
         public readonly ?MatchEngineIdentifier $requestedEngine = null,
+        /** Tournament card thresholds for this tie; null = no cards (see CardMatchPlanner). */
+        public readonly ?CardModifiers $cards = null,
+        /**
+         * A "what if" replay for the post-match card verdict: same seed, other cards. Skips the
+         * narrative, which a replay never shows and which is the slow part.
+         */
+        public readonly bool $replay = false,
     ) {}
 
-    public static function forCupTie(string $fixtureId, ?MatchEngineIdentifier $requestedEngine = null): self
+    public static function forCupTie(string $fixtureId, ?MatchEngineIdentifier $requestedEngine = null, ?CardModifiers $cards = null): self
     {
-        return new self($fixtureId, allowDraws: false, requestedEngine: $requestedEngine);
+        return new self($fixtureId, allowDraws: false, requestedEngine: $requestedEngine, cards: $cards);
+    }
+
+    /** The same tie with different cards, for the verdict replay. */
+    public function withCards(?CardModifiers $cards): self
+    {
+        return new self($this->matchId, $this->allowDraws, $this->requestedEngine, $cards, replay: true);
     }
 
     public static function forFriendly(string $challengeId): self

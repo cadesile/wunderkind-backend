@@ -39,4 +39,16 @@ class CompetitionRegisterRequest
     public array $facilities = [];
 
     public ?string $clientSnapshotAt = null;
+
+    /**
+     * Owner tournament card ids to play into this entry (server-issued, from the hub
+     * collection). Beside the snapshot, never inside it: the snapshot is the device's word,
+     * cards are the server's. At most the cup template's cardLimit, one per effect.
+     *
+     * @var list<string>
+     */
+    #[Assert\Type('array')]
+    #[Assert\Count(max: 10)]
+    #[Assert\All([new Assert\Type('string')])]
+    public array $cards = [];
 }

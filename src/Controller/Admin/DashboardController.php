@@ -549,6 +549,7 @@ class DashboardController extends AbstractDashboardController
 
         // Client version gate: kept as it is when the field is not on the submitted form.
         $config->setMinClientApiVersion((int) $request->request->get('minClientApiVersion', $config->getMinClientApiVersion()));
+        $config->setMinAppVersion((string) $request->request->get('minAppVersion', (string) $config->getMinAppVersion()));
 
         // Financial Penalties
         $config->setBankruptcyDeductionsEnabled((bool) $request->request->get('bankruptcyDeductionsEnabled', false));
@@ -2185,6 +2186,7 @@ class DashboardController extends AbstractDashboardController
             MenuItem::linkTo(SeasonRecordCrudController::class, 'Season records'),
             MenuItem::linkTo(SeasonSnapshotCrudController::class, 'Season snapshots'),
             MenuItem::linkTo(CompetitionEntrantCrudController::class, 'Club snapshots'),
+            MenuItem::linkTo(OwnerCardPackCrudController::class, 'Owner card packs'),
             MenuItem::linkTo(LeaderboardPeriodArchiveCrudController::class, 'Period archives'),
             MenuItem::linkTo(LeaderboardPeriodArchiveEntryCrudController::class, 'Awards'),
         ]);
@@ -2193,6 +2195,7 @@ class DashboardController extends AbstractDashboardController
             MenuItem::linkTo(FeatureTipCrudController::class, 'Feature tips'),
             MenuItem::linkTo(GuideStepCrudController::class, 'Getting started'),
             MenuItem::linkTo(AudienceGroupCrudController::class, 'Audience groups'),
+            MenuItem::linkToRoute('Notify by app version', null, 'admin_notify_by_version'),
             MenuItem::linkTo(NotificationLogCrudController::class, 'Notification logs'),
             MenuItem::linkToRoute('Social connections', null, 'admin_social_connections'),
         ]);
@@ -2236,6 +2239,9 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::subMenu('Templates', 'scroll')->setSubItems([
             MenuItem::linkTo(CompetitionTemplateCrudController::class, 'Competition templates'),
             MenuItem::linkTo(RewardTemplateCrudController::class, 'Reward templates'),
+            MenuItem::linkTo(TournamentCardDefinitionCrudController::class, 'Tournament cards'),
+            MenuItem::linkTo(CardPackBandCrudController::class, 'Card packs'),
+            MenuItem::linkTo(PackRewardCrudController::class, 'Pack rewards'),
             MenuItem::linkTo(LeaderboardAwardDefinitionCrudController::class, 'Award definitions'),
             MenuItem::linkTo(GameEventTemplateCrudController::class, 'Event templates'),
             MenuItem::linkToRoute('Facility templates', null, 'admin_facilities_overview'),

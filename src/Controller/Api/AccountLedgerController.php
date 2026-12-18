@@ -68,6 +68,21 @@ class AccountLedgerController extends AbstractController
      * same family as the ledger above, and still correct to call when the player is nowhere near
      * the land screens.
      */
+    /**
+     * `GET /api/account/rich-list-rank`: where this owner stands on the homepage Rich List
+     * (dividends drawn), for the game hub PA's line (Courtney, 2026-12-18). Read once when the
+     * hub opens. Private and uncacheable: it is one account's standing.
+     */
+    #[Route('/rich-list-rank', name: 'api_account_rich_list_rank', methods: ['GET'])]
+    #[IsGranted('IS_AUTHENTICATED_FULLY')]
+    public function richListRank(UserLedgerRepository $ledger): JsonResponse
+    {
+        /** @var User $user */
+        $user = $this->getUser();
+
+        return $this->json($ledger->findOwnerDividendRank((string) $user->getId()))->setPrivate()->setMaxAge(0);
+    }
+
     #[Route('/enrichment-quota', name: 'api_account_enrichment_quota', methods: ['GET'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
     public function enrichmentQuota(EnrichmentQuotaService $quota): JsonResponse

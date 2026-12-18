@@ -5,6 +5,7 @@ namespace App\Entity\Competition;
 use App\Entity\Concern\EditableJsonColumnTrait;
 use App\Enum\Competition\CompetitionDuration;
 use App\Repository\Competition\CompetitionTemplateRepository;
+use App\Service\TournamentLogoFactory;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -63,6 +64,10 @@ class CompetitionTemplate
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
     private int $victorPrize = 0;
 
+    /** Most tournament cards one entry may play. 0 = a no-cards cup. */
+    #[ORM\Column(type: 'smallint', options: ['default' => 5])]
+    private int $cardLimit = 5;
+
     /**
      * The trophy this competition awards, as the 16-bit trophy sprite's own
      * `TrophyConfig`: {style, finish, ribbons, ribbonPrimary, ribbonSecondary}.
@@ -81,6 +86,27 @@ class CompetitionTemplate
      */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $trophy = null;
+
+    /**
+     * Branding (Courtney, 2026-12-15): two brand colours and a pixel logo, served to the app as the
+     * `branding` block beside `trophy`. Colours are #rrggbb or null (not set: the app draws no strip).
+     */
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $primaryColour = null;
+
+    #[ORM\Column(length: 7, nullable: true)]
+    private ?string $secondaryColour = null;
+
+    /**
+     * The tournament16 pixel logo: {mark, fill, accent, colour, initials}, stored verbatim and drawn by the
+     * app's TournamentLogo and the admin tournament-compositor (a full copy of the sponsor logo sprite).
+     * Null = not generated yet; getLogoConfig() then derives the same logo from the id, so a tournament
+     * never shows without one.
+     *
+     * @var array{mark:string,fill:string,accent:string,colour:string,initials:string}|null
+     */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $logo = null;
 
     /** @var array<string, string>|null Keyed by round label (QF/SF/FINAL/...) -> MatchEngineIdentifier value. */
     #[ORM\Column(type: 'json', nullable: true)]
@@ -196,10 +222,72 @@ class CompetitionTemplate
     public function getVictorPrize(): int { return $this->victorPrize; }
     public function setVictorPrize(int $victorPrize): static { $this->victorPrize = $victorPrize; return $this; }
 
+    public function getCardLimit(): int { return $this->cardLimit; }
+    public function setCardLimit(int $cardLimit): static { $this->cardLimit = max(0, min(10, $cardLimit)); return $this; }
+
     /** @return array{style:string,finish:string,ribbons:bool,ribbonPrimary:string,ribbonSecondary:string}|null */
     public function getTrophy(): ?array { return $this->trophy; }
     /** @param array{style:string,finish:string,ribbons:bool,ribbonPrimary:string,ribbonSecondary:string}|null $v */
     public function setTrophy(?array $v): static { $this->trophy = $v; return $this; }
+
+    public function getPrimaryColour(): ?string { return $this->primaryColour; }
+    public function setPrimaryColour(?string $v): static { $this->primaryColour = self::normaliseColour($v); return $this; }
+
+    public function getSecondaryColour(): ?string { return $this->secondaryColour; }
+    public function setSecondaryColour(?string $v): static { $this->secondaryColour = self::normaliseColour($v); return $this; }
+
+    /** #rrggbb lower-cased, or null for blank/invalid, so the API only ever sends a colour the app can draw. */
+    private static function normaliseColour(?string $v): ?string
+    {
+        $v = trim((string) $v);
+        if ($v !== '' && $v[0] !== '#') {
+            $v = '#' . $v;
+        }
+
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $v) === 1 ? strtolower($v) : null;
+    }
+
+    /** @return array{mark:string,fill:string,accent:string,colour:string,initials:string}|null */
+    public function getLogo(): ?array { return $this->logo; }
+
+    /** Validated on the way in, so a stored logo is always one the sprite can draw. Null clears it. */
+    public function setLogo(?array $logo): static
+    {
+        $this->logo = $logo === null ? null : TournamentLogoFactory::validate($logo);
+        return $this;
+    }
+
+    /**
+     * The logo to send and draw: the stored one, or the one generated from this template's id —
+     * bit-identical with the app's tournamentLogoFromSeed(), so the two never disagree.
+     *
+     * @return array{mark:string,fill:string,accent:string,colour:string,initials:string}
+     */
+    public function getLogoConfig(): array
+    {
+        return $this->logo ?? TournamentLogoFactory::generate($this->id->toRfc4122(), $this->name);
+    }
+
+    public function generateLogoIfMissing(): void
+    {
+        if ($this->logo === null) {
+            $this->logo = TournamentLogoFactory::generate($this->id->toRfc4122(), $this->name);
+        }
+    }
+
+    /**
+     * The `branding` block every competition payload carries beside `trophy`.
+     *
+     * @return array{primaryColour:?string,secondaryColour:?string,logo:array{mark:string,fill:string,accent:string,colour:string,initials:string}}
+     */
+    public function getBranding(): array
+    {
+        return [
+            'primaryColour'   => $this->primaryColour,
+            'secondaryColour' => $this->secondaryColour,
+            'logo'            => $this->getLogoConfig(),
+        ];
+    }
 
     public function getRoundEngineConfig(): ?array { return $this->roundEngineConfig; }
     public function setRoundEngineConfig(?array $roundEngineConfig): static { $this->roundEngineConfig = $roundEngineConfig; return $this; }
@@ -266,6 +354,13 @@ class CompetitionTemplate
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getUpdatedAt(): \DateTimeImmutable { return $this->updatedAt; }
+
+    /** Every new template gets its generated logo stored, so the admin edits a real value. */
+    #[ORM\PrePersist]
+    public function storeGeneratedLogo(): void
+    {
+        $this->generateLogoIfMissing();
+    }
 
     #[ORM\PrePersist]
     #[ORM\PreUpdate]

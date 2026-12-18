@@ -136,6 +136,14 @@ framework:
             #
             # Drained by docker/clubsale-consume.sh.
             clubsale: 'doctrine://default?queue_name=clubsale'
+            # Tournament card pack rolls (CardPackService). A purchase charges the owner and
+            # creates the pack QUEUED in the request; the roll happens here, so a burst of
+            # purchases is a queue backlog rather than slow API calls. Its own transport, and
+            # drained by an always-on worker (docker/supervisord.conf), because a player is
+            # watching the pack-opening screen wait on it: a cron-paced consumer would hold the
+            # rip for up to a minute. Each message carries only a pack id and is a no-op once
+            # the pack has been rolled, so duplicates and redeliveries are free.
+            cardpack: 'doctrine://default?queue_name=cardpack'
 
         routing:
             # Admin-triggered leaderboard recalculation, from the list pages'
@@ -146,6 +154,8 @@ framework:
             'App\Message\SendPushNotificationMessage': async
             'App\Message\ResolveAdminMessageAudienceForPushMessage': async
             'App\Message\ResolveNewCompetitionAudienceForPushMessage': async
+            # Bulk admin notices by app release — see AppVersionNotifyController. One per account.
+            'App\Message\Notice\NotifyUserMessage': async
             # Admin-triggered World Pack Cache regeneration — see WorldPackGenerationOrchestrator.
             # Own transport (`worldpack`, not `async`) — see the transport comment above.
             'App\Message\WorldPack\WarmWorldPackTierMessage': worldpack
@@ -182,6 +192,7 @@ framework:
             # pays once. See src/Message/Club/SellClubMessage.php.
             'App\Message\Club\SellClubMessage': clubsale
             'App\Message\Club\NotifyOwnerAfterSalesMessage': clubsale
+            'App\Message\TournamentCard\RollCardPackMessage': cardpack
 
 when@test:
     framework:
@@ -222,5 +233,8 @@ when@test:
                 # button posted. ClubSaleServiceTest drives the handler's work directly instead,
                 # which is also the only way to test the crash-between-steps recovery.
                 clubsale: 'in-memory://'
+                # sync://, like registration: a pack roll is the second half of a purchase,
+                # and a test that only saw the envelope would assert against an empty pack.
+                cardpack: 'sync://'
 
                 registration: 'sync://'

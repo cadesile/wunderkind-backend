@@ -57,6 +57,14 @@ class ConcludeSeasonRequest
 
     public bool $relegated = false;
 
+    /**
+     * How the owner's mandate for this season went, judged on device: 'none' (no mandate),
+     * 'missed', 'hit' (met the target), 'beaten' (finished above it). Drives the earned
+     * tournament card packs (PackReward). Absent on older builds = no mandate packs.
+     */
+    #[Assert\Choice(choices: ['none', 'missed', 'hit', 'beaten'])]
+    public ?string $mandateOutcome = null;
+
     /** @var array<string, mixed> */
     public array $pyramidSnapshot = [];
 

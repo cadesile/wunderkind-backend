@@ -1,0 +1,41 @@
+{# Custom widget for CardArtType: the card art builder. Motif / frame / backdrop / accent
+   thumbnail grids, motif and ground colour swatches (each with "Default"), and a live preview
+   at the three card sizes the game draws, laid over the card's (or pack band's) default
+   picture exactly as the app does. The real Symfony fields stay in the DOM, visually hidden;
+   card-art-widget.js drives them. #}
+<div class="appearance-editor appearance-editor-v2" data-card-art-editor data-default-for="{{ default_for|default('effect') }}">
+    {% for child in form.children %}
+        {{ form_label(child, null, {'label_attr': {'class': 'visually-hidden'}}) }}
+        {{ form_widget(child, {'attr': {'class': 'visually-hidden'}}) }}
+        {{ form_errors(child) }}
+    {% endfor %}
+
+    <div class="ap-preview-col">
+        <div data-ca-preview class="ap-preview-panel" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;background:#2d3568"></div>
+        <small class="text-muted">Live preview: large · medium · small card</small>
+        <button type="button" class="ap-randomise-btn" data-ca-reset>Use the default picture</button>
+    </div>
+
+    <div class="ap-fields-col">
+        <div class="ap-section"><div class="ap-section-label">Motif</div><div data-ca-field="motif" data-ca-mode="grid"></div></div>
+        <div class="ap-section"><div class="ap-section-label">Frame</div><div data-ca-field="frame" data-ca-mode="grid"></div></div>
+        <div class="ap-section"><div class="ap-section-label">Backdrop</div><div data-ca-field="backdrop" data-ca-mode="grid"></div></div>
+        <div class="ap-section"><div class="ap-section-label">Accent</div><div data-ca-field="accent" data-ca-mode="grid"></div></div>
+        <div class="ap-section"><div class="ap-section-label">Motif colour</div><div data-ca-field="colour" data-ca-mode="swatch"></div></div>
+        <div class="ap-section"><div class="ap-section-label">Ground colour</div><div data-ca-field="ground" data-ca-mode="swatch"></div></div>
+    </div>
+</div>
+
+{% set cacheBust = 'now'|date('YmdHis') %}
+<link rel="stylesheet" href="{{ asset('admin-appearance-widget.css') }}?v={{ cacheBust }}">
+<script src="{{ asset('assets/card-compositor.js') }}?v={{ cacheBust }}"></script>
+<script src="{{ asset('assets/card-art-widget.js') }}?v={{ cacheBust }}"></script>
+<script>
+(function () {
+    var root = document.currentScript.closest('[data-card-art-editor]')
+        || document.querySelector('[data-card-art-editor]');
+    if (root && typeof window.initCardArtWidget === 'function') {
+        window.initCardArtWidget(root);
+    }
+})();
+</script>

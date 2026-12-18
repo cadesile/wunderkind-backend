@@ -57,6 +57,10 @@
                                         Last login {{ user.lastLoginAt|date('d M Y, H:i') }}
                                     </span>
                                 {% endif %}
+                                <span class="text-muted small" title="Latest app release seen on this account's API calls (reported from 1.3.2)">
+                                    <i class="fa fa-mobile-screen me-1" aria-hidden="true"></i>
+                                    {% if user.lastAppVersion %}App {{ user.lastAppVersion }}{% if user.lastAppPlatform %} {{ user.lastAppPlatform }}{% endif %} &middot; {{ user.lastAppVersionAt|date('d M Y, H:i') }}{% else %}App version not reported{% endif %}
+                                </span>
                             </div>
                             {# ── Owner identity: one profile, shared across every club below ── #}
                             {% if user.name %}
