@@ -3,7 +3,7 @@
 // Regenerate:  bash scripts/build-trophy-compositor.sh
 //
 // Source:      assets/Components/trophy16/trophy16.ts
-// Source sha:  5535cd5ebd4f3eb3
+// Source sha:  9d38403ad9be70be
 //
 // No build timestamp on purpose: the output is then byte-identical when
 // the source has not changed, so a rebuild produces an empty diff and
@@ -40,9 +40,10 @@
 
   // trophy16.ts (from the shared assets, see header)
   var W = 32;
-  var H = 44;
+  var H = 37;
   var CX = 16;
-  var BASE = 41;
+  var BASE = 34;
+  var TROPHY_CONTENT_ROWS = BASE + 1;
   var TROPHY_WIDTH = W + 2;
   var TROPHY_HEIGHT = H + 2;
   var OUTLINE = "#1d1612";
@@ -111,45 +112,41 @@
       case "classic":
         a("rim", 1, 11);
         a("lip", 1, 11);
-        a("bowl", 4, 11);
-        a("bowl", 8, 11, 5, "in");
+        a("bowl", 5, 11);
+        a("bowl", 9, 11, 5, "in");
         a("bowl", 2, 4, 3);
+        a("stem", 2, 2);
+        a("knot", 2, 3);
+        a("stem", 4, 2);
+        a("foot", 1, 4);
+        a("foot", 1, 6);
+        hs.push([[10, 1], [12, 1], [13, 2], [13, 9], [12, 11], [7, 13]]);
+        emblem = 7;
+        rib = [13, 5];
+        break;
+      case "goblet":
+        a("rim", 1, 10);
+        a("lip", 1, 10);
+        a("bowl", 5, 10);
+        a("bowl", 8, 10, 4, "in");
+        a("bowl", 1, 3);
         a("stem", 2, 2);
         a("knot", 2, 3);
         a("stem", 5, 2);
         a("foot", 1, 4);
-        a("foot", 2, 6, 8, "out");
-        a("frim", 2, 10);
-        hs.push([[10, 1], [12, 1], [13, 2], [13, 8], [12, 10], [7, 12]]);
-        emblem = 6;
-        rib = [13, 5];
-        break;
-      case "goblet":
-        a("rim", 1, 7);
-        a("lip", 1, 7);
-        a("bowl", 3, 7);
-        a("bowl", 5, 7, 3, "in");
-        a("stem", 1, 2);
-        a("knot", 2, 3);
-        a("stem", 3, 1);
-        a("foot", 1, 3);
-        a("foot", 1, 5);
-        a("ptop", 1, 7);
-        a("plinth", 6, 7);
-        a("pbase", 1, 8);
-        hs.push([[6, 1], [8, 1], [9, 2], [9, 5], [8, 7], [4, 8]]);
-        rib = [9, 3];
+        a("foot", 2, 5, 7, "out");
+        hs.push([[9, 1], [11, 1], [12, 2], [12, 7], [11, 9], [5, 11]]);
+        rib = [12, 3];
         break;
       case "loving":
         a("rim", 1, 10);
         a("lip", 1, 10);
-        a("bowl", 4, 10);
-        a("bowl", 7, 10, 4, "in");
-        a("stem", 4, 2);
+        a("bowl", 5, 10);
+        a("bowl", 9, 10, 4, "in");
+        a("stem", 6, 2);
         a("foot", 1, 4);
-        a("foot", 4, 6, 10, "out");
-        a("frim", 1, 11);
-        hs.push([[9, 2], [12, 2], [14, 4], [14, 7], [12, 9], [6, 10]]);
+        a("foot", 5, 5, 8, "out");
+        hs.push([[9, 2], [12, 2], [14, 4], [14, 8], [12, 10], [6, 11]]);
         rib = [14, 5];
         break;
       case "urn":
@@ -157,110 +154,97 @@
         a("finial", 1, 2);
         a("lid", 1, 3);
         a("lid", 2, 5, 6);
-        a("rim", 1, 7);
-        a("lip", 1, 6);
-        a("band", 1, 6);
-        a("bowl", 3, 6, 7, "out");
-        a("bowl", 4, 7);
-        a("bowl", 4, 7, 3, "in");
+        a("rim", 1, 8);
+        a("lip", 1, 7);
+        a("band", 1, 7);
+        a("bowl", 4, 7, 9, "out");
+        a("bowl", 5, 9);
+        a("bowl", 5, 9, 4, "in");
         a("stem", 2, 2);
         a("foot", 1, 4);
-        a("foot", 1, 5);
-        a("ptop", 1, 7);
-        a("plinth", 2, 7);
-        a("ptop", 1, 9);
-        a("plinth", 4, 9);
+        a("foot", 2, 5, 6);
         break;
       case "chalice":
-        a("rim", 1, 9);
-        a("lip", 1, 9);
-        a("bowl", 10, 9, 3);
+        a("rim", 1, 11);
+        a("lip", 1, 11);
+        a("bowl", 12, 11, 3);
         a("bowl", 1, 2);
         a("stem", 3, 1);
-        a("knot", 1, 2);
-        a("stem", 2, 1);
+        a("knot", 2, 2);
+        a("stem", 5, 1);
         a("foot", 1, 3);
-        a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 5, 7);
-        a("pbase", 1, 8);
+        a("foot", 2, 4, 6);
         break;
       case "tall":
-        a("rim", 1, 6);
-        a("lip", 1, 6);
-        a("bowl", 5, 6, 5);
-        a("bowl", 3, 5, 3);
+        a("rim", 1, 8);
+        a("lip", 1, 8);
+        a("bowl", 7, 8, 6);
+        a("bowl", 4, 6, 3);
         a("knot", 1, 2);
         a("stem", 2, 1);
         a("band", 2, 3);
-        a("stem", 6, 1);
+        a("stem", 7, 1);
         a("foot", 1, 3);
-        a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 3, 7);
-        a("pbase", 1, 8);
+        a("foot", 2, 4, 6);
         break;
       case "winged":
-        a("rim", 1, 8);
-        a("lip", 1, 8);
-        a("bowl", 3, 8);
-        a("bowl", 6, 8, 3, "in");
-        a("stem", 2, 1);
-        a("knot", 1, 2);
-        a("stem", 2, 1);
+        a("rim", 1, 10);
+        a("lip", 1, 10);
+        a("bowl", 4, 10);
+        a("bowl", 8, 10, 3, "in");
+        a("stem", 3, 1);
+        a("knot", 2, 2);
+        a("stem", 6, 1);
         a("foot", 1, 3);
-        a("foot", 1, 5);
-        a("ptop", 1, 8);
-        a("plinth", 4, 8);
-        a("pbase", 1, 9);
-        hs.push([[7, 0], [10, 0], [12, 1], [12, 3], [11, 5], [6, 7]]);
-        rib = [12, 2];
+        a("foot", 2, 5, 6);
+        hs.push([[9, 0], [12, 0], [14, 1], [14, 4], [13, 7], [7, 9]]);
+        rib = [14, 2];
         break;
       case "league":
-        a("rim", 1, 8);
-        a("lip", 1, 8);
-        a("bowl", 7, 8, 7);
-        a("bowl", 4, 7, 3, "in");
-        a("stem", 1, 2);
-        a("knot", 2, 3);
+        a("rim", 1, 9);
+        a("lip", 1, 9);
+        a("bowl", 9, 9, 8);
+        a("bowl", 6, 8, 3, "in");
         a("stem", 2, 2);
+        a("knot", 2, 3);
+        a("stem", 4, 2);
         a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 4, 7);
-        a("pbase", 1, 8);
-        hs.push([[7, 1], [9, 1], [10, 2], [10, 6]]);
-        rib = [10, 6];
+        a("foot", 2, 5, 6);
+        hs.push([[8, 1], [10, 1], [11, 2], [11, 8]]);
+        rib = [11, 8];
         break;
       case "ball":
-        a("ball", 1, 2);
-        a("ball", 1, 4);
-        a("ball", 4, 5);
-        a("ball", 1, 4);
-        a("ball", 1, 2);
+        a("ball", 1, 3);
+        a("ball", 1, 5);
+        a("ball", 1, 6);
+        a("ball", 5, 7);
+        a("ball", 1, 6);
+        a("ball", 1, 5);
+        a("ball", 1, 3);
         a("band", 1, 2);
         a("stem", 1, 1);
+        a("stem", 4, 2);
+        a("knot", 2, 3);
         a("stem", 5, 2);
         a("band", 1, 3);
         a("foot", 1, 4);
-        a("ptop", 1, 6);
-        a("plinth", 5, 6);
-        a("pbase", 1, 7);
+        a("foot", 2, 5, 6);
         break;
       case "bowl":
         a("rim", 1, 14);
         a("lip", 1, 14);
-        a("bowl", 1, 13);
-        a("bowl", 7, 13, 3, "in");
-        a("stem", 2, 2);
-        a("knot", 1, 3);
-        a("stem", 1, 2);
+        a("bowl", 2, 13);
+        a("bowl", 9, 13, 3, "in");
+        a("stem", 3, 2);
+        a("knot", 2, 3);
+        a("stem", 7, 2);
         a("foot", 1, 4);
-        a("foot", 1, 6);
-        a("ptop", 1, 9);
-        a("plinth", 4, 9);
-        a("pbase", 1, 10);
+        a("foot", 2, 5, 6);
         break;
     }
+    a("ptop", 1, 9);
+    a("plinth", 5, 9);
+    a("pbase", 1, 10);
     return { rows, hs, emblem, rib };
   }
   function ramp(k, w) {
@@ -362,7 +346,7 @@
     const bi = rows.findIndex((r) => r.part === "ball");
     if (bi >= 0) {
       const P = pal("ball"), by = y0 + bi;
-      const panels = [[cx - 1, by + 3], [cx, by + 3], [cx - 1, by + 4], [cx, by + 4], [cx - 4, by + 2], [cx + 3, by + 5], [cx - 3, by + 6], [cx + 2, by + 1]];
+      const panels = [[cx - 1, by + 4], [cx, by + 4], [cx - 1, by + 5], [cx, by + 5], [cx - 2, by + 5], [cx + 1, by + 4], [cx - 5, by + 3], [cx - 5, by + 4], [cx + 4, by + 6], [cx + 4, by + 7], [cx - 3, by + 8], [cx + 1, by + 1], [cx + 2, by + 1]];
       for (const [x, y] of panels) if (inb(x, y) && pt[y][x] === "ball") put(x, y, P[3], "ball");
     }
     const occ = (x, y) => inb(x, y) && !!pt[y][x] && pt[y][x] !== "shadow";
