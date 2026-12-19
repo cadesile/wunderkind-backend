@@ -133,3 +133,20 @@ until you're ready to migrate.
 ## 4. Error responses
 
 None — `GET /api/countries` always returns `200` with the full list.
+
+## 5. `GET /api/countries/{code}/names` (2026-12-19)
+
+Public, cacheable (1 h). One country's person-name pool, the same one the
+player generator uses (operator override in admin, else the shipped list).
+Used by the new-game owner form: pick a nationality, then RANDOM draws a
+first and last name from this pool.
+
+```json
+{ "code": "EN", "nationality": "English", "pooled": true,
+  "firstNames": ["Alistair", "..."], "lastNames": ["Ashworth", "..."] }
+```
+
+- `code` is case-insensitive in the path; the response gives it upper case.
+- A known country with no pool answers `200` with `pooled: false` and empty
+  lists; the client falls back to its own mixed list.
+- An unknown code answers `404 {"error":"unknown_country"}`.
