@@ -138,6 +138,19 @@ enum UserLedgerEntryType: string
      */
     case CUSTOM_INCOME = 'custom_income';
 
+    /**
+     * Flat reward for sharing a club or owner page from the app, at most once per
+     * GameConfig::shareRewardCooldownHours. Positive. Source: share_link / the link's code.
+     */
+    case SHARE_REWARD = 'share_reward';
+
+    /**
+     * Reward for one unique visitor opening a shared link, within the per-link and per-day
+     * caps. Positive. Source: share_visit / the visit id. Not club earnings: never counted in
+     * the Rich List or any dividend total.
+     */
+    case SHARE_VISIT_REWARD = 'share_visit_reward';
+
     /** Support reversal of an earlier entry. Carries whatever sign undoes its target. */
     case REVERSAL = 'reversal';
 
@@ -165,6 +178,8 @@ enum UserLedgerEntryType: string
             // for the person reading their own ledger, not for the admin who typed it — and it
             // has to read sensibly whether the amount is a credit or a deduction.
             self::CUSTOM_INCOME    => 'Adjustment',
+            self::SHARE_REWARD       => 'Share reward',
+            self::SHARE_VISIT_REWARD => 'Share visit reward',
             self::REVERSAL         => 'Reversal',
         };
     }
@@ -213,7 +228,8 @@ enum UserLedgerEntryType: string
         return match ($this) {
             self::DIVIDEND_DRAW, self::SELL_BACK_CREDIT,
             self::CLUB_SALE                                 => 'success',
-            self::STARTING_GRANT, self::QUIZ_BONUS          => 'info',
+            self::STARTING_GRANT, self::QUIZ_BONUS,
+            self::SHARE_REWARD, self::SHARE_VISIT_REWARD    => 'info',
             self::LAND_PURCHASE, self::STADIUM_PURCHASE,
             self::FACILITY_TRAINING, self::FACILITY_MEDICAL,
             self::FACILITY_SCOUTING, self::FACILITY_STADIUM,

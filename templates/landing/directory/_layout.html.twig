@@ -26,7 +26,7 @@
 
 {% block body %}
     {% include 'landing/sections/_nav.html.twig' with {nav_active: 'owners'} %}
-    <main class="dir" id="top">
+    <main class="dir" id="top"{% if share_code is defined and share_code %} data-share-code="{{ share_code }}"{% endif %}>
         <div class="wrap">
             <nav class="dir-crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
             {% block content %}{% endblock %}

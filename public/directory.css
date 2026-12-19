@@ -150,7 +150,7 @@
 .dir-tabs { position: sticky; top: 56px; z-index: 5; display: flex; gap: 4px; overflow-x: auto; margin: 32px 0 0; background: rgba(13, 46, 40, 0.96); border-bottom: 1px solid var(--card); }
 .dir-tabs a { flex-shrink: 0; font-size: 8px; padding: 16px 12px; color: var(--text-muted) !important; }
 .dir-tabs a:hover { color: var(--gold) !important; }
-.dir section[id] { scroll-margin-top: 120px; }
+.dir section[id] { scroll-margin-top: 56px; } /* the sticky in-page tabs; html's scroll-padding covers the header */
 
 .dir-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; }
 .dir-record { font-size: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }

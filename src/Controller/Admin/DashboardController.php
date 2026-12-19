@@ -662,6 +662,11 @@ class DashboardController extends AbstractDashboardController
         $config->setChristmasThemeEnabled((bool) $request->request->get('christmasThemeEnabled', false));
         $config->setChristmasThemeFrom((string) $request->request->get('christmasThemeFrom', '12-25'));
         $config->setChristmasThemeTo((string) $request->request->get('christmasThemeTo', '12-25'));
+        $config->setShareRewardPounds((int) $request->request->get('shareRewardPounds', 10000));
+        $config->setShareRewardCooldownHours((int) $request->request->get('shareRewardCooldownHours', 24));
+        $config->setShareVisitRewardPounds((int) $request->request->get('shareVisitRewardPounds', 1000));
+        $config->setShareVisitRewardsPerLink((int) $request->request->get('shareVisitRewardsPerLink', 25));
+        $config->setShareVisitRewardsPerDay((int) $request->request->get('shareVisitRewardsPerDay', 50));
 
         $config->setCapacityCalculation((int) $request->request->get('capacityCalculation', 100));
 
