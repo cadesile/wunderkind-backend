@@ -4,7 +4,7 @@
    Assets are versioned with `landing_v` so a deploy cannot leave a browser
    serving a stale stylesheet — there is no build step to fingerprint them.
 #}
-{% set landing_v = '20261218-2' %}
+{% set landing_v = '20261219-1' %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,10 +22,14 @@
     <title>{% block title %}Build My Club — Football Owner Game{% endblock %}</title>
     <meta name="description" content="{% block description %}Build My Club is a football owner game for mobile — own the club, invest the capital, build the infrastructure, and climb the league pyramid offline. If you love games like Football Manager mobile, this is the offline football sim built for you.{% endblock %}">
     <meta name="theme-color" content="#0d2e28">
+    {# Link previews. Owner and club pages override this block with their own title,
+       description, canonical URL and image (directory/_og.html.twig). #}
+    {% block og %}
     <meta property="og:title" content="{{ block('title') }}">
     <meta property="og:description" content="Buy the land. Build the club. Win the cup. A mobile football club owner game with cups against other owners and tournament cards.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="/logo-512.png">
+    {% endblock %}
     {% block robots %}{% endblock %}
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="icon" type="image/png" sizes="32x32" href="/logo-32.png">
@@ -35,6 +39,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('landing.css') }}?v={{ landing_v }}">
+    {% block stylesheets %}{% endblock %}
 </head>
 <body>
 {% block body %}{% endblock %}

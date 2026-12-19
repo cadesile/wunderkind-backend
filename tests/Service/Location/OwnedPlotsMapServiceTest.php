@@ -23,6 +23,8 @@ class OwnedPlotsMapServiceTest extends TestCase
             // Owned but empty: the club was liquidated, the claim name is a leftover.
             self::row('loc-2', 'Wakefield', 'EN', 'England', 'Priya', 'Old Name FC', null),
             self::row('loc-3', 'Bari', 'IT', null, '  ', 'Bari Vecchia', 'club-3'),
+            // Club row still there but liquidated: named on the map, never linked.
+            self::row('loc-3', 'Bari', 'IT', 'Italy', 'Luca', 'Gone FC', 'club-4', '2026-12-01 00:00:00'),
         ];
 
         $connection = $this->createMock(Connection::class);
@@ -32,20 +34,22 @@ class OwnedPlotsMapServiceTest extends TestCase
         $map = $service->getMap();
         $service->getMap(); // second read comes from the cache (fetch expected once)
 
-        self::assertSame(['plots' => 4, 'towns' => 3, 'countries' => 2], $map['totals']);
+        self::assertSame(['plots' => 5, 'towns' => 3, 'countries' => 2], $map['totals']);
 
         [$england, $italy] = $map['countries'];
         self::assertSame('EN', $england['countryCode']);
         self::assertSame(3, $england['plotCount']);
         self::assertSame(2, $england['townCount']);
         self::assertSame([
-            ['town' => 'Manchester', 'ownerName' => 'Courtney', 'clubName' => 'Factory FC'],
-            ['town' => 'Manchester', 'ownerName' => 'Anonymous', 'clubName' => 'Salford Rovers'],
-            ['town' => 'Wakefield', 'ownerName' => 'Priya', 'clubName' => null],
+            ['town' => 'Manchester', 'ownerName' => 'Courtney', 'clubName' => 'Factory FC', 'ownerId' => 'user-loc-1', 'clubId' => 'club-1'],
+            ['town' => 'Manchester', 'ownerName' => 'Anonymous', 'clubName' => 'Salford Rovers', 'ownerId' => 'user-loc-1', 'clubId' => 'club-2'],
+            ['town' => 'Wakefield', 'ownerName' => 'Priya', 'clubName' => null, 'ownerId' => 'user-loc-2', 'clubId' => null],
         ], $england['plots']);
 
         self::assertSame('IT', $italy['countryName'], 'falls back to the code without a country profile');
         self::assertSame('Anonymous', $italy['plots'][0]['ownerName'], 'a blank name is Anonymous');
+        self::assertSame('Gone FC', $italy['plots'][1]['clubName']);
+        self::assertNull($italy['plots'][1]['clubId'], 'a liquidated club has no page to link to');
     }
 
     public function testEveryPlotIsListedWithNoCap(): void
@@ -76,10 +80,12 @@ class OwnedPlotsMapServiceTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private static function row(string $loc, string $town, string $cc, ?string $country, ?string $owner, ?string $club, ?string $clubId): array
+    private static function row(string $loc, string $town, string $cc, ?string $country, ?string $owner, ?string $club, ?string $clubId, ?string $liquidatedAt = null): array
     {
         return [
             'location_id'  => $loc,
+            'user_id'      => 'user-' . $loc,
+            'liquidated_at' => $liquidatedAt,
             'town'         => $town,
             'country_code' => $cc,
             'country_name' => $country,

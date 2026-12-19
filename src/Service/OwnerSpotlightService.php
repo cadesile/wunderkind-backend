@@ -57,7 +57,7 @@ class OwnerSpotlightService
 
     // v2: payload gained balancePence and ranks on dividends (2026-11-30); a new key so a
     // cached v1 board without balancePence is never rendered by the new template.
-    private const CACHE_KEY = 'owner_spotlight_v2';
+    private const CACHE_KEY = 'owner_spotlight_v3';
 
     /**
      * How many owners the board lists.
@@ -183,6 +183,8 @@ class OwnerSpotlightService
 
             $result[] = [
                 'rank'             => $i + 1,
+                // For the link to the owner's public profile (/owners/{id}/{slug}).
+                'userId'           => $owner['userId'],
                 // Owner identity is newer than most accounts, so a null name is the
                 // common case rather than an edge case — see the Owner Identity
                 // section in CLAUDE.md. Matches the Club Spotlight's own fallback.
@@ -229,6 +231,8 @@ class OwnerSpotlightService
         $code   = $club->getCountry();
 
         return [
+            // Liquidated clubs have no public page, so they get no link.
+            'id'   => $club->isLiquidated() ? null : (string) $club->getId(),
             'name' => $club->getName(),
             // A club that has never been placed in a league has no division to show.
             // "Unplaced" is honest; a blank cell reads as a rendering bug.
