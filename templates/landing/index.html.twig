@@ -48,7 +48,7 @@
    other retired sections, so restoring one is a single include.
 #}
 {% block body %}
-    {% include 'landing/sections/_nav.html.twig' %}
+    {% include 'landing/sections/_nav.html.twig' with {nav_active: 'home'} %}
     {% include 'landing/sections/_hero.html.twig' %}
     {% include 'landing/sections/_telemetry.html.twig' %}
     {% include 'landing/sections/_loop.html.twig' %}

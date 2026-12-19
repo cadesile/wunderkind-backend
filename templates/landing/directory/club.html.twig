@@ -1,0 +1,178 @@
+{% extends 'landing/directory/_layout.html.twig' %}
+{% import 'landing/directory/_macros.html.twig' as d %}
+
+{#
+   One club's page (/clubs/{id}/{slug}): owners' clubs only, NPC clubs have no page
+   (Courtney, 2026-12-18). Everything here is synced data already on the server: identity,
+   league, this season's results, season records, facilities (drawn with the same compositor
+   as the Club Spotlight), fans, players' club career stats and cups. Club finances never.
+
+   This is also the page a shared link lands on (phase 2), so it carries a slim GET THE GAME
+   bar for visitors who don't play yet.
+#}
+
+{% set og_url = club_url(club.id, club.name, true) %}
+{% set s = club.thisSeason %}
+
+{% block title %}{{ club.name }} — {{ club.league ?? 'Build My Club' }}{% endblock %}
+{% block description %}{{ club.name }}{% if club.town %} of {{ club.town }}{% endif %}, owned by {{ club.owner.name }}. {% if club.league %}{{ club.league }}, season {{ club.season }}. {% endif %}{{ club.fans|number_format }} fans, {{ club.trophyCount }} {{ club.trophyCount == 1 ? 'trophy' : 'trophies' }}. Build your own club in Build My Club.{% endblock %}
+
+{% block crumbs %}<a href="{{ path('landing_home') }}">Home</a> <span aria-hidden="true">›</span> <a href="{{ path('public_owners') }}">Owners</a> <span aria-hidden="true">›</span> <a href="{{ owner_url(club.owner.id, club.owner.name) }}">{{ club.owner.name }}</a> <span aria-hidden="true">›</span> <span aria-current="page">{{ club.name }}</span>{% endblock %}
+
+{% block content %}
+    <div class="dir-getbar">
+        <span class="pixel gold">BUILD YOUR OWN CLUB</span>
+        <span>Buy a plot of land, found a club and take on {{ club.owner.name }}. Free on iOS and Android.</span>
+        <a href="{{ path('landing_home') }}#get" class="btn btn-gold">GET THE GAME</a>
+    </div>
+
+    <header class="dir-club-hero">
+        <div class="dir-club-id">
+            <div class="dir-club-title">
+                {{ d.badge(club, 'lg') }}
+                <div>
+                    <div class="section-label">{% if club.countryLabel %}{{ club.countryLabel }} · {% endif %}{% if club.tier %}Tier {{ club.tier }} · {% endif %}Season {{ club.season }}</div>
+                    <h1 class="dir-title pixel">{{ club.name|upper }}</h1>
+                    <p class="dir-lead">Owned by <a href="{{ owner_url(club.owner.id, club.owner.name) }}">{{ club.owner.name }}</a>{% if club.town %} · {{ club.town }}{% if club.region %}, {{ club.region }}{% endif %}{% endif %} · founded {{ club.founded|date('M Y') }}</p>
+                </div>
+            </div>
+            <dl class="dir-stats dir-stats--4">
+                <div><dd class="vt gold">{{ club.league ?? 'Unplaced' }}</dd><dt>league</dt></div>
+                <div><dd class="vt">{{ club.fans|number_format }}</dd><dt>fans</dt></div>
+                <div><dd class="vt">{{ club.lastCrowd|number_format }}</dd><dt>last crowd</dt></div>
+                <div><dd class="vt mint">{{ club.trophyCount }}</dd><dt>{{ club.trophyCount == 1 ? 'trophy' : 'trophies' }}</dt></div>
+            </dl>
+            <div class="dir-actions">
+                <button type="button" class="btn btn-gold" data-dir-share data-share-title="{{ club.name }} on Build My Club" data-share-url="{{ og_url }}">SHARE CLUB</button>
+                <span class="dir-share-done" hidden>Link copied</span>
+            </div>
+        </div>
+        <figure class="dir-ground">
+            <div class="dir-ground-art" aria-hidden="true" data-dir-stadium="{{ club.stadiumConfig|json_encode|e('html_attr') }}"></div>
+            <figcaption>
+                <span>{{ club.facilityCount.built }} facilities built</span>
+                <span class="dir-kits" aria-label="Home and away kits">
+                    <span class="dir-kit" data-dir-kit="{{ club.homeKitConfig|json_encode|e('html_attr') }}"></span>
+                    <span class="dir-kit" data-dir-kit="{{ club.awayKitConfig|json_encode|e('html_attr') }}"></span>
+                    <span>{{ club.formation }}</span>
+                </span>
+            </figcaption>
+        </figure>
+    </header>
+
+    <nav class="dir-tabs" aria-label="On this page">
+        <a href="#season" class="pixel">SEASON</a>
+        <a href="#history" class="pixel">HISTORY</a>
+        <a href="#players" class="pixel">PLAYERS</a>
+        <a href="#facilities" class="pixel">FACILITIES</a>
+        <a href="#cups" class="pixel">CUPS</a>
+    </nav>
+
+    <div class="dir-two">
+        <section id="season" aria-labelledby="dir-season-h">
+            <h2 id="dir-season-h" class="dir-h2 pixel">SEASON {{ club.season }} SO FAR</h2>
+            {% if s.played > 0 %}
+                <p class="dir-record"><span class="vt">P{{ s.played }}</span> <span class="vt mint">W{{ s.won }}</span> <span class="vt">D{{ s.drawn }}</span> <span class="vt red">L{{ s.lost }}</span> <span class="muted">· goals {{ s.for }}–{{ s.against }} · {{ s.points }} pts</span></p>
+            {% else %}
+                <p class="dir-empty">No matches played yet this season.</p>
+            {% endif %}
+            {% if club.recentResults is not empty %}
+                <h3 class="dir-h3 pixel">RECENT RESULTS</h3>
+                <ul class="dir-results-list">
+                    {% for r in club.recentResults %}
+                        <li><span class="dir-res dir-res--{{ r.result|lower }} pixel" aria-label="{{ {W: 'Won', D: 'Drew', L: 'Lost'}[r.result] }}">{{ r.result }}</span><span class="dir-res-opp">{{ r.opponent }}{% if r.home is not null %} ({{ r.home ? 'H' : 'A' }}){% endif %}</span><span class="vt">{{ r.for }}–{{ r.against }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+
+        <section id="facilities" aria-labelledby="dir-fac-h">
+            <h2 id="dir-fac-h" class="dir-h2 pixel">FACILITIES</h2>
+            <ul class="dir-fac">
+                {% for key, label in {stadium: 'Stadium', training: 'Training ground', medical: 'Medical centre', scouting: 'Scouting'} %}
+                    {% set n = club.facilityCount.sites[key]|default(0) %}
+                    <li><span>{{ label }}</span><span class="muted">{{ n }} built</span></li>
+                {% endfor %}
+            </ul>
+            {% if club.titles is not empty %}
+                <h3 class="dir-h3 pixel">LEAGUE TITLES</h3>
+                <ul class="dir-honours">
+                    {% for t in club.titles %}
+                        <li class="dir-honour">
+                            <span class="dir-trophy" aria-hidden="true" data-dir-trophy="{{ t.trophy|json_encode|e('html_attr') }}"></span>
+                            <span><strong>{{ t.leagueName ?? ('Tier ' ~ t.tier) }}{% if t.titles > 1 %} ×{{ t.titles }}{% endif %}</strong><span>Tier {{ t.tier }} champions</span></span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+
+    <section id="history" aria-labelledby="dir-history-h">
+        <h2 id="dir-history-h" class="dir-h2 pixel">SEASON HISTORY</h2>
+        {% if club.seasons is empty %}
+            <p class="dir-empty">The first season isn't finished yet.</p>
+        {% else %}
+            <div class="dir-table-wrap">
+                <table class="dir-table">
+                    <thead><tr><th scope="col">Season</th><th scope="col">League</th><th scope="col">Pos</th><th scope="col">W-D-L</th><th scope="col">Goals</th><th scope="col">Pts</th><th scope="col">Outcome</th></tr></thead>
+                    <tbody>
+                        {% for r in club.seasons %}
+                            <tr>
+                                <td>S{{ r.season }}</td>
+                                <td>{{ r.league }}</td>
+                                <td class="vt">{{ r.position }}</td>
+                                <td>{{ r.won }}-{{ r.drawn }}-{{ r.lost }}</td>
+                                <td>{{ r.for }}:{{ r.against }}</td>
+                                <td>{{ r.points }}</td>
+                                <td class="{{ {Champions: 'gold', Promoted: 'mint', Relegated: 'red'}[r.outcome] ?? 'muted' }}">{{ r.outcome ?? '–' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section id="players" aria-labelledby="dir-players-h">
+        <h2 id="dir-players-h" class="dir-h2 pixel">PLAYERS</h2>
+        {% if club.players is empty %}
+            <p class="dir-empty">No appearances recorded yet.</p>
+        {% else %}
+            <p class="dir-small">Most appearances for the club, from synced career stats.</p>
+            <div class="dir-table-wrap">
+                <table class="dir-table">
+                    <thead><tr><th scope="col">Player</th><th scope="col">Apps</th><th scope="col">Goals</th><th scope="col">Assists</th></tr></thead>
+                    <tbody>
+                        {% for p in club.players %}
+                            <tr><td><strong>{{ p.name }}</strong></td><td>{{ p.apps }}</td><td>{{ p.goals }}</td><td>{{ p.assists }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+
+    <section id="cups" aria-labelledby="dir-cups-h">
+        <h2 id="dir-cups-h" class="dir-h2 pixel">CUPS</h2>
+        {% if club.cups is empty %}
+            <p class="dir-empty">No cups entered yet.</p>
+        {% else %}
+            <ul class="dir-cups">
+                {% for cup in club.cups %}
+                    <li class="dir-cup{{ cup.won ? ' is-won' }}">
+                        <span class="dir-cup-sprites" aria-hidden="true">
+                            <span class="dir-trophy" data-dir-trophy="{{ cup.trophy|json_encode|e('html_attr') }}"></span>
+                            <span class="dir-cup-logo" data-dir-cup-logo="{{ {logo: cup.branding.logo ?? null, name: cup.name}|json_encode|e('html_attr') }}"></span>
+                        </span>
+                        <span class="dir-cup-text">
+                            <strong>{{ cup.name }}</strong>
+                            <span class="muted">{{ cup.at|date('M Y') }} · {{ cup.entrants }} clubs</span>
+                            <span class="pixel {{ cup.won ? 'gold' : 'muted' }}">{{ cup.won ? 'WINNERS' : (cup.reached ? 'OUT IN ' ~ cup.reached|upper : cup.status|upper) }}</span>
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+{% endblock %}

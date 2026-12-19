@@ -90,11 +90,17 @@
                         <span class="pmap-owners">
                             {% for p in c.plots %}
                                 <span class="pmap-owner">
-                                    <span class="pmap-owner-name">{{ p.ownerName }}</span>
-                                    <span class="pmap-club">{{ p.clubName ?? 'Empty plot' }} <span class="pmap-club-town">· {{ p.town }}</span></span>
+                                    {% if p.clubId is defined and p.clubId %}
+                                        <a class="pmap-owner-name" href="{{ owner_url(p.ownerId, p.ownerName) }}">{{ p.ownerName }}</a>
+                                        <span class="pmap-club"><a href="{{ club_url(p.clubId, p.clubName) }}">{{ p.clubName }}</a> <span class="pmap-club-town">· {{ p.town }}</span></span>
+                                    {% else %}
+                                        <span class="pmap-owner-name">{{ p.ownerName }}</span>
+                                        <span class="pmap-club">{{ p.clubName ?? 'Empty plot' }} <span class="pmap-club-town">· {{ p.town }}</span></span>
+                                    {% endif %}
                                 </span>
                             {% endfor %}
                         </span>
+                        <a class="pmap-all-owners" href="{{ path('public_owners', {country: c.countryCode}) }}">All owners in {{ c.countryName }} ›</a>
                     </div>
                 {% endfor %}
             </div>
