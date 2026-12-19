@@ -85,4 +85,34 @@
             }
         });
     });
+
+    // ── Shared link visit (phase 2) ─────────────────────────────────────────
+    // A page opened from a link shared in the app carries ?s={code}. Once it has been open
+    // and visible for two seconds, tell the server, which pays the owner for a new visitor.
+    // Link-preview fetchers run no script, so they never get here. The code is then dropped
+    // from the address bar, so a visitor who shares the page on doesn't pass it along.
+    (function () {
+        var main = document.querySelector('main.dir[data-share-code]');
+        if (!main) return;
+        var code = main.getAttribute('data-share-code');
+        try {
+            var u = new URL(location.href);
+            u.searchParams.delete('s');
+            history.replaceState(null, '', u.pathname + u.search + u.hash);
+        } catch (e) { /* old browser: leave the address alone */ }
+
+        var sent = false;
+        function send() {
+            if (sent || document.visibilityState !== 'visible') return;
+            sent = true;
+            var body = new FormData();
+            body.append('code', code);
+            if (navigator.sendBeacon && navigator.sendBeacon('/share/visit', body)) return;
+            fetch('/share/visit', { method: 'POST', body: body, keepalive: true, credentials: 'omit' }).catch(function () {});
+        }
+        var timer = setTimeout(send, 2000);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && !sent) { clearTimeout(timer); timer = setTimeout(send, 2000); }
+        });
+    }());
 }());

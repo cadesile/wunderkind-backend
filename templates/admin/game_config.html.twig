@@ -26,6 +26,7 @@
                 {id: 'morale',     kind: 'Gameplay',  label: 'Morale & relationships', icon: 'heart-pulse',     sections: ['morale-motivation', 'morale-effects', 'morale-promises', 'squad-role-morale', 'morale', 'morale-social', 'staff-morale', 'clique', 'bonds', 'tuning-relationships']},
                 {id: 'match',      kind: 'Gameplay',  label: 'Match & squad',          icon: 'circle-dot',      sections: ['injury', 'cards', 'playing-style', 'squad', 'squad-roles', 'tuning-injuries-cards']},
                 {id: 'club-life',  kind: 'Gameplay',  label: 'Events & club life',     icon: 'zap',             sections: ['incidents', 'sacking', 'guardian', 'inbox', 'cooldowns', 'competition-history', 'pyramid-news', 'facility-build', 'facility-morale', 'tuning-manager-mandate', 'personal-assistant', 'tuning-pa-memos', 'seasonal-theme', 'tuning-new-players']},
+                {id: 'owner-rewards', kind: 'Calibrate', label: 'Owner rewards',    icon: 'share-2',         sections: ['share-rewards']},
                 {id: 'system',     kind: 'System',    label: 'System',                 icon: 'cpu',             sections: ['debug']},
                 {id: 'other',      kind: 'System',    label: 'Other',                  icon: 'ellipsis',        sections: []},
             ] %}
@@ -1420,6 +1421,26 @@
                         <label for="paCheatsEnabled">Let the Personal Assistant pitch sham sponsorship deals</label>
                     </div>
                     <p class="bmc-bodytext">Off stops new pitches; deals already signed keep paying until they end. Accepted deals are recorded under Clubs &rsaquo; Illicit activity. Default off.</p>
+                </div>
+            </div>
+
+            {# ── Share rewards (2026-12-19, owner profiles and club sharing phase 2) ── #}
+            <div class="bmc-card cfg-section" data-domain="club" data-section-id="share-rewards" data-group="owner-rewards">
+                <div class="bmc-card__head"><i data-lucide="share-2"></i><span class="bmc-card__title">SHARE REWARDS</span></div>
+                <div class="bmc-card__body">
+                    <p class="bmc-bodytext">
+                        Owners share their club page or owner profile from the app and are paid into their owner ledger:
+                        a flat reward for sharing, at most once per cooldown, and a reward for each new visitor who opens
+                        the link (the visitor's page must actually load in a browser; link previews and bots don't count).
+                        Whole pounds. 0 turns that reward off. Changes apply to the next share or visit.
+                    </p>
+                    <div class="bmc-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">SHARE REWARD (£)</span><span class="bmc-setting__help">Flat reward for sharing from the app, paid at most once per cooldown. Default £10,000.</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="shareRewardPounds" value="{{ config.shareRewardPounds }}" data-saved="{{ config.shareRewardPounds }}" data-kind="int" data-min="0" inputmode="numeric" aria-label="share reward (£)"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">SHARE COOLDOWN (HOURS)</span><span class="bmc-setting__help">Hours after a paid share before sharing pays again. Shares inside the cooldown still make a link and still earn visit rewards. 0 pays every share. Default 24.</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="shareRewardCooldownHours" value="{{ config.shareRewardCooldownHours }}" data-saved="{{ config.shareRewardCooldownHours }}" data-kind="int" data-min="0" inputmode="numeric" aria-label="share cooldown (hours)"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">VISIT REWARD (£)</span><span class="bmc-setting__help">Paid for each new visitor who opens a shared link. The same browser on the same network counts once per link. Default £1,000.</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="shareVisitRewardPounds" value="{{ config.shareVisitRewardPounds }}" data-saved="{{ config.shareVisitRewardPounds }}" data-kind="int" data-min="0" inputmode="numeric" aria-label="visit reward (£)"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">PAID VISITS PER LINK</span><span class="bmc-setting__help">Most visitors one shared link is paid for. Later visitors are still counted, unpaid. Default 25.</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="shareVisitRewardsPerLink" value="{{ config.shareVisitRewardsPerLink }}" data-saved="{{ config.shareVisitRewardsPerLink }}" data-kind="int" data-min="0" inputmode="numeric" aria-label="paid visits per link"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                        <div class="bmc-setting" data-bmc-setting><div class="bmc-setting__text"><span class="bmc-setting__label">PAID VISITS PER OWNER PER DAY</span><span class="bmc-setting__help">Most visitors one owner is paid for per day (UTC), across all their links. Default 50.</span><span class="bmc-setting__hint" data-bmc-hint data-default=""></span></div><div class="bmc-setting__ctl"><label class="bmc-num bmc-num--104"><input name="shareVisitRewardsPerDay" value="{{ config.shareVisitRewardsPerDay }}" data-saved="{{ config.shareVisitRewardsPerDay }}" data-kind="int" data-min="0" inputmode="numeric" aria-label="paid visits per owner per day"></label><button type="button" class="bmc-revert" hidden title="Revert to saved"><i data-lucide="rotate-ccw" width="16" height="16"></i></button></div></div>
+                    </div>
                 </div>
             </div>
 

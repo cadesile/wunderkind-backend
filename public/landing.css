@@ -42,9 +42,16 @@
                         rgba(29,92,82,0.10) 39px, rgba(29,92,82,0.10) 40px);
         }
 
+        /* overflow-x: clip, not hidden: `hidden` makes html/body scroll containers, which
+           stopped the sticky header sticking and left in-page links (#cups, #faq...) landing
+           with no header above them (Courtney, 2026-12-19). `hidden` stays as the fallback for
+           browsers without clip. scroll-padding-top keeps a jumped-to heading clear of the
+           56px sticky header. */
         html {
             scroll-behavior: smooth;
             overflow-x: hidden;
+            overflow-x: clip;
+            scroll-padding-top: 64px;
         }
 
         body {
@@ -55,6 +62,7 @@
             font-size: 14px;
             line-height: 1.7;
             overflow-x: hidden;
+            overflow-x: clip;
         }
 
         /* ── CRT scanline overlay ── */
@@ -4427,7 +4435,7 @@ button:focus-visible,
 .pmap-own.is-selected .pmap-own-fill { fill: var(--gold); }
 .pmap-own.is-selected .pmap-own-edge { fill: #fff; }
 
-.lg-panel { margin-top: 48px; scroll-margin-top: 80px; }
+.lg-panel { margin-top: 48px; scroll-margin-top: 16px; }
 .lg-country[hidden] { display: none; }
 .lg-head {
     display: flex;
