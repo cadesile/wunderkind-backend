@@ -8,6 +8,7 @@ use App\Enum\LeaderboardCategory;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Component\Uid\UuidV7;
 
 class LeaderboardEntryRepository extends ServiceEntityRepository
 {
@@ -161,17 +162,58 @@ class LeaderboardEntryRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * The row for (club, category, period), created if it does not exist yet.
+     *
+     * The create is a raw INSERT ... ON CONFLICT DO NOTHING rather than persist() + flush(),
+     * because two requests can build the same board at once (two cold-cache reads of
+     * GET /api/leaderboard/{category}, or a read racing the cron or a sync). With
+     * persist(), both saw "no row", both inserted, and the second flush died on
+     * uq_leaderboard_club_category_period with a 500 (Sentry WUNDERKIND-BACKEND-Z/G). A
+     * UniqueConstraintViolationException out of flush() also closes the EntityManager, so
+     * catching it is not an option. Here the unique index decides atomically: the loser's
+     * insert is a no-op and it loads the winner's row. The new row has the same values a
+     * fresh entity would have (score 0, no baseline), so observeCumulative() still stamps
+     * the baseline on first sight.
+     */
     public function findOrCreate(Club $club, LeaderboardCategory $category, string $period): LeaderboardEntry
     {
-        $entry = $this->findOneBy([
-            'club'  => $club,
+        $criteria = [
+            'club'     => $club,
             'category' => $category,
             'period'   => $period,
-        ]);
+        ];
+
+        $entry = $this->findOneBy($criteria);
+
+        if ($entry !== null) {
+            return $entry;
+        }
+
+        $this->getEntityManager()->getConnection()->executeStatement(
+            <<<'SQL'
+            INSERT INTO leaderboard_entry (id, club_id, category, period, score, updated_at)
+            VALUES (:id, :clubId, :category, :period, 0, :updatedAt)
+            ON CONFLICT (club_id, category, period) DO NOTHING
+            SQL,
+            [
+                'id'        => (new UuidV7())->toRfc4122(),
+                'clubId'    => $club->getId()->toRfc4122(),
+                'category'  => $category->value,
+                'period'    => $period,
+                'updatedAt' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+            ],
+        );
+
+        $entry = $this->findOneBy($criteria);
 
         if ($entry === null) {
-            $entry = new LeaderboardEntry($club, $category, $period);
-            $this->getEntityManager()->persist($entry);
+            throw new \LogicException(sprintf(
+                'leaderboard_entry row for club %s, %s, %s missing straight after insert',
+                $club->getId()->toRfc4122(),
+                $category->value,
+                $period,
+            ));
         }
 
         return $entry;
