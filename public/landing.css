@@ -42,9 +42,16 @@
                         rgba(29,92,82,0.10) 39px, rgba(29,92,82,0.10) 40px);
         }
 
+        /* overflow-x: clip, not hidden: `hidden` makes html/body scroll containers, which
+           stopped the sticky header sticking and left in-page links (#cups, #faq...) landing
+           with no header above them (Courtney, 2026-12-19). `hidden` stays as the fallback for
+           browsers without clip. scroll-padding-top keeps a jumped-to heading clear of the
+           56px sticky header. */
         html {
             scroll-behavior: smooth;
             overflow-x: hidden;
+            overflow-x: clip;
+            scroll-padding-top: 64px;
         }
 
         body {
@@ -55,6 +62,7 @@
             font-size: 14px;
             line-height: 1.7;
             overflow-x: hidden;
+            overflow-x: clip;
         }
 
         /* ── CRT scanline overlay ── */
@@ -4427,7 +4435,7 @@ button:focus-visible,
 .pmap-own.is-selected .pmap-own-fill { fill: var(--gold); }
 .pmap-own.is-selected .pmap-own-edge { fill: #fff; }
 
-.lg-panel { margin-top: 48px; scroll-margin-top: 80px; }
+.lg-panel { margin-top: 48px; scroll-margin-top: 16px; }
 .lg-country[hidden] { display: none; }
 .lg-head {
     display: flex;
@@ -4900,3 +4908,101 @@ button:focus-visible,
 
 /* ── CTA additions ───────────────────────────────────────────────────────── */
 .cta-testers { margin-top: 14px; font-size: 19px; color: var(--text-muted); }
+
+/* ── Site navigation: active link + phone menu drawer ────────────────────────
+   2026-12-18 (thread "Build owner profiles and club sharing"). The header is shared by every
+   public page. At 900px and below the inline links hide and the MENU <details> opens a drawer
+   under the header with the same links as 52px tap targets. */
+
+.nav-links a.is-active { color: var(--text); box-shadow: inset 0 -2px 0 var(--gold); padding-bottom: 4px; }
+
+.nav-menu { display: none; position: static; }
+.nav-menu-btn {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    cursor: pointer;
+    user-select: none;
+}
+.nav-menu-btn::-webkit-details-marker { display: none; }
+.nav-menu-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.nav-menu-close { display: none; }
+.nav-menu[open] .nav-menu-open { display: none; }
+.nav-menu[open] .nav-menu-close { display: inline; }
+.nav-menu[open] .nav-menu-btn { background: var(--gold); color: var(--dark); }
+
+.nav-drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    background: #051512;
+    border-bottom: 2px solid var(--gold);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+    padding: 8px 0 16px;
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+}
+.nav-drawer ul { list-style: none; margin: 0; padding: 0; }
+.nav-drawer li a {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    color: var(--text);
+    border-top: 1px solid var(--panel);
+}
+.nav-drawer li a.is-active { color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+.nav-drawer li a:hover { background: var(--bg-mid); }
+.nav-drawer-search { padding: 8px 24px 14px; }
+.nav-drawer-search input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 44px;
+    background: var(--dark);
+    border: 1px solid var(--card);
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+}
+.nav-drawer-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 16px 24px 0;
+    border-top: 1px solid var(--panel);
+    font-size: 12px;
+}
+.nav-drawer-foot a { color: var(--text-muted); }
+
+@media (max-width: 900px) {
+    nav.site-header .nav-inner { position: relative; }
+    nav.site-header .nav-links { display: none; }
+    nav.site-header .social-links { display: none; }
+    .nav-menu { display: block; }
+    .nav-actions { gap: 10px; }
+}
+@media (max-width: 420px) {
+    .nav-logo { font-size: 7px; gap: 8px; }
+    .nav-play { padding: 10px 12px; }
+}
+
+/* Plot map overlay → owners directory links (2026-12-18). */
+a.pmap-owner-name { color: var(--text); }
+a.pmap-owner-name:hover, .pmap-club a:hover { color: var(--gold); text-decoration: underline; }
+.pmap-club a { color: var(--mint); }
+.pmap-all-owners { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--gold); }
+
+/* Rich List → owners directory links (2026-12-18). */
+.ospot-owner-name a, .ospot-club-name a { color: inherit; }
+.ospot-owner-name a:hover, .ospot-club-name a:hover { color: var(--gold); text-decoration: underline; }
+.ospot-all { margin: 24px 0 0; text-align: center; }

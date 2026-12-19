@@ -1,0 +1,193 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Build My Club — public owners directory (owners hub, owner profile, club page)
+   2026-12-18, thread "Build owner profiles and club sharing". Loaded on top of
+   landing.css by templates/landing/directory/_layout.html.twig; uses its tokens.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.dir { padding: 28px 0 80px; }
+.dir .gold { color: var(--gold); }
+.dir .mint { color: var(--mint); }
+.dir .cyan { color: var(--cyan); }
+.dir .red { color: #e06b6b; }
+.dir .purple { color: var(--purple); }
+.dir .muted { color: var(--text-muted); }
+.dir a:not(.btn) { color: var(--gold); }
+.dir a:not(.btn):hover { color: var(--text); }
+/* landing.css gives every <section> 80px of padding; directory sections sit in a grid. */
+.dir :where(section) { padding: 0; }
+
+.dir-crumbs { font-size: 12px; color: var(--text-muted); margin-bottom: 20px; }
+.dir-crumbs span[aria-current] { color: var(--text); }
+
+.dir-title { margin: 6px 0 12px; font-size: 24px; line-height: 1.4; color: var(--gold); word-break: break-word; }
+.dir-lead { margin: 0; max-width: 620px; color: #c7d8cf; line-height: 1.65; font-size: 14px; }
+.dir-h2 { font-size: 12px; margin: 36px 0 14px; color: var(--text); }
+.dir-h3 { font-size: 9px; margin: 24px 0 12px; color: var(--text-muted); }
+.dir-empty { color: var(--text-muted); font-size: 13px; }
+.dir-small { color: var(--text-muted); font-size: 11px; line-height: 1.6; }
+
+/* Hub header + totals */
+.dir-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.dir-totals { display: flex; gap: 10px; margin: 0; }
+.dir-totals > div { background: var(--bg-mid); border: 1px solid var(--card); padding: 12px 16px; min-width: 84px; }
+.dir-totals dd { margin: 0; font-size: 32px; line-height: 1; }
+.dir-totals dt { font-size: 11px; color: var(--text-muted); order: 2; }
+.dir-totals > div { display: flex; flex-direction: column-reverse; }
+
+/* Two columns that stack on phones */
+.dir-split { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.dir-filters { flex: 1 1 240px; max-width: 290px; display: flex; flex-direction: column; gap: 22px; }
+.dir-results { flex: 999 1 560px; min-width: 0; }
+.dir-main { flex: 999 1 560px; min-width: 0; }
+.dir-side { flex: 1 1 280px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 640px) { .dir-filters { max-width: none; } }
+
+.dir-filter-label { display: block; font-size: 8px; color: var(--text-muted); margin-bottom: 8px; }
+.dir-search-row { display: flex; gap: 6px; }
+.dir-search input {
+    flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box;
+    background: var(--dark); border: 1px solid var(--card); color: var(--text);
+    padding: 10px 12px; font-family: 'Space Mono', monospace; font-size: 13px;
+}
+.dir-search .btn { min-height: 44px; padding: 0 14px; }
+.dir-chips, .dir-sorts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dir-sorts { flex-direction: column; gap: 6px; }
+.dir-chip, .dir-sort {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; box-sizing: border-box;
+    padding: 8px 12px; font-size: 12px; color: #c7d8cf !important;
+    background: var(--dark); border: 1px solid var(--card);
+}
+.dir-sort { display: flex; }
+.dir-chip.is-on, .dir-sort.is-on { background: var(--gold); border-color: var(--gold); color: var(--dark) !important; }
+.dir-chip-n { font-size: 10px; opacity: 0.75; }
+.dir-note { background: var(--bg-mid); border: 1px dashed var(--mint); padding: 14px; font-size: 12px; line-height: 1.55; color: #c7d8cf; }
+.dir-note .pixel { font-size: 8px; margin-bottom: 6px; }
+.dir-note p { margin: 0 0 8px; }
+
+.dir-count { margin: 0 0 14px; font-size: 12px; color: var(--text-muted); }
+
+/* Owner cards */
+.dir-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.dir-card { height: 100%; box-sizing: border-box; background: var(--bg-mid); border: 1px solid var(--card); display: flex; flex-direction: column; }
+.dir-card:hover { border-color: var(--gold-dim); }
+.dir-card-head { display: flex; gap: 12px; align-items: center; padding: 16px 16px 12px; color: var(--text) !important; }
+.dir-card-who { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.dir-card-name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.dir-card-meta { font-size: 11px; color: var(--text-muted); }
+.dir-card-drawn { text-align: right; display: flex; flex-direction: column; }
+.dir-card-drawn .vt { font-size: 26px; line-height: 1; }
+.dir-card-drawn-label { font-size: 10px; color: var(--text-muted); }
+.dir-card-clubs { list-style: none; margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--card); display: flex; flex-direction: column; gap: 4px; }
+.dir-card-clubs a { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--text) !important; }
+.dir-card-clubs a:hover .dir-card-club { color: var(--gold); }
+.dir-card-club { font-size: 13px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dir-card-div { font-size: 11px; color: var(--text-muted); text-align: right; }
+
+.dir-pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+.dir-pager-of { font-size: 9px; color: var(--text-muted); }
+
+/* Sprites (filled by directory.js) */
+.dir-badge, .dir-avatar, .dir-trophy, .dir-cup-logo, .dir-kit { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dir-badge svg, .dir-avatar svg, .dir-trophy svg, .dir-cup-logo svg, .dir-kit svg, .dir-ground-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.dir-badge--sm { width: 22px; height: 26px; }
+.dir-badge--md { width: 44px; height: 52px; }
+.dir-badge--lg { width: 76px; height: 90px; }
+.dir-avatar { background: var(--dark); border: 1px solid var(--card); overflow: hidden; }
+.dir-avatar--md { width: 52px; height: 52px; }
+.dir-avatar--lg { width: 120px; height: 150px; border: 2px solid var(--gold); }
+.dir-trophy { width: 36px; height: 36px; }
+.dir-cup-logo { width: 32px; height: 32px; }
+.dir-cup-sprites { display: inline-flex; gap: 4px; align-items: center; }
+.dir-kit { width: 40px; height: 40px; }
+
+/* Owner profile */
+.dir-profile { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; background: var(--bg-mid); border: 1px solid var(--card); padding: 24px; }
+.dir-profile-text { flex: 1 1 300px; min-width: 0; }
+.dir-profile-actions, .dir-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.dir-share-done { font-size: 11px; color: var(--mint); }
+
+.dir-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 0; }
+.dir-stats > div { background: var(--dark); border: 1px solid var(--card); padding: 14px; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.dir-stats dd { margin: 0; font-size: 30px; line-height: 1.05; overflow-wrap: anywhere; }
+.dir-stats dt { font-size: 11px; color: var(--text-muted); }
+.dir-stats--4 { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.dir-stats--4 > div:first-child dd { font-size: 22px; }
+
+.dir-club-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dir-club-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: var(--bg-mid); border: 1px solid var(--gold-dim); padding: 16px; color: var(--text) !important; }
+.dir-club-row:hover { border-color: var(--gold); }
+.dir-club-row-name { flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dir-club-row-name strong { font-size: 16px; }
+.dir-club-row-name span { font-size: 12px; color: var(--text-muted); }
+.dir-club-row-stats { display: flex; gap: 20px; }
+.dir-club-row-stats > span { display: flex; flex-direction: column; font-size: 11px; color: var(--text-muted); }
+.dir-club-row-stats .vt { font-size: 24px; line-height: 1; color: var(--text); }
+.dir-club-row-go { font-size: 8px; color: var(--gold); }
+
+.dir-honours { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.dir-honour { display: flex; gap: 12px; align-items: center; background: var(--bg-mid); border: 1px solid var(--card); padding: 12px; }
+.dir-honour > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 12px; min-width: 0; }
+.dir-honour > span:last-child span { color: var(--text-muted); font-size: 11px; }
+
+.dir-panel { background: var(--bg-mid); border: 1px solid var(--card); padding: 16px; font-size: 13px; }
+.dir-panel .dir-h3 { margin-top: 0; color: var(--text); }
+.dir-plots { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dir-plots li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* Club page */
+.dir-getbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; background: var(--bg-mid); border: 1px solid var(--gold-dim); padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: #c7d8cf; }
+.dir-getbar .pixel { font-size: 8px; }
+.dir-getbar > span:nth-child(2) { flex: 1 1 260px; }
+.dir-club-hero { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.dir-club-id { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
+.dir-club-title { display: flex; gap: 16px; align-items: center; }
+.dir-club-title > div { min-width: 0; }
+.dir-ground { flex: 1 1 380px; margin: 0; background: var(--dark); border: 1px solid var(--card); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.dir-ground-art { width: 100%; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; }
+.dir-ground figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.dir-kits { display: inline-flex; align-items: center; gap: 8px; }
+
+.dir-tabs { position: sticky; top: 56px; z-index: 5; display: flex; gap: 4px; overflow-x: auto; margin: 32px 0 0; background: rgba(13, 46, 40, 0.96); border-bottom: 1px solid var(--card); }
+.dir-tabs a { flex-shrink: 0; font-size: 8px; padding: 16px 12px; color: var(--text-muted) !important; }
+.dir-tabs a:hover { color: var(--gold) !important; }
+.dir section[id] { scroll-margin-top: 56px; } /* the sticky in-page tabs; html's scroll-padding covers the header */
+
+.dir-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; }
+.dir-record { font-size: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.dir-record .vt { font-size: 26px; }
+.dir-results-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dir-results-list li { display: flex; gap: 12px; align-items: center; background: var(--bg-mid); padding: 8px 12px; font-size: 13px; }
+.dir-results-list .vt { font-size: 22px; }
+.dir-res { font-size: 8px; padding: 6px; min-width: 10px; text-align: center; color: var(--dark); }
+.dir-res--w { background: var(--mint); }
+.dir-res--d { background: var(--text-muted); }
+.dir-res--l { background: #e06b6b; }
+.dir-res-opp { flex: 1; min-width: 0; }
+.dir-fac { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dir-fac li { display: flex; justify-content: space-between; background: var(--bg-mid); padding: 10px 12px; font-size: 13px; }
+
+.dir-table-wrap { overflow-x: auto; border: 1px solid var(--card); }
+.dir-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 520px; }
+.dir-table th { text-align: left; font-size: 11px; font-weight: 400; color: var(--text-muted); padding: 10px 12px; background: var(--dark); }
+.dir-table td { padding: 10px 12px; border-top: 1px solid var(--card); }
+.dir-table td.vt { font-size: 22px; line-height: 1; }
+
+.dir-cups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.dir-cup { display: flex; gap: 12px; align-items: center; background: var(--bg-mid); border: 1px solid var(--card); padding: 12px; }
+.dir-cup.is-won { border-color: var(--gold); }
+.dir-cup-text { display: flex; flex-direction: column; gap: 4px; font-size: 12px; min-width: 0; }
+.dir-cup-text .pixel { font-size: 8px; }
+
+@media (max-width: 600px) {
+    .dir-title { font-size: 17px; }
+    .dir-avatar--lg { width: 96px; height: 120px; }
+    .dir-badge--lg { width: 56px; height: 66px; }
+    .dir-club-row-stats { gap: 14px; }
+    .dir-totals { width: 100%; }
+    .dir-totals > div { flex: 1; min-width: 0; }
+}
+
+/* landing.css styles every bare <nav> as the sticky site header; the directory's own
+   navs (breadcrumbs, pager, in-page tabs) must not inherit that. */
+.dir nav:not(.dir-tabs) { position: static; z-index: auto; background: none; border-bottom: 0; backdrop-filter: none; }
+.dir nav.dir-tabs { backdrop-filter: none; }

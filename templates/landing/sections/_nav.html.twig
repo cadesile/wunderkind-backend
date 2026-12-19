@@ -1,39 +1,45 @@
 {#
-   Header. Per the redesign: wordmark → #top, three plain nav links, a CLUB
-   SPOTLIGHT secondary CTA (cyan, outlined) and the gold PLAY NOW primary.
+   Header, shared by EVERY public page (home, owners hub, owner and club pages, privacy,
+   support, delete account). Rewritten 2026-12-18 (thread "Build owner profiles and club
+   sharing") so the site has one real navigation, visible on phones too.
 
-   The spotlight CTA is the one addition that carries weight: the Club Spotlight
-   is real, live club data and the page's strongest proof, but it sits below the
-   telemetry terminal and the pillars, so the header gives it a direct jump.
-   It links to #spotlight, which _spotlight.html.twig only renders while the
-   cycle is live — hence .nav-spotlight-cta is hidden when it isn't, rather than
-   scrolling nowhere.
+   - Links point at the home page's sections with an absolute path (/#cups), so they work
+     from any page; on the home page itself the browser just scrolls.
+   - `nav_active` (set by the including page: 'owners', 'home', ...) underlines the current
+     page and marks it aria-current.
+   - Phones (<= 900px): the inline links hide and a MENU button opens a drawer under the
+     header with the same links as large tap targets. It is a <details> element, so it opens
+     with JavaScript off too; landing.js only closes it after a link is tapped.
+   - Variables that only the home page passes (spotlight, cardShowcase) are read through
+     `is defined`, so the other pages can include this without passing them.
 
-   PLAY NOW targets #get, the hero's store-button row, not the footer CTA
-   section: #get is above the fold-ish and is where both store links live. The
-   CTA section keeps id="download" so older inbound links still land.
-
-   The three social icons are hidden until /api/app-links reports a URL for each
-   (see landing.js) — same wiring as before this redesign.
+   The CLUB SPOTLIGHT CTA still only shows on the home page while a cycle is live (see
+   _spotlight.html.twig). PLAY NOW targets the hero's store buttons (/#get). The social
+   icons stay hidden until /api/app-links reports a URL for each (see landing.js).
 #}
+{% set nav_active = nav_active|default('') %}
+{% set home = path('landing_home') %}
+{% set show_cards = cardShowcase is not defined or cardShowcase %}
+{% set nav_links = [
+    {key: 'home',   label: 'Home',   href: home},
+    {key: 'owners', label: 'Owners', href: path('public_owners')},
+    {key: 'map',    label: 'Map',    href: home ~ '#plot-map'},
+    {key: 'cups',   label: 'Cups',   href: home ~ '#cups'},
+]|merge(show_cards ? [{key: 'cards', label: 'Cards', href: home ~ '#cards'}] : [])|merge([
+    {key: 'club',   label: 'Club',   href: home ~ '#bonnet'},
+    {key: 'faq',    label: 'FAQ',    href: home ~ '#faq'},
+]) %}
 <nav class="site-header">
     <div class="nav-inner">
-        <a href="#top" class="nav-logo"><img src="/images/logo-crest-64.webp" width="64" height="64" alt="Build My Club crest">BUILD MY CLUB</a>
+        <a href="{{ home }}" class="nav-logo"><img src="/images/logo-crest-64.webp" width="64" height="64" alt="Build My Club crest">BUILD MY CLUB</a>
 
         <ul class="nav-links">
-            {% if spotlight.isLive %}
-                <li><a href="#spotlight" class="nav-spotlight-cta pixel">CLUB SPOTLIGHT</a></li>
+            {% if spotlight is defined and spotlight.isLive %}
+                <li><a href="{{ home }}#spotlight" class="nav-spotlight-cta pixel">CLUB SPOTLIGHT</a></li>
             {% endif %}
-            {# The links follow the owner's loop (2026-12-18): ground, cups, cards, then the
-               club's depth and the FAQ. #cards is gated on the same check as the section, so a
-               jump link never scrolls to a section that rendered nothing. #}
-            <li><a href="#plot-map">Ground</a></li>
-            <li><a href="#cups">Cups</a></li>
-            {% if cardShowcase %}
-                <li><a href="#cards">Cards</a></li>
-            {% endif %}
-            <li><a href="#bonnet">Club</a></li>
-            <li><a href="#faq">FAQ</a></li>
+            {% for l in nav_links %}
+                <li><a href="{{ l.href }}"{% if l.key == nav_active %} class="is-active" aria-current="page"{% endif %}>{{ l.label }}</a></li>
+            {% endfor %}
         </ul>
 
         <div class="nav-actions">
@@ -48,7 +54,26 @@
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.016 3.016 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.016 3.016 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814ZM9.545 15.568V8.432L15.818 12l-6.273 3.568Z"/></svg>
                 </a>
             </span>
-            <a href="#get" class="btn btn-gold nav-play">PLAY NOW</a>
+            <a href="{{ home }}#get" class="btn btn-gold nav-play">PLAY NOW</a>
+            <details class="nav-menu">
+                <summary class="nav-menu-btn pixel" aria-label="Menu"><span class="nav-menu-open">MENU</span><span class="nav-menu-close">CLOSE</span></summary>
+                <div class="nav-drawer">
+                    <form class="nav-drawer-search" action="{{ path('public_owners') }}" method="get" role="search">
+                        <label for="nav-search" class="visually-hidden">Search owners and clubs</label>
+                        <input id="nav-search" type="search" name="q" placeholder="Search owners and clubs" autocomplete="off">
+                    </form>
+                    <ul>
+                        {% for l in nav_links %}
+                            <li><a href="{{ l.href }}"{% if l.key == nav_active %} class="is-active" aria-current="page"{% endif %}>{{ l.label }}</a></li>
+                        {% endfor %}
+                    </ul>
+                    <div class="nav-drawer-foot">
+                        <a href="https://www.youtube.com/@BuildMyClub" target="_blank" rel="noopener">YouTube</a>
+                        <a href="{{ path('landing_support') }}">Support</a>
+                        <a href="{{ path('landing_privacy') }}">Privacy</a>
+                    </div>
+                </div>
+            </details>
         </div>
     </div>
 </nav>

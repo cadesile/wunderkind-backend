@@ -21,15 +21,16 @@ use Symfony\Contracts\Cache\ItemInterface;
  * joined columns per active claim, so there is nothing to denormalise and no cron to install.
  *
  * WHAT IS PUBLIC. The in-game owner name (User::$name, the same field the Owner Spotlight
- * already shows, 'Anonymous' when unset), the club name and the town. Never an email, id or
- * balance. Spoof accounts and spoof clubs (competition fillers) are left out.
+ * already shows, 'Anonymous' when unset), the club name and the town. Never an email or
+ * balance. Owner and club ids are carried only to build directory links. Spoof accounts and spoof clubs (competition fillers) are left out.
  */
 class OwnedPlotsMapService
 {
     public const TTL = 600;
 
     // v2: the payload changed from towns to countries; a new key means no stale shape is read.
-    private const CACHE_KEY = 'owned_plots_map_v2';
+    // v3: plots carry ownerId + clubId so the overlay links to the owner and club pages.
+    private const CACHE_KEY = 'owned_plots_map_v3';
 
     public function __construct(
         private readonly Connection $connection,
@@ -39,7 +40,7 @@ class OwnedPlotsMapService
     /**
      * @return array{
      *     countries: list<array{countryCode: string, countryName: string, plotCount: int, townCount: int,
-     *         plots: list<array{town: string, ownerName: string, clubName: ?string}>}>,
+     *         plots: list<array{town: string, ownerName: string, clubName: ?string, ownerId: string, clubId: ?string}>}>,
      *     totals: array{plots: int, towns: int, countries: int}
      * }
      */
@@ -65,7 +66,9 @@ class OwnedPlotsMapService
                     cp.name AS country_name,
                     u.name AS owner_name,
                     COALESCE(c.name, pc.club_name_at_claim) AS club_name,
-                    pc.club_id
+                    pc.club_id,
+                    pc.user_id,
+                    c.liquidated_at
                FROM plot_claim pc
                JOIN location l ON l.id = pc.location_id
                JOIN "user" u ON u.id = pc.user_id
@@ -98,6 +101,11 @@ class OwnedPlotsMapService
                 'ownerName' => trim((string) $row['owner_name']) !== '' ? (string) $row['owner_name'] : 'Anonymous',
                 // Null for a plot that is owned but empty (club liquidated, not restarted yet).
                 'clubName'  => $row['club_id'] === null ? null : ($row['club_name'] !== null ? (string) $row['club_name'] : null),
+                // For the links into the owners directory (/owners, /clubs). Only a plot with a
+                // current club links: the directory lists owners holding a current club, so an
+                // owner of an empty plot alone has no profile page.
+                'ownerId'   => (string) $row['user_id'],
+                'clubId'    => $row['club_id'] !== null && $row['liquidated_at'] === null ? (string) $row['club_id'] : null,
             ];
         }
 

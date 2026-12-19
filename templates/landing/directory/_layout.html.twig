@@ -1,0 +1,40 @@
+{% extends 'landing/base.html.twig' %}
+
+{#
+   Shell for the public owners directory (owners hub, owner profile, club page). Adds the
+   directory stylesheet and script on top of the landing shell, and lets each page set its
+   own link preview through `og_title`, `og_description` and `og_url`.
+#}
+
+{% block og %}
+    {% set og_image = absolute_url(asset('logo-512.png')) %}
+    <meta property="og:title" content="{{ block('title') }}">
+    <meta property="og:description" content="{{ block('description')|striptags|trim }}">
+    <meta property="og:type" content="profile">
+    <meta property="og:site_name" content="Build My Club">
+    {% if og_url is defined %}<meta property="og:url" content="{{ og_url }}"><link rel="canonical" href="{{ og_url }}">{% endif %}
+    <meta property="og:image" content="{{ og_image }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ block('title') }}">
+    <meta name="twitter:description" content="{{ block('description')|striptags|trim }}">
+    <meta name="twitter:image" content="{{ og_image }}">
+{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('directory.css') }}?v={{ landing_v }}">
+{% endblock %}
+
+{% block body %}
+    {% include 'landing/sections/_nav.html.twig' with {nav_active: 'owners'} %}
+    <main class="dir" id="top"{% if share_code is defined and share_code %} data-share-code="{{ share_code }}"{% endif %}>
+        <div class="wrap">
+            <nav class="dir-crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    {% include 'landing/sections/_footer.html.twig' %}
+{% endblock %}
+
+{% block javascripts %}
+    <script src="{{ asset('directory.js') }}?v={{ landing_v }}"></script>
+{% endblock %}

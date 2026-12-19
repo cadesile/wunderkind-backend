@@ -1,0 +1,105 @@
+{% extends 'landing/directory/_layout.html.twig' %}
+{% import 'landing/directory/_macros.html.twig' as d %}
+
+{#
+   One owner's profile (/owners/{id}/{slug}). Current clubs only (Courtney, 2026-12-18): a club
+   that goes inactive loses its plot and is deleted, so it simply stops appearing here.
+#}
+
+{% set og_url = owner_url(owner.id, owner.name, true) %}
+{% set club_names = owner.clubs|map(c => c.name)|join(', ') %}
+
+{% block title %}{{ owner.name }} — Owner — Build My Club{% endblock %}
+{% block description %}{{ owner.name }} owns {{ club_names }} in Build My Club, the football club owner game. {{ owner.trophyCount }} {{ owner.trophyCount == 1 ? 'trophy' : 'trophies' }} so far.{% endblock %}
+
+{% block crumbs %}<a href="{{ path('landing_home') }}">Home</a> <span aria-hidden="true">›</span> <a href="{{ path('public_owners') }}">Owners</a> <span aria-hidden="true">›</span> <span aria-current="page">{{ owner.name }}</span>{% endblock %}
+
+{% block content %}
+    <header class="dir-profile">
+        {{ d.avatar(owner.appearance, 'full', 'lg') }}
+        <div class="dir-profile-text">
+            <div class="section-label">Owner{% if owner.nationality %} · {{ owner.nationality }}{% endif %}</div>
+            <h1 class="dir-title pixel">{{ owner.name|upper }}</h1>
+            <p class="dir-lead">Owner since {{ owner.since|date('F Y') }}. Owns {{ club_names }}.</p>
+        </div>
+        <div class="dir-profile-actions">
+            <button type="button" class="btn btn-gold" data-dir-share data-share-title="{{ owner.name }} on Build My Club" data-share-url="{{ og_url }}">SHARE PROFILE</button>
+            <span class="dir-share-done" hidden>Link copied</span>
+        </div>
+    </header>
+
+    <dl class="dir-stats">
+        <div><dd class="vt gold">{{ d.money(owner.drawnPence) }}</dd><dt>dividends drawn</dt></div>
+        <div><dd class="vt">{{ owner.clubs|length }}</dd><dt>{{ owner.clubs|length == 1 ? 'club' : 'clubs' }}</dt></div>
+        <div><dd class="vt">{{ owner.plots|length }}</dd><dt>{{ owner.plots|length == 1 ? 'plot' : 'plots' }} held</dt></div>
+        <div><dd class="vt mint">{{ owner.trophyCount }}</dd><dt>{{ owner.trophyCount == 1 ? 'trophy' : 'trophies' }}</dt></div>
+        <div><dd class="vt purple">{{ owner.cardCount }}</dd><dt>tournament cards</dt></div>
+    </dl>
+
+    <div class="dir-split dir-split--wide">
+        <div class="dir-main">
+            <section aria-labelledby="dir-clubs-h">
+                <h2 id="dir-clubs-h" class="dir-h2 pixel">{{ owner.clubs|length == 1 ? 'CLUB' : 'CLUBS' }}</h2>
+                <ul class="dir-club-rows">
+                    {% for c in owner.clubs %}
+                        <li>
+                            <a class="dir-club-row" href="{{ club_url(c.id, c.name) }}">
+                                {{ d.badge(c, 'md') }}
+                                <span class="dir-club-row-name">
+                                    <strong>{{ c.name }}</strong>
+                                    <span>{{ d.division(c) }}{% if c.countryLabel %} · {{ c.countryLabel }}{% endif %}</span>
+                                </span>
+                                <span class="dir-club-row-stats">
+                                    <span><span class="vt">S{{ c.season }}</span><span>season</span></span>
+                                    <span><span class="vt">{{ c.thisSeason.won }}-{{ c.thisSeason.drawn }}-{{ c.thisSeason.lost }}</span><span>W-D-L</span></span>
+                                    <span><span class="vt">{{ c.fans|number_format }}</span><span>fans</span></span>
+                                </span>
+                                <span class="dir-club-row-go pixel">VIEW CLUB ›</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <section aria-labelledby="dir-honours-h">
+                <h2 id="dir-honours-h" class="dir-h2 pixel">HONOURS</h2>
+                {% if owner.titles is empty and owner.cupWins is empty %}
+                    <p class="dir-empty">No silverware yet. Every title and cup win will show here.</p>
+                {% else %}
+                    <ul class="dir-honours">
+                        {% for t in owner.titles %}
+                            <li class="dir-honour">
+                                <span class="dir-trophy" aria-hidden="true" data-dir-trophy="{{ t.trophy|json_encode|e('html_attr') }}"></span>
+                                <span><strong>{{ t.leagueName ?? ('Tier ' ~ t.tier) }} champions{% if t.titles > 1 %} ×{{ t.titles }}{% endif %}</strong><span>{{ t.clubName }}</span></span>
+                            </li>
+                        {% endfor %}
+                        {% for cup in owner.cupWins %}
+                            <li class="dir-honour">
+                                <span class="dir-cup-sprites" aria-hidden="true">
+                                    <span class="dir-trophy" data-dir-trophy="{{ cup.trophy|json_encode|e('html_attr') }}"></span>
+                                    <span class="dir-cup-logo" data-dir-cup-logo="{{ {logo: cup.branding.logo ?? null, name: cup.name}|json_encode|e('html_attr') }}"></span>
+                                </span>
+                                <span><strong>{{ cup.name }} winners</strong><span>{{ cup.clubName }} · {{ cup.at|date('M Y') }} · {{ cup.entrants }} clubs</span></span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </section>
+        </div>
+
+        <aside class="dir-side">
+            <section class="dir-panel" aria-labelledby="dir-plots-h">
+                <h2 id="dir-plots-h" class="dir-h3 pixel">PLOTS</h2>
+                <ul class="dir-plots">
+                    {% for p in owner.plots %}
+                        <li><span>{{ p.town }}{% if p.countryLabel %}, {{ p.countryLabel }}{% endif %}</span><span class="{{ p.clubName ? 'mint' : 'muted' }}">{{ p.clubName ? 'home of ' ~ p.clubName : 'empty plot' }}</span></li>
+                    {% else %}
+                        <li class="muted">No plots held.</li>
+                    {% endfor %}
+                </ul>
+                <a href="{{ path('landing_home') }}#plot-map">See the plot map ›</a>
+            </section>
+            <p class="dir-small">Only the in-game owner name, avatar, clubs and public results are shown. Never an email or club finances.</p>
+        </aside>
+    </div>
+{% endblock %}

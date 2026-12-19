@@ -1146,6 +1146,7 @@ var FacilitySites = (function () {
 (function () {
     var overlay = document.getElementById('privacy-overlay');
     var closeBtn = document.getElementById('privacy-close');
+    if (!overlay || !closeBtn) return;
 
     function openPrivacy() {
         overlay.classList.add('open');
@@ -1208,6 +1209,7 @@ function openBetaModal() {
     var msgCode       = document.getElementById('beta-msg-code');
     var codeHint      = document.getElementById('beta-code-hint');
     var resendBtn     = document.getElementById('beta-resend');
+    if (!overlay || !closeBtn || !formEmail || !formCode) return;
     var pendingEmail  = '';
 
     function resetModal() {
@@ -2620,4 +2622,62 @@ var CupSprites = (function () {
         var a = e.target.closest('a[href^="#"]');
         if (a) openFor(a.getAttribute('href'));
     });
+}());
+
+// ── Phone menu drawer (header, every public page) ───────────────────────────
+// The drawer is a <details>, so it opens without JavaScript. This only closes it after a
+// link inside it is followed (a jump link on the same page would otherwise leave it open
+// over the section it scrolled to), and on Escape.
+(function () {
+    var menu = document.querySelector('.nav-menu');
+    if (!menu) return;
+    menu.querySelectorAll('.nav-drawer a').forEach(function (a) {
+        a.addEventListener('click', function () { menu.open = false; });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && menu.open) {
+            menu.open = false;
+            var btn = menu.querySelector('summary');
+            if (btn) btn.focus();
+        }
+    });
+}());
+
+// ── In-page jumps land on their heading ─────────────────────────────────────
+// Sections draw their sprites (map, kits, stadiums) only as they come near the screen, which
+// changes the page's height while a jump to #cups or #faq is under way, so the jump used to
+// stop short or overshoot (Courtney, 2026-12-19, on a phone). After a same-page hash link, or
+// a page opened with a hash, re-align the target a few times while the page settles. Any
+// scroll, touch or key from the visitor stops it at once.
+(function () {
+    function settle(id) {
+        var el = id && document.getElementById(id);
+        if (!el) return;
+        var stopped = false;
+        var stop = function () { stopped = true; };
+        ['wheel', 'touchstart', 'keydown'].forEach(function (ev) {
+            window.addEventListener(ev, stop, { once: true, passive: true });
+        });
+        [900, 1600, 2400].forEach(function (ms) {
+            setTimeout(function () {
+                if (stopped) return;
+                // Where the browser puts it: the header's scroll-padding plus its own margin.
+                var want = 64 + (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+                if (Math.abs(el.getBoundingClientRect().top - want) > 8) el.scrollIntoView({ block: 'start' });
+            }, ms);
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a[href*="#"]') : null;
+        if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        var url;
+        try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+        if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash || url.hash === '#privacy') return;
+        settle(decodeURIComponent(url.hash.slice(1)));
+    });
+
+    if (location.hash && location.hash !== '#privacy') {
+        window.addEventListener('load', function () { settle(decodeURIComponent(location.hash.slice(1))); });
+    }
 }());
