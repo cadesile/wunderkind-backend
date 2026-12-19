@@ -1,0 +1,124 @@
+{% extends 'landing/directory/_layout.html.twig' %}
+{% import 'landing/directory/_macros.html.twig' as d %}
+
+{#
+   The Owners hub (/owners): every owner holding a current club, with search, a country
+   filter, sort and paging, all as plain GET parameters so the page works without JS and
+   every filtered view has a URL. The home page map links here per country.
+#}
+
+{% set og_url = absolute_url(path('public_owners')) %}
+
+{% block title %}The Owners — Build My Club{% endblock %}
+{% block description %}Every owner who has bought land and built a club in Build My Club. {{ result.totals.owners|number_format }} owners, {{ result.totals.clubs|number_format }} clubs in {{ result.totals.countries }} {{ result.totals.countries == 1 ? 'country' : 'countries' }}.{% endblock %}
+
+{% block crumbs %}<a href="{{ path('landing_home') }}">Home</a> <span aria-hidden="true">›</span> <span aria-current="page">Owners</span>{% endblock %}
+
+{% block content %}
+    {% set params = {q: query ?: null, country: country, sort: sort != 'drawn' ? sort : null} %}
+
+    <header class="dir-hero">
+        <div>
+            <div class="section-label">The owners</div>
+            <h1 class="dir-title pixel">THE OWNERS</h1>
+            <p class="dir-lead">Every owner who has bought land and built a club. Open a profile to see their clubs, honours and how they got there.</p>
+        </div>
+        <dl class="dir-totals">
+            <div><dt>owners</dt><dd class="vt gold">{{ result.totals.owners|number_format }}</dd></div>
+            <div><dt>clubs</dt><dd class="vt mint">{{ result.totals.clubs|number_format }}</dd></div>
+            <div><dt>{{ result.totals.countries == 1 ? 'country' : 'countries' }}</dt><dd class="vt cyan">{{ result.totals.countries }}</dd></div>
+        </dl>
+    </header>
+
+    <div class="dir-split">
+        <aside class="dir-filters" aria-label="Filter owners">
+            <form action="{{ path('public_owners') }}" method="get" class="dir-search" role="search">
+                <label for="dir-q" class="dir-filter-label pixel">SEARCH</label>
+                <div class="dir-search-row">
+                    <input id="dir-q" type="search" name="q" value="{{ query }}" placeholder="Owner or club name" maxlength="60">
+                    {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
+                    {% if sort != 'drawn' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+                    <button type="submit" class="btn btn-outline">GO</button>
+                </div>
+            </form>
+
+            {% if result.countries is not empty %}
+                <div>
+                    <div class="dir-filter-label pixel" id="dir-country-label">COUNTRY</div>
+                    <ul class="dir-chips" aria-labelledby="dir-country-label">
+                        <li><a href="{{ path('public_owners', params|merge({country: null})|filter(v => v is not null)) }}" class="dir-chip{{ country is null ? ' is-on' }}"{% if country is null %} aria-current="true"{% endif %}>All</a></li>
+                        {% for c in result.countries %}
+                            <li><a href="{{ path('public_owners', params|merge({country: c.code})|filter(v => v is not null)) }}" class="dir-chip{{ country == c.code ? ' is-on' }}"{% if country == c.code %} aria-current="true"{% endif %} title="{{ c.label }}">{{ c.label }} <span class="dir-chip-n">{{ c.count }}</span></a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <div>
+                <div class="dir-filter-label pixel" id="dir-sort-label">SORT BY</div>
+                <ul class="dir-sorts" aria-labelledby="dir-sort-label">
+                    {% for key, label in sorts %}
+                        <li><a href="{{ path('public_owners', params|merge({sort: key != 'drawn' ? key : null})|filter(v => v is not null)) }}" class="dir-sort{{ sort == key ? ' is-on' }}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="dir-note">
+                <div class="pixel mint">ON THE MAP</div>
+                <p>Every country with owned ground is gold on the home page map. Tap one to see its owners, then come back here.</p>
+                <a href="{{ path('landing_home') }}#plot-map">Open the plot map ›</a>
+            </div>
+        </aside>
+
+        <section class="dir-results" aria-label="Owners">
+            <p class="dir-count" aria-live="polite">
+                {% if result.total == 0 %}No owners match{% if query %} “{{ query }}”{% endif %}.{% else %}
+                {{ result.total|number_format }} {{ result.total == 1 ? 'owner' : 'owners' }}{% if query %} matching “{{ query }}”{% endif %}{% if country %} with a club in {{ (result.countries|filter(c => c.code == country)|first).label|default(country) }}{% endif %}{% endif %}
+                {% if query or country %} · <a href="{{ path('public_owners') }}">Clear filters</a>{% endif %}
+            </p>
+
+            <ul class="dir-grid">
+                {% for o in result.owners %}
+                    <li>
+                        <article class="dir-card">
+                            <a class="dir-card-head" href="{{ owner_url(o.id, o.name) }}">
+                                {{ d.avatar(o.appearance, 'head', 'md') }}
+                                <span class="dir-card-who">
+                                    <span class="dir-card-name">{{ o.name }}</span>
+                                    <span class="dir-card-meta">{% if o.nationality %}{{ o.nationality }} · {% endif %}since {{ o.since|date('M Y') }}</span>
+                                </span>
+                                <span class="dir-card-drawn">
+                                    <span class="vt gold">{{ d.money(o.drawnPence) }}</span>
+                                    <span class="dir-card-drawn-label">drawn</span>
+                                </span>
+                            </a>
+                            <ul class="dir-card-clubs">
+                                {% for c in o.clubs %}
+                                    <li>
+                                        <a href="{{ club_url(c.id, c.name) }}">
+                                            {{ d.badge(c, 'sm') }}
+                                            <span class="dir-card-club">{{ c.name }}</span>
+                                            <span class="dir-card-div">{{ d.division(c) }}</span>
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </article>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            {% if result.pages > 1 %}
+                <nav class="dir-pager" aria-label="Pages">
+                    {% if result.page > 1 %}
+                        <a class="btn btn-outline" rel="prev" href="{{ path('public_owners', params|merge({page: result.page - 1})|filter(v => v is not null)) }}">‹ PREV</a>
+                    {% endif %}
+                    <span class="pixel dir-pager-of">PAGE {{ result.page }} OF {{ result.pages }}</span>
+                    {% if result.page < result.pages %}
+                        <a class="btn btn-outline" rel="next" href="{{ path('public_owners', params|merge({page: result.page + 1})|filter(v => v is not null)) }}">NEXT ›</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

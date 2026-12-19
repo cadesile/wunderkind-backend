@@ -1146,6 +1146,7 @@ var FacilitySites = (function () {
 (function () {
     var overlay = document.getElementById('privacy-overlay');
     var closeBtn = document.getElementById('privacy-close');
+    if (!overlay || !closeBtn) return;
 
     function openPrivacy() {
         overlay.classList.add('open');
@@ -1208,6 +1209,7 @@ function openBetaModal() {
     var msgCode       = document.getElementById('beta-msg-code');
     var codeHint      = document.getElementById('beta-code-hint');
     var resendBtn     = document.getElementById('beta-resend');
+    if (!overlay || !closeBtn || !formEmail || !formCode) return;
     var pendingEmail  = '';
 
     function resetModal() {
@@ -2619,5 +2621,24 @@ var CupSprites = (function () {
     document.addEventListener('click', function (e) {
         var a = e.target.closest('a[href^="#"]');
         if (a) openFor(a.getAttribute('href'));
+    });
+}());
+
+// ── Phone menu drawer (header, every public page) ───────────────────────────
+// The drawer is a <details>, so it opens without JavaScript. This only closes it after a
+// link inside it is followed (a jump link on the same page would otherwise leave it open
+// over the section it scrolled to), and on Escape.
+(function () {
+    var menu = document.querySelector('.nav-menu');
+    if (!menu) return;
+    menu.querySelectorAll('.nav-drawer a').forEach(function (a) {
+        a.addEventListener('click', function () { menu.open = false; });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && menu.open) {
+            menu.open = false;
+            var btn = menu.querySelector('summary');
+            if (btn) btn.focus();
+        }
     });
 }());

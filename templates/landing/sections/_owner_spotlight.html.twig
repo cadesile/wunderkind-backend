@@ -93,7 +93,7 @@
                 <div class="ospot-leader-body">
                     <div class="ospot-head">
                         <div class="ospot-identity">
-                            <div class="ospot-owner-name pixel">{{ leader.ownerName }}</div>
+                            <div class="ospot-owner-name pixel">{% if leader.userId is defined %}<a href="{{ owner_url(leader.userId, leader.ownerName) }}">{{ leader.ownerName }}</a>{% else %}{{ leader.ownerName }}{% endif %}</div>
                             <div class="ospot-owner-meta vt">
                                 {% if leader.ownerCountryCode %}
                                     <img class="ospot-flag"
@@ -146,7 +146,7 @@
                             </span>
                             <span class="ospot-avatar-slot" aria-hidden="true"></span>
                             <span class="ospot-identity">
-                                <span class="ospot-owner-name pixel">{{ owner.ownerName }}</span>
+                                <span class="ospot-owner-name pixel">{% if owner.userId is defined %}<a href="{{ owner_url(owner.userId, owner.ownerName) }}">{{ owner.ownerName }}</a>{% else %}{{ owner.ownerName }}{% endif %}</span>
                                 <span class="ospot-owner-meta vt">
                                     {% if owner.ownerCountryCode %}
                                         <img class="ospot-flag"
@@ -179,6 +179,8 @@
             </ol>
         {% endif %}
 
+        <p class="ospot-all"><a href="{{ path('public_owners') }}" class="btn btn-outline">SEE ALL OWNERS ›</a></p>
+
         <p class="ospot-note">
             Dividends drawn across every club an owner holds, as reported by the app and
             refreshed every few minutes. Only owners who currently run a club are listed.
@@ -208,7 +210,7 @@
                 data-club-badge="{{ {home: club.homeKitConfig, away: club.awayKitConfig, badge: club.badgeConfig}|json_encode|e('html_attr') }}">
                 <span class="ospot-club-badge" aria-hidden="true"></span>
                 <span class="ospot-club-name">
-                    {{ club.name }}
+                    {% if club.id is defined and club.id %}<a href="{{ club_url(club.id, club.name) }}">{{ club.name }}</a>{% else %}{{ club.name }}{% endif %}
                     {% if club.countryCode %}
                         {% set clubCountry = club.countryLabel ?? club.countryCode %}
                         <img class="ospot-flag"

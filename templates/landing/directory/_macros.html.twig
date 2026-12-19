@@ -1,0 +1,23 @@
+{# Small pieces shared by the directory pages. Sprites are drawn client-side by directory.js
+   from the data attributes, with the same compositors the home page uses. #}
+
+{% macro badge(club, size) %}
+    <span class="dir-badge dir-badge--{{ size|default('sm') }}" aria-hidden="true"
+          data-dir-badge="{{ {home: club.homeKitConfig, away: club.awayKitConfig, badge: club.badgeConfig}|json_encode|e('html_attr') }}"></span>
+{% endmacro %}
+
+{% macro avatar(appearance, crop, size) %}
+    <span class="dir-avatar dir-avatar--{{ size|default('md') }}" aria-hidden="true"
+          data-dir-avatar="{{ appearance|json_encode|e('html_attr') }}" data-crop="{{ crop|default('head') }}"></span>
+{% endmacro %}
+
+{% macro money(pence) %}{% apply spaceless %}
+    {% set p = pence|default(0) %}
+    {% if p >= 100000000 %}£{{ (p / 100000000)|number_format(p >= 1000000000 ? 0 : 1) }}m
+    {% elseif p >= 100000 %}£{{ (p / 100000)|number_format(0) }}k
+    {% else %}£{{ (p / 100)|number_format(0) }}{% endif %}
+{% endapply %}{% endmacro %}
+
+{% macro division(club) %}{% apply spaceless %}
+    {% if club.league %}{{ club.league }}{% if club.tier %} · Tier {{ club.tier }}{% endif %}{% else %}Unplaced{% endif %}
+{% endapply %}{% endmacro %}
