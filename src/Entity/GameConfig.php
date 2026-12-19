@@ -662,6 +662,34 @@ class GameConfig
     #[ORM\Column(type: 'string', length: 5, options: ['default' => '12-25'])]
     private string $christmasThemeTo = '12-25';
 
+    // ── Share rewards (Courtney, 2026-12-18, owner profiles and club sharing) ─────
+    //
+    // An owner shares their club or profile page from the app and is paid into the owner
+    // ledger twice over: a flat reward for sharing, at most once per cooldown, and a reward
+    // for each unique visitor who opens the link, within the caps below. All admin values
+    // (Courtney: "make values for share and visit + cooldown admin configuration values").
+    // Whole pounds here, pence in the ledger. 0 turns that reward off.
+
+    /** Flat reward for sharing, whole pounds, paid at most once per cooldown. */
+    #[ORM\Column(type: 'integer', options: ['default' => 10000])]
+    private int $shareRewardPounds = 10000;
+
+    /** Hours after a paid share before sharing pays again. 0 pays every share. */
+    #[ORM\Column(type: 'integer', options: ['default' => 24])]
+    private int $shareRewardCooldownHours = 24;
+
+    /** Reward for each unique visitor who opens a shared link, whole pounds. */
+    #[ORM\Column(type: 'integer', options: ['default' => 1000])]
+    private int $shareVisitRewardPounds = 1000;
+
+    /** Most visitors one shared link is paid for. Later visitors still count, unpaid. */
+    #[ORM\Column(type: 'integer', options: ['default' => 25])]
+    private int $shareVisitRewardsPerLink = 25;
+
+    /** Most visitors one owner is paid for per UTC day, across all their links. */
+    #[ORM\Column(type: 'integer', options: ['default' => 50])]
+    private int $shareVisitRewardsPerDay = 50;
+
     // ── Guardian Complaints ───────────────────────────────────────────────
 
     /** Player morale boost when manager convinces a guardian. Default: 5 */
@@ -954,6 +982,17 @@ class GameConfig
     public function setChristmasThemeFrom(string $v): void { $this->christmasThemeFrom = self::monthDayOr($v, $this->christmasThemeFrom); }
     public function getChristmasThemeTo(): string { return $this->christmasThemeTo; }
     public function setChristmasThemeTo(string $v): void { $this->christmasThemeTo = self::monthDayOr($v, $this->christmasThemeTo); }
+
+    public function getShareRewardPounds(): int { return $this->shareRewardPounds; }
+    public function setShareRewardPounds(int $v): void { $this->shareRewardPounds = max(0, $v); }
+    public function getShareRewardCooldownHours(): int { return $this->shareRewardCooldownHours; }
+    public function setShareRewardCooldownHours(int $v): void { $this->shareRewardCooldownHours = max(0, $v); }
+    public function getShareVisitRewardPounds(): int { return $this->shareVisitRewardPounds; }
+    public function setShareVisitRewardPounds(int $v): void { $this->shareVisitRewardPounds = max(0, $v); }
+    public function getShareVisitRewardsPerLink(): int { return $this->shareVisitRewardsPerLink; }
+    public function setShareVisitRewardsPerLink(int $v): void { $this->shareVisitRewardsPerLink = max(0, $v); }
+    public function getShareVisitRewardsPerDay(): int { return $this->shareVisitRewardsPerDay; }
+    public function setShareVisitRewardsPerDay(int $v): void { $this->shareVisitRewardsPerDay = max(0, $v); }
 
     /** A valid "MM-DD" (leading zeros added, 02-29 allowed), else $fallback unchanged. */
     public static function monthDayOr(string $v, string $fallback): string
