@@ -381,6 +381,68 @@ class UserLedgerAdjustmentTest extends WebTestCase
      * Written through UserLedgerService rather than inserted, so the chain the adjustment
      * extends is genuine and balanceBefore has something true to be read from.
      */
+    // ───────────────────────── batch delete (2026-12-19) ─────────────────────────
+
+    /**
+     * "Delete entries": the first POST only previews, the second with the typed phrase deletes
+     * and the later rows are re-chained, so the balance drops by exactly the deleted amount.
+     */
+    public function testBatchDeletePreviewsThenDeletesAndRechains(): void
+    {
+        $user    = $this->em->find(User::class, $this->userId);
+        $service = self::getContainer()->get(UserLedgerService::class);
+        $middle  = $service->append($user, null, UserLedgerEntryType::CUSTOM_INCOME, 7_000, 'test', 'ledger-adj-mid-' . bin2hex(random_bytes(4)));
+        $service->append($user, null, UserLedgerEntryType::CUSTOM_INCOME, 1_000, 'test', 'ledger-adj-end-' . bin2hex(random_bytes(4)));
+        $middleId = (string) $middle->getId();
+
+        $fields = [
+            'batchActionName'      => 'deleteEntries',
+            'entityFqcn'           => UserLedger::class,
+            'batchActionCsrfToken' => $this->csrfToken('ea-batch-action-deleteEntries-' . UserLedger::class),
+            'batchActionUrl'       => '/admin/user-ledger/batch/delete-entries',
+            'batchActionEntityIds' => [$middleId],
+        ];
+
+        $crawler = $this->client->request('POST', '/admin/user-ledger/batch/delete-entries', $fields);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('DELETE 1', $crawler->text());
+        self::assertNotNull($this->em->find(UserLedger::class, $middleId), 'the preview must delete nothing');
+
+        $this->client->request('POST', '/admin/user-ledger/batch/delete-entries', $fields + [
+            'confirmPhrase' => 'DELETE 1',
+            'expectedCount' => '1',
+        ]);
+        self::assertResponseRedirects();
+
+        $this->em->clear();
+        self::assertNull($this->em->find(UserLedger::class, $middleId));
+        $user = $this->em->find(User::class, $this->userId);
+        self::assertSame(
+            self::OPENING_PENCE + 1_000,
+            self::getContainer()->get(\App\Repository\UserLedgerRepository::class)->getCurrentBalance($user),
+        );
+    }
+
+    /** A wrong phrase deletes nothing. */
+    public function testBatchDeleteWithAWrongPhraseDeletesNothing(): void
+    {
+        $entry = $this->em->getRepository(UserLedger::class)->findOneBy(['user' => $this->userId]);
+        $id    = (string) $entry->getId();
+
+        $this->client->request('POST', '/admin/user-ledger/batch/delete-entries', [
+            'batchActionName'      => 'deleteEntries',
+            'entityFqcn'           => UserLedger::class,
+            'batchActionCsrfToken' => $this->csrfToken('ea-batch-action-deleteEntries-' . UserLedger::class),
+            'batchActionEntityIds' => [$id],
+            'confirmPhrase'        => 'DELETE 2',
+            'expectedCount'        => '1',
+        ]);
+        self::assertResponseIsSuccessful();
+
+        $this->em->clear();
+        self::assertNotNull($this->em->find(UserLedger::class, $id));
+    }
+
     private function seedUserWithBalance(): string
     {
         $user = new User(self::EMAIL_PREFIX . bin2hex(random_bytes(5)) . '@test.local');

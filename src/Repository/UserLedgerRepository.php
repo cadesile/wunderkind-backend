@@ -443,6 +443,24 @@ class UserLedgerRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every row for one user in CHAIN order: oldest first, the exact reverse of
+     * getCurrentBalance()'s ordering (recordedAt, then id), so the last row here is the one
+     * getCurrentBalance() reads. Used to re-chain balances after an admin deletes rows.
+     *
+     * @return UserLedger[]
+     */
+    public function findChainForUser(User $user): array
+    {
+        return $this->createQueryBuilder('l')
+            ->where('l.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('l.recordedAt', 'ASC')
+            ->addOrderBy('l.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Whether an entry has already been recorded for this exact (sync record, ledger-array
      * index) pair — the idempotency check that makes re-running app:backfill-user-ledger, or
      * re-processing a resent sync, a safe no-op. Backs uq_user_ledger_source_entry.

@@ -191,4 +191,141 @@ class UserLedgerService
             return $entry;
         });
     }
+
+    /**
+     * What deleting these rows would do to each affected account, without changing anything.
+     *
+     * Same walk as deleteEntries(), so the admin preview and the real delete cannot disagree.
+     *
+     * @param  UserLedger[] $entries the rows to delete (any users, any order)
+     * @return array<string, array{user: User, deleted: UserLedger[], deletedPence: int,
+     *         balanceNow: int, balanceAfter: int, rechained: int}> keyed by user id
+     */
+    public function previewDeletion(array $entries): array
+    {
+        $plan = [];
+
+        foreach ($this->groupByUser($entries) as $userId => [$user, $ids]) {
+            $chain = $this->userLedgerRepository->findChainForUser($user);
+            $walk  = self::walkChain($chain, $ids);
+
+            $plan[$userId] = [
+                'user'         => $user,
+                'deleted'      => $walk['deleted'],
+                'deletedPence' => array_sum(array_map(static fn (UserLedger $l) => $l->getAmountPence(), $walk['deleted'])),
+                'balanceNow'   => [] === $chain ? 0 : end($chain)->getBalanceAfterPence(),
+                'balanceAfter' => $walk['balanceAfter'],
+                'rechained'    => \count($walk['rebased']),
+            ];
+        }
+
+        return $plan;
+    }
+
+    /**
+     * Delete ledger rows (admin, Courtney 2026-12-19) and re-chain every later row per user.
+     *
+     * A row's balanceBefore/After are snapshots of the running total, so removing one row
+     * leaves every later row for that user overstating the balance by its amount, and
+     * getCurrentBalance() (the newest row) would keep the deleted money. So, per user, under
+     * the same advisory lock append() takes: walk the whole chain oldest first, drop the
+     * deleted rows, and rebase each later row onto the running total from the last kept row
+     * (or the first deleted row's opening balance). One transaction per user, so a failure
+     * leaves that account's chain untouched.
+     *
+     * @param  UserLedger[] $entries
+     * @return array{entries: int, users: int}
+     */
+    public function deleteEntries(array $entries): array
+    {
+        $deleted = 0;
+        $users   = 0;
+
+        foreach ($this->groupByUser($entries) as [$user, $ids]) {
+            $deleted += $this->em->wrapInTransaction(function () use ($user, $ids): int {
+                $this->em->getConnection()->executeStatement(
+                    "SELECT pg_advisory_xact_lock(hashtext('user_ledger:' || :userId))",
+                    ['userId' => (string) $user->getId()],
+                );
+
+                // Read inside the lock, so a row appended meanwhile is re-chained too.
+                $walk = self::walkChain($this->userLedgerRepository->findChainForUser($user), $ids);
+
+                foreach ($walk['deleted'] as $row) {
+                    $this->em->remove($row);
+                }
+                foreach ($walk['rebased'] as [$row, $before]) {
+                    $row->rechainFrom($before);
+                }
+
+                $this->em->flush();
+
+                return \count($walk['deleted']);
+            });
+            ++$users;
+        }
+
+        return ['entries' => $deleted, 'users' => $users];
+    }
+
+    /**
+     * @param  UserLedger[] $entries
+     * @return array<string, array{0: User, 1: array<string, true>}> user id => [user, set of row ids]
+     */
+    private function groupByUser(array $entries): array
+    {
+        $groups = [];
+        foreach ($entries as $entry) {
+            $userId = (string) $entry->getUser()->getId();
+            $groups[$userId] ??= [$entry->getUser(), []];
+            $groups[$userId][1][(string) $entry->getId()] = true;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * The re-chain plan for one user's chain (oldest first) with the given rows removed.
+     *
+     * Rows before the first deleted one are untouched. From there the running total starts at
+     * the first deleted row's opening balance and each kept row is rebased onto it. A row whose
+     * figures already match is left out of 'rebased', so nothing is written for it.
+     *
+     * @param  UserLedger[]         $chain
+     * @param  array<string, true>  $deleteIds
+     * @return array{deleted: UserLedger[], rebased: list<array{0: UserLedger, 1: int}>, balanceAfter: int}
+     */
+    private static function walkChain(array $chain, array $deleteIds): array
+    {
+        $deleted = [];
+        $rebased = [];
+        $running = null;
+
+        foreach ($chain as $row) {
+            if (isset($deleteIds[(string) $row->getId()])) {
+                $running ??= $row->getBalanceBeforePence();
+                $deleted[] = $row;
+
+                continue;
+            }
+
+            if (null !== $running) {
+                if ($row->getBalanceBeforePence() !== $running) {
+                    $rebased[] = [$row, $running];
+                }
+                $running += $row->getAmountPence();
+
+                continue;
+            }
+        }
+
+        $last = end($chain);
+        $balanceAfter = match (true) {
+            null !== $running => $running,
+            false !== $last   => $last->getBalanceAfterPence(),
+            default           => 0,
+        };
+
+        return ['deleted' => $deleted, 'rebased' => $rebased, 'balanceAfter' => $balanceAfter];
+    }
 }
