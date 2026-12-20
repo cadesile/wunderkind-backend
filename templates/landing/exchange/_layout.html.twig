@@ -1,0 +1,43 @@
+{% extends 'landing/directory/_layout.html.twig' %}
+
+{#
+   Shell for the website's Transfers section (Transfer Exchange, Courtney 2026-12-20): the
+   directory shell plus a heading, the three tabs and the exchange stylesheet. Player ability
+   is never printed anywhere under /transfers.
+#}
+
+{% set dir_nav = 'transfers' %}
+
+{% block extra_styles %}
+    <link rel="stylesheet" href="{{ asset('exchange.css') }}?v={{ landing_v }}">
+{% endblock %}
+
+{% block crumbs %}<a href="{{ path('landing_home') }}">Home</a> <span aria-hidden="true">›</span> {% block crumb_tail %}<span aria-current="page">Transfers</span>{% endblock %}{% endblock %}
+
+{% block content %}
+    <header class="xch-head">
+        <div class="section-label">Transfer Exchange</div>
+        <h1 class="dir-title pixel">TRANSFER EXCHANGE</h1>
+        <p class="dir-lead">Owners trade players with each other in timed auctions. Every live auction, every sale and the most traded players, updated as bids land.</p>
+        <nav class="xch-tabs" aria-label="Transfers">
+            {% set tab = xch_tab|default('live') %}
+            <a href="{{ path('public_transfers') }}" class="xch-tab pixel{{ tab == 'live' ? ' is-on' }}"{% if tab == 'live' %} aria-current="page"{% endif %}>LIVE AUCTIONS</a>
+            <a href="{{ path('public_transfers_history') }}" class="xch-tab pixel{{ tab == 'history' ? ' is-on' }}"{% if tab == 'history' %} aria-current="page"{% endif %}>TRANSFER HISTORY</a>
+            <a href="{{ path('public_transfers_players') }}" class="xch-tab pixel{{ tab == 'players' ? ' is-on' }}"{% if tab == 'players' %} aria-current="page"{% endif %}>MOST ACTIVE PLAYERS</a>
+        </nav>
+        {% if stats is defined %}
+            <dl class="xch-stats">
+                <div><dt>live auctions</dt><dd class="vt gold">{{ stats.live|number_format }}</dd></div>
+                <div><dt>players sold</dt><dd class="vt mint">{{ stats.sold|number_format }}</dd></div>
+            </dl>
+        {% endif %}
+    </header>
+
+    {% block exchange %}{% endblock %}
+
+    <aside class="xch-getapp">
+        <p>Bidding happens in the Build My Club app. Open <strong>Transfers › EXCHANGE</strong> in your club to bid, buy now or list your own players.</p>
+        <a href="{{ path('landing_home') }}#get" class="btn btn-gold">GET THE APP</a>
+    </aside>
+    <p class="xch-foot">Prices in base pounds (England scale). Player ability is never shown here: each owner judges it in the app through their own manager and scouting.</p>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends 'landing/exchange/_layout.html.twig' %}
+{% import 'landing/exchange/_macros.html.twig' as x %}
+
+{% set og_url = absolute_url(path('public_transfers')) %}
+{% set xch_tab = 'live' %}
+
+{% block title %}Live auctions — Transfer Exchange — Build My Club{% endblock %}
+{% block description %}{{ stats.live }} live player auctions between Build My Club owners. See who is bidding and what is about to sell.{% endblock %}
+
+{% block exchange %}
+    {% set base = {position: filters.position, age: filters.age ?: null, price: filters.price ?: null, sort: filters.sort != 'ending' ? filters.sort : null} %}
+    <div class="dir-split">
+        <aside class="dir-filters" aria-label="Filter auctions">
+            <div>
+                <div class="dir-filter-label pixel">POSITION</div>
+                <ul class="dir-chips">
+                    {% for p in [null, 'GK', 'DEF', 'MID', 'ATT'] %}
+                        <li><a href="{{ path('public_transfers', base|merge({position: p})|filter(v => v is not null)) }}" class="dir-chip{{ filters.position == p ? ' is-on' }}">{{ p ?: 'All' }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                <div class="dir-filter-label pixel">AGE</div>
+                <ul class="dir-chips">
+                    <li><a href="{{ path('public_transfers', base|merge({age: null})|filter(v => v is not null)) }}" class="dir-chip{{ filters.age == '' ? ' is-on' }}">Any</a></li>
+                    {% for key, band in ageBands %}
+                        <li><a href="{{ path('public_transfers', base|merge({age: key})|filter(v => v is not null)) }}" class="dir-chip{{ filters.age == key ? ' is-on' }}">{{ band[2] }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                <div class="dir-filter-label pixel">PRICE</div>
+                <ul class="dir-chips">
+                    {% for key, label in {'': 'Any', 'u250k': 'Under £250k', 'u1m': 'Under £1m'} %}
+                        <li><a href="{{ path('public_transfers', base|merge({price: key ?: null})|filter(v => v is not null)) }}" class="dir-chip{{ filters.price == key ? ' is-on' }}">{{ label }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                <div class="dir-filter-label pixel">SORT BY</div>
+                <ul class="dir-sorts">
+                    {% for key, label in sorts %}
+                        <li><a href="{{ path('public_transfers', base|merge({sort: key != 'ending' ? key : null})|filter(v => v is not null)) }}" class="dir-sort{{ filters.sort == key ? ' is-on' }}">{{ label }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </aside>
+
+        <section class="dir-results" aria-label="Live auctions">
+            {% if listings is empty %}
+                <p class="dir-empty">No live auctions match right now.{% if filters.position or filters.age or filters.price %} <a href="{{ path('public_transfers') }}">Clear filters</a>{% endif %}</p>
+            {% else %}
+                <ul class="xch-grid">
+                    {% for l in listings %}
+                        {% set bs = bidders[l.id.toRfc4122]|default([]) %}
+                        <li class="xch-card">
+                            <div class="xch-card-head">
+                                {{ x.pos(l.position) }}
+                                <div>
+                                    <a class="xch-name" href="{{ exchange_player_url(l.exchangePlayer) }}">{{ l.playerName }}</a>
+                                    <div class="xch-meta">{{ l.ageAtListing }} · {{ l.nationality|default('—') }}</div>
+                                </div>
+                            </div>
+                            <div class="xch-seller">Seller: {{ x.owner(l.seller.id.toRfc4122, l.sellerOwnerName) }} · {{ l.sellerClubName }}</div>
+                            <div class="xch-bidders">
+                                {% if bs is empty %}
+                                    <div class="xch-nobids">No bids yet. Starting bid {{ l.startingBidPence|exchange_money }}.</div>
+                                {% else %}
+                                    <div class="xch-bidhead pixel">BIDDING ({{ bs|length }} {{ bs|length == 1 ? 'club' : 'clubs' }})</div>
+                                    <ul>
+                                        {% for b in bs|slice(0, 3) %}
+                                            <li class="{{ loop.first ? 'is-top' }}"><span class="xch-mark" aria-hidden="true">{{ loop.first ? '▲' : '·' }}</span> {{ x.owner(b.ownerId, b.ownerName) }} · {{ b.clubName }} <span class="xch-amt">{{ b.amountPence|exchange_money }}</span></li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% if bs|length > 3 %}<div class="xch-more">+{{ bs|length - 3 }} more</div>{% endif %}
+                                {% endif %}
+                            </div>
+                            <dl class="xch-prices">
+                                <div><dt>BID · {{ l.bidCount }}</dt><dd class="vt gold">{{ (l.currentBidPence ?? l.startingBidPence)|exchange_money }}</dd></div>
+                                <div><dt>BUY NOW</dt><dd class="vt mint">{{ l.buyNowAvailable ? l.buyNowPence|exchange_money : '—' }}</dd></div>
+                                <div><dt>ENDS</dt><dd class="vt" data-ends="{{ l.endsAt|date('c') }}">{{ l.endsAt|exchange_left }}</dd></div>
+                            </dl>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script>
+    (function () {
+        function tick() {
+            var now = Date.now();
+            document.querySelectorAll('[data-ends]').forEach(function (el) {
+                var s = Math.floor((Date.parse(el.getAttribute('data-ends')) - now) / 1000);
+                if (s <= 0) { el.textContent = 'ended'; return; }
+                var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+                el.textContent = d > 0 ? d + 'd ' + h + 'h' : h > 0 ? h + 'h ' + m + 'm' : m + 'm ' + (sec < 10 ? '0' : '') + sec + 's';
+            });
+        }
+        tick();
+        setInterval(tick, 1000);
+    })();
+    </script>
+{% endblock %}

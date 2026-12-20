@@ -22,10 +22,11 @@
 
 {% block stylesheets %}
     <link rel="stylesheet" href="{{ asset('directory.css') }}?v={{ landing_v }}">
+    {% block extra_styles %}{% endblock %}
 {% endblock %}
 
 {% block body %}
-    {% include 'landing/sections/_nav.html.twig' with {nav_active: 'owners'} %}
+    {% include 'landing/sections/_nav.html.twig' with {nav_active: dir_nav|default('owners')} %}
     <main class="dir" id="top"{% if share_code is defined and share_code %} data-share-code="{{ share_code }}"{% endif %}>
         <div class="wrap">
             <nav class="dir-crumbs" aria-label="Breadcrumb">{% block crumbs %}{% endblock %}</nav>

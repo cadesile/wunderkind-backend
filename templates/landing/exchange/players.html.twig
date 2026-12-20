@@ -1,0 +1,32 @@
+{% extends 'landing/exchange/_layout.html.twig' %}
+{% import 'landing/exchange/_macros.html.twig' as x %}
+
+{% set og_url = absolute_url(path('public_transfers_players')) %}
+{% set xch_tab = 'players' %}
+
+{% block title %}Most active players — Transfer Exchange — Build My Club{% endblock %}
+{% block description %}The players traded most between Build My Club owners on the Transfer Exchange.{% endblock %}
+
+{% block exchange %}
+    {% if players is empty %}
+        <p class="dir-empty">No players have been traded yet.</p>
+    {% else %}
+        <div class="dir-table-wrap">
+            <table class="dir-table xch-table">
+                <thead><tr><th>#</th><th>Player</th><th class="num">Sold</th><th class="num">Listed</th><th class="num">Bids</th><th class="num">Total fees</th></tr></thead>
+                <tbody>
+                    {% for p in players %}
+                        <tr>
+                            <td class="vt">{{ loop.index }}</td>
+                            <td>{{ x.pos(p.position) }} <a href="{{ exchange_player_url(p) }}">{{ p.name }}</a> <span class="xch-meta">{{ p.nationality|default('') }}</span></td>
+                            <td class="num vt gold">{{ p.timesSold }}</td>
+                            <td class="num">{{ p.timesListed }}</td>
+                            <td class="num">{{ p.totalBids }}</td>
+                            <td class="num vt mint">{{ p.totalFeesPence|exchange_money }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+{% endblock %}
