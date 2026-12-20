@@ -66,6 +66,7 @@ COPY docker/leaderboards-close-periods.sh /usr/local/bin/leaderboards-close-peri
 COPY docker/enrichment-consume.sh /usr/local/bin/enrichment-consume.sh
 COPY docker/suggestion-consume.sh /usr/local/bin/suggestion-consume.sh
 COPY docker/clubsale-consume.sh /usr/local/bin/clubsale-consume.sh
+COPY docker/exchange-close.sh /usr/local/bin/exchange-close.sh
 COPY docker/plots-dormancy-warn.sh /usr/local/bin/plots-dormancy-warn.sh
 COPY docker/plots-dormancy-reclaim.sh /usr/local/bin/plots-dormancy-reclaim.sh
 COPY docker/npc-seat-plots.sh /usr/local/bin/npc-seat-plots.sh
@@ -106,6 +107,8 @@ COPY docker/friendly-consume.sh /usr/local/bin/friendly-consume.sh
 #     progress bar must not queue behind it. Its --time-limit is deliberately long
 #     (280s, not 50s) so a whole run drains inside one process instead of stalling on
 #     tick boundaries — see the script for why that is visible to the operator.
+#   every 1 min — exchange-close: closes Transfer Exchange auctions whose clock ran out
+#     (app:exchange:close-ended) and sends the won/sold/lost/unsold pushes.
 #   every 1 min — clubsale-consume: drains the `clubsale` transport, where each message
 #     credits real account money and then IRREVERSIBLY deletes a player's club and all of
 #     its history. Separated from every other consumer on BLAST RADIUS rather than on
@@ -289,6 +292,7 @@ RUN mkdir -p /var/spool/cron/crontabs \
     '* * * * *    /usr/local/bin/enrichment-consume.sh             >> /var/log/enrichment-consume-cron.log   2>&1' \
     '* * * * *    /usr/local/bin/suggestion-consume.sh             >> /var/log/suggestion-consume-cron.log   2>&1' \
     '* * * * *    /usr/local/bin/clubsale-consume.sh               >> /var/log/clubsale-consume-cron.log     2>&1' \
+    '* * * * *    /usr/local/bin/exchange-close.sh                 >> /var/log/exchange-close-cron.log       2>&1' \
     '40 3 * * *   /usr/local/bin/plots-dormancy-warn.sh           >> /var/log/plots-dormancy-cron.log       2>&1' \
     '50 3 * * *   /usr/local/bin/npc-seat-plots.sh                >> /var/log/npc-seat-plots-cron.log       2>&1' \
     '0 4 * * *    /usr/local/bin/plots-dormancy-reclaim.sh        >> /var/log/plots-dormancy-cron.log       2>&1' \
@@ -300,7 +304,7 @@ RUN mkdir -p /var/spool/cron/crontabs \
     > /var/spool/cron/crontabs/root \
  && chmod 0600 /var/spool/cron/crontabs/root
 
-RUN chmod +x /usr/local/bin/friendly-consume.sh /usr/local/bin/friendly-resolve-matches.sh /usr/local/bin/friendly-expire-challenges.sh /usr/local/bin/enrichment-consume.sh /usr/local/bin/suggestion-consume.sh /usr/local/bin/clubsale-consume.sh /usr/local/bin/plots-dormancy-warn.sh /usr/local/bin/plots-dormancy-reclaim.sh /usr/local/bin/npc-seat-plots.sh /usr/local/bin/clubs-purge-liquidated.sh /usr/local/bin/users-prune-inactive.sh /usr/local/bin/jwt-entrypoint.sh /usr/local/bin/leaderboards-generate.sh /usr/local/bin/post-community-stat.sh /usr/local/bin/post-community-stat-tick.sh /usr/local/bin/telemetry-generate.sh /usr/local/bin/spotlight-generate.sh /usr/local/bin/reputation-decay.sh /usr/local/bin/competition-provision-instances.sh /usr/local/bin/competition-draw-rounds.sh /usr/local/bin/competition-resolve-rounds.sh /usr/local/bin/competition-send-round-reminders.sh /usr/local/bin/competition-auto-fill-spoof-entrants.sh /usr/local/bin/messenger-consume.sh /usr/local/bin/worldpack-consume.sh /usr/local/bin/worldpackset-consume.sh /usr/local/bin/worldpack-maintain.sh /usr/local/bin/pool-consume.sh /usr/local/bin/competition-consume.sh /usr/local/bin/competition-health.sh /usr/local/bin/starter-pool-audit.sh /usr/local/bin/leaderboards-close-periods.sh
+RUN chmod +x /usr/local/bin/friendly-consume.sh /usr/local/bin/friendly-resolve-matches.sh /usr/local/bin/friendly-expire-challenges.sh /usr/local/bin/enrichment-consume.sh /usr/local/bin/suggestion-consume.sh /usr/local/bin/clubsale-consume.sh /usr/local/bin/exchange-close.sh /usr/local/bin/plots-dormancy-warn.sh /usr/local/bin/plots-dormancy-reclaim.sh /usr/local/bin/npc-seat-plots.sh /usr/local/bin/clubs-purge-liquidated.sh /usr/local/bin/users-prune-inactive.sh /usr/local/bin/jwt-entrypoint.sh /usr/local/bin/leaderboards-generate.sh /usr/local/bin/post-community-stat.sh /usr/local/bin/post-community-stat-tick.sh /usr/local/bin/telemetry-generate.sh /usr/local/bin/spotlight-generate.sh /usr/local/bin/reputation-decay.sh /usr/local/bin/competition-provision-instances.sh /usr/local/bin/competition-draw-rounds.sh /usr/local/bin/competition-resolve-rounds.sh /usr/local/bin/competition-send-round-reminders.sh /usr/local/bin/competition-auto-fill-spoof-entrants.sh /usr/local/bin/messenger-consume.sh /usr/local/bin/worldpack-consume.sh /usr/local/bin/worldpackset-consume.sh /usr/local/bin/worldpack-maintain.sh /usr/local/bin/pool-consume.sh /usr/local/bin/competition-consume.sh /usr/local/bin/competition-health.sh /usr/local/bin/starter-pool-audit.sh /usr/local/bin/leaderboards-close-periods.sh
 RUN mkdir -p var/cache var/log && chown -R www-data:www-data var/
 RUN mkdir -p public/uploads/facilities && chown -R www-data:www-data public/uploads
 

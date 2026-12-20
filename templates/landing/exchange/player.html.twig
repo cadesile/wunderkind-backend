@@ -1,0 +1,50 @@
+{% extends 'landing/exchange/_layout.html.twig' %}
+{% import 'landing/exchange/_macros.html.twig' as x %}
+
+{% set og_url = absolute_url(exchange_player_url(player)) %}
+{% set xch_tab = 'players' %}
+
+{% block title %}{{ player.name }} — Transfer Exchange — Build My Club{% endblock %}
+{% block description %}{{ player.name }}'s journey on the Transfer Exchange: {{ player.timesSold }} {{ player.timesSold == 1 ? 'sale' : 'sales' }} between Build My Club owners.{% endblock %}
+
+{% block crumb_tail %}<a href="{{ path('public_transfers') }}">Transfers</a> <span aria-hidden="true">›</span> <a href="{{ path('public_transfers_players') }}">Players</a> <span aria-hidden="true">›</span> <span aria-current="page">{{ player.name }}</span>{% endblock %}
+
+{% block exchange %}
+    <section class="xch-player">
+        <div class="xch-player-head">
+            {{ x.pos(player.position) }}
+            <div>
+                <h2 class="xch-player-name pixel">{{ player.name|upper }}</h2>
+                <div class="xch-meta">{{ player.nationality|default('—') }}</div>
+            </div>
+            <dl class="xch-stats">
+                <div><dt>times sold</dt><dd class="vt gold">{{ player.timesSold }}</dd></div>
+                <div><dt>total fees</dt><dd class="vt mint">{{ player.totalFeesPence|exchange_money }}</dd></div>
+                <div><dt>bids</dt><dd class="vt">{{ player.totalBids }}</dd></div>
+            </dl>
+        </div>
+
+        <h3 class="dir-h pixel">JOURNEY</h3>
+        <ol class="xch-journey">
+            {% for l in listings %}
+                {% set bs = bidders[l.id.toRfc4122]|default([]) %}
+                <li class="xch-step xch-step--{{ l.status.value }}">
+                    <div class="xch-step-date">{{ (l.endedAt ?? l.startsAt)|date('j M Y') }}</div>
+                    <div class="xch-step-body">
+                        {% if l.status.value == 'sold' %}
+                            <strong>{{ l.sellerClubName }}</strong> → <strong>{{ l.winnerClubName }}</strong>
+                            for <span class="gold">{{ l.finalFeePence|exchange_money }}</span>{% if l.method == 'buy_now' %} (buy now){% endif %}, aged {{ l.ageAtListing }}.
+                            <div class="xch-meta">Sold by {{ x.owner(l.seller.id.toRfc4122, l.sellerOwnerName) }} to {{ x.owner(l.winner ? l.winner.id.toRfc4122 : null, l.winnerOwnerName) }} · {{ l.bidCount }} {{ l.bidCount == 1 ? 'bid' : 'bids' }} from {{ bs|length }} {{ bs|length == 1 ? 'club' : 'clubs' }}</div>
+                        {% elseif l.status.value == 'live' %}
+                            Listed by <strong>{{ l.sellerClubName }}</strong>, aged {{ l.ageAtListing }}. <span class="mint">Live now</span>: {{ (l.currentBidPence ?? l.startingBidPence)|exchange_money }}, {{ l.bidCount }} {{ l.bidCount == 1 ? 'bid' : 'bids' }}, ends in <span data-ends="{{ l.endsAt|date('c') }}">{{ l.endsAt|exchange_left }}</span>.
+                        {% elseif l.status.value == 'withdrawn' %}
+                            Listed by <strong>{{ l.sellerClubName }}</strong> and withdrawn.
+                        {% else %}
+                            Listed by <strong>{{ l.sellerClubName }}</strong>, aged {{ l.ageAtListing }}, and did not sell.
+                        {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+    </section>
+{% endblock %}
