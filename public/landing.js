@@ -893,6 +893,15 @@ var FacilitySites = (function () {
         return d.toLocaleString();
     }
 
+    // Bond change as words, never a number (same bands as the app's deltaWord()).
+    function bondShiftWords(delta) {
+        var d = Number(delta) || 0;
+        if (!d) return 'unchanged';
+        var dir = d > 0 ? 'up' : 'down';
+        var mag = Math.abs(d);
+        return mag < 5 ? dir + ' a little' : mag < 15 ? dir : dir + ' a lot';
+    }
+
     function renderMetaExtra(meta) {
         metaExtraEl.innerHTML = '';
         if (!meta || typeof meta !== 'object') return;
@@ -908,23 +917,15 @@ var FacilitySites = (function () {
                 var f = frictions[i];
                 var row = document.createElement('div');
                 row.className = 'incident-meta-pair';
-                row.textContent = f.a + ' vs ' + f.b + ' (Bond ' + (f.delta > 0 ? '+' : '') + f.delta + ')';
+                row.textContent = f.a + ' vs ' + f.b + ' (bond ' + bondShiftWords(f.delta) + ')';
                 metaExtraEl.appendChild(row);
             }
             return;
         }
 
-        var skip = { frictions: 1, bonds: 1, counterparty: 1, equityPercent: 1 };
-        for (var key in meta) {
-            if (!Object.prototype.hasOwnProperty.call(meta, key) || skip[key]) continue;
-            var value = meta[key];
-            if (value === null || value === undefined || value === '') continue;
-
-            var line = document.createElement('div');
-            line.className = 'incident-meta-line';
-            line.textContent = key + ': ' + value;
-            metaExtraEl.appendChild(line);
-        }
+        // Any other meta is machine data (condition types, offer types, raw
+        // numbers) kept for the feed logic. The headline and detail already say
+        // it in words, so it is never printed as key: value lines.
     }
 
     // ── Dossier blocks: the club behind the incident ──
