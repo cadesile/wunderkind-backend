@@ -1,0 +1,3 @@
+{% macro pos(p) %}<span class="xch-pos xch-pos--{{ p|lower }}">{{ p }}</span>{% endmacro %}
+
+{% macro owner(userId, name) %}{% if userId and name %}<a href="{{ owner_url(userId, name) }}">{{ name }}</a>{% else %}{{ name|default('An owner') }}{% endif %}{% endmacro %}

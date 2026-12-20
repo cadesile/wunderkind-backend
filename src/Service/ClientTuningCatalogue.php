@@ -42,9 +42,21 @@ final class ClientTuningCatalogue
         'staff-retirement'    => 'Staff Retirement',
         'pa-memos'            => 'Personal Assistant Memos',
         'new-players'         => 'New Players',
+        'exchange'            => 'Transfer Exchange',
     ];
 
     public const KEYS = [
+        // Transfer Exchange (Courtney, 2026-12-20): owner-to-owner player auctions. The server reads
+        // these too (ExchangeService) — the app and the auctioneer always agree on the rules.
+        'exchangeEnabled' => ['group' => 'exchange', 'type' => 'bool', 'default' => true, 'label' => 'EXCHANGE OPEN', 'help' => 'Untick to close the Transfer Exchange: no new listings, bids or buy nows. Live auctions still end and collect.'],
+        'exchangeMinContractWeeksToList' => ['group' => 'exchange', 'type' => 'int', 'default' => 52, 'label' => 'MIN CONTRACT WEEKS TO LIST', 'help' => 'A player needs at least this many weeks left on his contract to be listed. Default 52.'],
+        'exchangeContractBlockWeeks' => ['group' => 'exchange', 'type' => 'int', 'default' => 32, 'label' => 'CONTRACT BLOCK WEEKS', 'help' => 'When a listed player\'s contract reaches this many weeks left, the week cannot advance until the owner extends his contract or withdraws him. Default 32.'],
+        'exchangeMaxLiveListings' => ['group' => 'exchange', 'type' => 'int', 'default' => 3, 'label' => 'MAX LIVE LISTINGS PER CLUB', 'help' => 'Players one club can have on the Exchange at once. Default 3.'],
+        'exchangeMinWeeksSinceSigning' => ['group' => 'exchange', 'type' => 'int', 'default' => 8, 'label' => 'MIN WEEKS SINCE SIGNING', 'help' => 'A player signed (by transfer, free or from the Exchange) in the last N weeks cannot be listed. Default 8.'],
+        'exchangeBidStepPercent' => ['group' => 'exchange', 'type' => 'float', 'default' => 5, 'label' => 'BID STEP %', 'help' => 'Each new bid must beat the current one by at least this %, rounded up to the pound. Default 5.'],
+        'exchangeLateBidWindowSeconds' => ['group' => 'exchange', 'type' => 'int', 'default' => 120, 'label' => 'LATE BID WINDOW (SECONDS)', 'help' => 'A bid in the last N seconds puts the clock back to N seconds. Default 120.'],
+        'exchangeDurationsHours' => ['group' => 'exchange', 'type' => 'json', 'default' => [12, 24, 48, 72], 'label' => 'AUCTION LENGTHS (HOURS)', 'help' => 'Real-world auction lengths the seller can pick, as a JSON list of hours. Default [12, 24, 48, 72].'],
+        'exchangeWebsiteMinSales' => ['group' => 'exchange', 'type' => 'int', 'default' => 50, 'label' => 'WEBSITE SHOWS AFTER N SALES', 'help' => 'The website\'s Transfers section (and its menu link) stays hidden until this many Exchange sales have completed. Default 50.'],
         // PA weekly memos (Courtney, 2026-12-08). The app reads both; absent = these same defaults.
         'paTacticalFitCooldownWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 52, 'label' => 'TACTICAL FIT MEMO COOLDOWN (WEEKS)', 'help' => 'Weeks before the PA\'s "Tactical Analysis: System Incompatibility" memo may repeat while the playing style and manager are unchanged. A new style or manager brings it back after 5 weeks. Minimum 5. Default 52 (one season).'],
         'paSquadReviewGraceWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 16, 'label' => 'SQUAD REVIEW GRACE (WEEKS)', 'help' => 'First week of a save the PA\'s squad reviews (dressing room, staff morale, academy, system fit) may appear. Default 16.'],
