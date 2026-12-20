@@ -17,6 +17,7 @@ enum TrophyFinish: string
     case GOLD    = 'gold';
     case TWOTONE = 'twotone';
     case SILVER  = 'silver';
+    case BRONZE  = 'bronze';
 
     /** Matches the sprite's own TROPHY_FINISHES label list. */
     public function label(): string
@@ -25,6 +26,7 @@ enum TrophyFinish: string
             self::GOLD    => 'Gold',
             self::TWOTONE => 'Gold & silver',
             self::SILVER  => 'Silver',
+            self::BRONZE  => 'Bronze',
         };
     }
 }
