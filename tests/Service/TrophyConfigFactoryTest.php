@@ -129,7 +129,7 @@ class TrophyConfigFactoryTest extends TestCase
             'null'               => [null],
             'empty array'        => [[]],
             'scalar'             => ['classic'],
-            'unknown enum'       => [['style' => 'spoon', 'finish' => 'bronze']],
+            'unknown enum'       => [['style' => 'spoon', 'finish' => 'platinum']],
             'non-string enum'    => [['style' => 42, 'finish' => ['gold']]],
             'bad hex'            => [['ribbonPrimary' => 'red', 'ribbonSecondary' => '#ABC']],
             'unknown keys only'  => [['wibble' => true, 'style' => null]],
