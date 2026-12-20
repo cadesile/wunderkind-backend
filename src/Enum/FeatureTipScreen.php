@@ -18,10 +18,14 @@ enum FeatureTipScreen: string
     /** Game hub › CARDS (MY CARDS / SHOP). */
     case TOURNAMENT_CARDS = 'tournament_cards';
 
+    /** A key staff member's profile › TALK tab (Manager, DoF, Facility Manager, Chairman). */
+    case STAFF_TALK = 'staff_talk';
+
     public function label(): string
     {
         return match ($this) {
             self::TOURNAMENT_CARDS => 'Tournament cards (hub CARDS tab, My cards + Shop)',
+            self::STAFF_TALK       => 'Key staff TALK tab (making requests of key staff)',
         };
     }
 }

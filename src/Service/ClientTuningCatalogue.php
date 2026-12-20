@@ -44,9 +44,21 @@ final class ClientTuningCatalogue
         'new-players'         => 'New Players',
         'exchange'            => 'Transfer Exchange',
         'wages'               => 'Wages',
+        'staff-requests'      => 'Key Staff Requests',
     ];
 
     public const KEYS = [
+        // Key staff requests (Courtney, 2026-12-20): the owner asks a key staff member for something on
+        // their TALK tab; if they sign, it is a promise they owe the owner. The app reads all of these;
+        // absent = these same defaults.
+        'staffRequestRefusalCooldownWeeks' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 10, 'label' => 'COOLDOWN AFTER A REFUSAL (WEEKS)', 'help' => 'Weeks before the owner can ask the same staff member for anything again after they refused. A counter-offer has no cooldown. Default 10.'],
+        'staffRequestKeptMoraleDelta' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 8, 'label' => 'KEPT REQUEST MORALE', 'help' => 'Staff member\'s morale change when they keep a request they signed. Their owner bond also rises (promise kept). Default 8.'],
+        'staffRequestBrokenMoraleDelta' => ['group' => 'staff-requests', 'type' => 'int', 'default' => -12, 'label' => 'BROKEN REQUEST MORALE', 'help' => 'Staff member\'s morale change when they break a request they signed. Their owner bond also falls (promise broken). Default -12.'],
+        'staffRequestMeddleMoraleDelta' => ['group' => 'staff-requests', 'type' => 'int', 'default' => -3, 'label' => 'MEDDLING MORALE (ON SIGNING)', 'help' => 'Morale change when a manager signs a tactics request: he agreed, but nobody likes being told how to play. Default -3.'],
+        'staffRequestTacticsMinFit' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 45, 'label' => 'TACTICS: LOWEST SQUAD FIT HE ACCEPTS', 'help' => 'The manager refuses a formation or style when his read of how the squad fits it (0–100) is below this, after morale and his bond with the owner move it. Higher = harder to persuade. Default 45.'],
+        'staffRequestTacticsPreferencePenalty' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 15, 'label' => 'TACTICS: OWN-PREFERENCE PENALTY', 'help' => 'Taken off his fit score when he holds the "pick the starting XI" or "set tactics" duty and the request moves away from his own preferred formation or style. Default 15.'],
+        'staffRequestTacticsLossStreak' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 3, 'label' => 'TACTICS: LOSSES IN A ROW BEFORE HE REVERTS', 'help' => 'League defeats in a row under the requested formation/style after which the manager goes back to his own way, breaking the request. Default 3.'],
+        'staffRequestNoneReminderWeeks' => ['group' => 'staff-requests', 'type' => 'int', 'default' => 8, 'label' => 'PA REMINDER: WEEKS WITHOUT A REQUEST', 'help' => 'The PA reminds the owner they can make demands of key staff when none of them has owed the owner a request for this many weeks. Repeats no more often than this. 0 = never. Default 8.'],
         // Wages (Courtney, 2026-12-20): a wage ceiling tied to the economy config, and every new
         // contract anchored to the tier market. Read by the app only; absent = these same defaults.
         'wageCeilingEnabled' => ['group' => 'wages', 'type' => 'bool', 'default' => true, 'label' => 'WAGE CEILING ON', 'help' => 'Untick to remove the per-tier wage ceiling. With it on, no contract (signing, renewal, NPC or yours) can pay more than the ceiling. Default on.'],
