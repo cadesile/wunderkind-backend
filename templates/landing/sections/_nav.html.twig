@@ -7,6 +7,8 @@
      from any page; on the home page itself the browser just scrolls.
    - `nav_active` (set by the including page: 'owners', 'home', ...) underlines the current
      page and marks it aria-current.
+   - Transfers (Transfer Exchange, 2026-12-20) only appears once exchange_website_open() says
+     enough sales have completed (Game Config exchangeWebsiteMinSales).
    - Phones (<= 900px): the inline links hide and a MENU button opens a drawer under the
      header with the same links as large tap targets. It is a <details> element, so it opens
      with JavaScript off too; landing.js only closes it after a link is tapped.
@@ -23,12 +25,13 @@
 {% set nav_links = [
     {key: 'home',   label: 'Home',   href: home},
     {key: 'owners', label: 'Owners', href: path('public_owners')},
+]|merge(exchange_website_open() ? [{key: 'transfers', label: 'Transfers', href: path('public_transfers')}] : [])|merge([
     {key: 'map',    label: 'Map',    href: home ~ '#plot-map'},
     {key: 'cups',   label: 'Cups',   href: home ~ '#cups'},
 ]|merge(show_cards ? [{key: 'cards', label: 'Cards', href: home ~ '#cards'}] : [])|merge([
     {key: 'club',   label: 'Club',   href: home ~ '#bonnet'},
     {key: 'faq',    label: 'FAQ',    href: home ~ '#faq'},
-]) %}
+])) %}
 <nav class="site-header">
     <div class="nav-inner">
         <a href="{{ home }}" class="nav-logo"><img src="/images/logo-crest-64.webp" width="64" height="64" alt="Build My Club crest">BUILD MY CLUB</a>

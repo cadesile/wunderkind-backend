@@ -1,0 +1,55 @@
+{% extends 'landing/exchange/_layout.html.twig' %}
+{% import 'landing/exchange/_macros.html.twig' as x %}
+
+{% set og_url = absolute_url(path('public_transfers_history')) %}
+{% set xch_tab = 'history' %}
+
+{% block title %}Transfer history — Transfer Exchange — Build My Club{% endblock %}
+{% block description %}Every player sold between Build My Club owners on the Transfer Exchange: who sold whom, to which club, and for how much.{% endblock %}
+
+{% block exchange %}
+    <form action="{{ path('public_transfers_history') }}" method="get" class="dir-search xch-search" role="search">
+        <label for="xch-q" class="dir-filter-label pixel">SEARCH</label>
+        <div class="dir-search-row">
+            <input id="xch-q" type="search" name="q" value="{{ query }}" placeholder="Player, club or owner" maxlength="60">
+            <select name="position" aria-label="Position">
+                <option value="">All positions</option>
+                {% for p in ['GK', 'DEF', 'MID', 'ATT'] %}<option value="{{ p }}"{{ position == p ? ' selected' }}>{{ p }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline">GO</button>
+        </div>
+    </form>
+
+    <p class="dir-count" aria-live="polite">
+        {% if total == 0 %}No sales match{% if query %} “{{ query }}”{% endif %}.{% else %}{{ total|number_format }} {{ total == 1 ? 'sale' : 'sales' }}{% if query %} matching “{{ query }}”{% endif %}{% endif %}
+        {% if query or position %} · <a href="{{ path('public_transfers_history') }}">Clear</a>{% endif %}
+    </p>
+
+    {% if sales is not empty %}
+        <div class="dir-table-wrap">
+            <table class="dir-table xch-table">
+                <thead><tr><th>Date</th><th>Player</th><th>From</th><th>To</th><th class="num">Fee</th><th class="num">Bids</th></tr></thead>
+                <tbody>
+                    {% for s in sales %}
+                        <tr>
+                            <td>{{ s.endedAt|date('j M Y') }}</td>
+                            <td>{{ x.pos(s.position) }} <a href="{{ exchange_player_url(s.exchangePlayer) }}">{{ s.playerName }}</a> <span class="xch-meta">{{ s.ageAtListing }}</span></td>
+                            <td>{{ s.sellerClubName }}<div class="xch-meta">{{ x.owner(s.seller.id.toRfc4122, s.sellerOwnerName) }}</div></td>
+                            <td>{{ s.winnerClubName|default('—') }}<div class="xch-meta">{{ x.owner(s.winner ? s.winner.id.toRfc4122 : null, s.winnerOwnerName) }}</div></td>
+                            <td class="num vt gold">{{ s.finalFeePence|exchange_money }}{% if s.method == 'buy_now' %}<div class="xch-meta">buy now</div>{% endif %}</td>
+                            <td class="num">{{ s.bidCount }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pages > 1 %}
+            {% set qp = {q: query ?: null, position: position} %}
+            <nav class="dir-pager" aria-label="Pages">
+                {% if page > 1 %}<a class="btn btn-outline" href="{{ path('public_transfers_history', qp|merge({page: page - 1})|filter(v => v is not null)) }}">‹ NEWER</a>{% endif %}
+                <span class="dir-pager-of">Page {{ page }} of {{ pages }}</span>
+                {% if page < pages %}<a class="btn btn-outline" href="{{ path('public_transfers_history', qp|merge({page: page + 1})|filter(v => v is not null)) }}">OLDER ›</a>{% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+{% endblock %}
