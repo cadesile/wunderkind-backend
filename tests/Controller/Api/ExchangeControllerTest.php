@@ -87,7 +87,7 @@ class ExchangeControllerTest extends WebTestCase
     {
         $id = $this->list();
 
-        $this->call('seller', 'POST', "/api/exchange/listings/$id/bids", ['amountPence' => 200_000_00], 403, 'own_listing');
+        $this->call('seller', 'POST', "/api/exchange/listings/$id/bids", ['amountPence' => 200_000_00], 409, 'own_listing');
         $this->call('alice', 'POST', "/api/exchange/listings/$id/bids", ['amountPence' => 99_000_00], 409, 'bid_too_low');
 
         $l = $this->call('alice', 'POST', "/api/exchange/listings/$id/bids", ['amountPence' => 100_000_00, 'idempotencyKey' => 'a1'])['listing'];
@@ -166,7 +166,7 @@ class ExchangeControllerTest extends WebTestCase
 
         $bid = $this->list('p2');
         $this->call('alice', 'POST', "/api/exchange/listings/$bid/bids", ['amountPence' => 100_000_00]);
-        $this->call('alice', 'DELETE', "/api/exchange/listings/$bid", [], 403, 'not_yours');
+        $this->call('alice', 'DELETE', "/api/exchange/listings/$bid", [], 409, 'not_yours');
         $this->call('seller', 'DELETE', "/api/exchange/listings/$bid", [], 409, 'has_bids');
         $l = $this->call('seller', 'DELETE', "/api/exchange/listings/$bid", ['reason' => 'contract_block'])['listing'];
         self::assertSame('withdrawn', $l['status']);
@@ -194,7 +194,7 @@ class ExchangeControllerTest extends WebTestCase
         self::assertSame('LOST', $this->call('alice', 'GET', "/api/exchange/listings/$sold")['listing']['viewer']);
         self::assertSame('unsold', $this->call('seller', 'GET', "/api/exchange/listings/$unsold")['listing']['status']);
 
-        $this->call('alice', 'POST', "/api/exchange/listings/$sold/collect", ['role' => 'buyer'], 403, 'not_yours');
+        $this->call('alice', 'POST', "/api/exchange/listings/$sold/collect", ['role' => 'buyer'], 409, 'not_yours');
         self::assertTrue($this->call('bob', 'POST', "/api/exchange/listings/$sold/collect", ['role' => 'buyer'])['listing']['buyerCollected']);
         self::assertTrue($this->call('seller', 'POST', "/api/exchange/listings/$sold/collect", ['role' => 'seller'])['listing']['sellerCollected']);
 

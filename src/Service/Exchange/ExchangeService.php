@@ -72,7 +72,7 @@ class ExchangeService
         $now ??= new \DateTimeImmutable();
         $t = $this->tuning();
         if (!($t['exchangeEnabled'] ?? true)) {
-            throw new ExchangeException('exchange_closed', 'The Transfer Exchange is closed right now.', 403);
+            throw new ExchangeException('exchange_closed', 'The Transfer Exchange is closed right now.', 409);
         }
 
         $key = $this->key($body['idempotencyKey'] ?? null);
@@ -270,7 +270,7 @@ class ExchangeService
         $listing = $this->inTx(function () use ($listingId, $seller, $reason, $now): ExchangeListing {
             $listing = $this->lockListing($listingId);
             if (!$listing->getSeller()->getId()->equals($seller->getId())) {
-                throw new ExchangeException('not_yours', 'This is not your listing.', 403);
+                throw new ExchangeException('not_yours', 'This is not your listing.', 409);
             }
             if ($listing->getStatus() === ExchangeListingStatus::WITHDRAWN) {
                 return $listing;
@@ -346,12 +346,12 @@ class ExchangeService
         $listing = $this->listings->find($listingId) ?? throw new ExchangeException('not_found', 'That listing no longer exists.', 404);
         if ($role === 'buyer') {
             if ($listing->getStatus() !== ExchangeListingStatus::SOLD || !$listing->getWinner()?->getId()->equals($user->getId())) {
-                throw new ExchangeException('not_yours', 'You did not win this player.', 403);
+                throw new ExchangeException('not_yours', 'You did not win this player.', 409);
             }
             $listing->markBuyerCollected($now);
         } elseif ($role === 'seller') {
             if (!$listing->getSeller()->getId()->equals($user->getId())) {
-                throw new ExchangeException('not_yours', 'This is not your listing.', 403);
+                throw new ExchangeException('not_yours', 'This is not your listing.', 409);
             }
             if ($listing->isLive()) {
                 throw new ExchangeException('auction_live', 'This auction has not ended yet.', 409);
@@ -410,13 +410,13 @@ class ExchangeService
     private function assertCanBuy(ExchangeListing $listing, User $buyer, \DateTimeImmutable $now): void
     {
         if (!($this->tuning()['exchangeEnabled'] ?? true)) {
-            throw new ExchangeException('exchange_closed', 'The Transfer Exchange is closed right now.', 403);
+            throw new ExchangeException('exchange_closed', 'The Transfer Exchange is closed right now.', 409);
         }
         if (!$listing->isLive() || $listing->getEndsAt() <= $now) {
             throw new ExchangeException('auction_ended', 'This auction has ended.', 409, ['listing' => $listing]);
         }
         if ($listing->getSeller()->getId()->equals($buyer->getId())) {
-            throw new ExchangeException('own_listing', 'You cannot bid on your own player.', 403);
+            throw new ExchangeException('own_listing', 'You cannot bid on your own player.', 409);
         }
     }
 

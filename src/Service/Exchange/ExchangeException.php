@@ -6,7 +6,8 @@ namespace App\Service\Exchange;
 
 /**
  * A Transfer Exchange request the rules refuse. `code` is a stable string the app switches on;
- * the message is shown to the owner.
+ * the message is shown to the owner. Never 403: the app signs out on an unrecognised 403, and a
+ * refused bid is not an account problem, so refusals answer 409/422.
  */
 final class ExchangeException extends \RuntimeException
 {
