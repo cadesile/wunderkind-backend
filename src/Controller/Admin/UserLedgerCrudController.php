@@ -34,6 +34,11 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
+use EasyCorp\Bundle\EasyAdminBundle\Dto\BatchActionDto;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGeneratorInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -45,7 +50,10 @@ use Symfony\Component\Routing\Attribute\Route;
  * balanceAfterPence and the next row's balanceBeforePence (for the same user) is a bug, not
  * expected drift.
  *
- * ONE DELIBERATE EXCEPTION, and it does not weaken the above: the "New Adjustment" form below
+ * SECOND EXCEPTION (Courtney, 2026-12-19): the "Delete entries" batch action removes rows,
+ * through UserLedgerService::deleteEntries(), which re-chains every later row for the account.
+ *
+ * FIRST EXCEPTION, and it does not weaken the above: the "New Adjustment" form below
  * lets an operator credit or deduct an account by hand. The row it produces is still written by
  * UserLedgerService::append() — the CRUD stays read-only, NEW/EDIT/DELETE stay disabled, and
  * nothing here constructs or mutates a UserLedger.
@@ -93,6 +101,7 @@ class UserLedgerCrudController extends AbstractCrudController
         private readonly BmcAdminExtension $bmc,
         private readonly BatchSelection $batchSelection,
         private readonly CsvExporter $csvExporter,
+        private readonly LoggerInterface $logger,
     ) {}
 
     public static function getEntityFqcn(): string
@@ -115,13 +124,21 @@ class UserLedgerCrudController extends AbstractCrudController
             ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->add(Crud::PAGE_INDEX, $createAdjustment)
             // STAYS DISABLED. See the class docblock — re-enabling NEW here would write balances
-            // from form input and fork the balance chain.
+            // from form input and fork the balance chain. DELETE too: EasyAdmin's delete would
+            // remove a row without re-chaining the rows after it. Deleting goes through the
+            // "Delete entries" batch action below instead.
             ->disable(Action::NEW, Action::EDIT, Action::DELETE)
             ->update(Crud::PAGE_INDEX, Action::DETAIL, fn (Action $a) => $a
                 ->setLabel('View entry')->setIcon('eye')
                 ->setHtmlAttributes(['title' => 'View entry', 'aria-label' => 'View ledger entry'])
                 ->setCssClass('bmc-iconbtn'))
-            ->addBatchAction(self::exportCsvAction());
+            ->addBatchAction(self::exportCsvAction())
+            // Preview page with per-account balances and a typed confirmation, not a
+            // window.confirm(): data-bmc-preview tells the selection bar to skip its own prompt.
+            ->addBatchAction(Action::new('deleteEntries', 'Delete entries')
+                ->linkToCrudAction('deleteEntries')
+                ->setHtmlAttributes(['data-bmc-preview' => '1'])
+                ->createAsBatchAction());
     }
 
     public function configureCrud(Crud $crud): Crud
@@ -417,6 +434,99 @@ class UserLedgerCrudController extends AbstractCrudController
         ));
 
         return $entry;
+    }
+
+    /**
+     * Batch "Delete entries" (Courtney, 2026-12-19).
+     *
+     * Two POSTs to the same action, like the Users list's "Delete users + clubs". The first,
+     * from the selection bar, renders a preview: each selected row, and per account the balance
+     * now and after. The preview posts the same batch fields back with a typed phrase
+     * ("DELETE 6") and the count the operator saw; only then is anything deleted, and only if
+     * the selection still resolves to exactly that many rows.
+     *
+     * UserLedgerService::deleteEntries() re-chains every later row for each account, so the
+     * account balance drops by exactly the deleted amounts and the chain stays gap-free.
+     */
+    #[AdminRoute(path: '/batch/delete-entries', name: 'batch_delete_entries', options: ['methods' => ['POST']])]
+    public function deleteEntries(BatchActionDto $batch, AdminContext $context): Response
+    {
+        $this->assertBatchToken($batch);
+        $request = $context->getRequest();
+
+        $ids = [];
+        foreach ($this->batchSelection->chunks($batch, $request, $this->matchingQuery($context)) as $chunk) {
+            foreach ($chunk as $entry) {
+                $ids[] = (string) $entry->getId();
+            }
+        }
+        // Re-read in one go: chunks() clears the identity map between chunks, and the service
+        // needs managed rows.
+        $this->em->clear();
+        $selected = [] === $ids ? [] : $this->em->getRepository(UserLedger::class)->findBy(['id' => $ids]);
+
+        $phrase   = 'DELETE ' . \count($selected);
+        $typed    = $request->request->get('confirmPhrase');
+        $expected = $request->request->get('expectedCount');
+        $stale    = null;
+        $wrong    = false;
+
+        if (null !== $typed) {
+            if ((int) $expected !== \count($selected)) {
+                $stale = (int) $expected;
+            } elseif (trim((string) $typed) !== $phrase) {
+                $wrong = true;
+            } elseif ([] !== $selected) {
+                $summary = array_map(static fn (UserLedger $l) => [
+                    'id'     => (string) $l->getId(),
+                    'user'   => $l->getUser()->getEmail(),
+                    'type'   => $l->getType()->value,
+                    'amount' => $l->getAmountPence(),
+                ], $selected);
+
+                $result = $this->ledgerService->deleteEntries($selected);
+                // Rich List publishes the newest row's balance and dividends drawn, cached 10 min.
+                $this->ownerSpotlight->clear();
+
+                $this->logger->notice('Admin user ledger delete', [
+                    'admin'   => $this->getUser()?->getUserIdentifier(),
+                    'entries' => $summary,
+                ]);
+
+                return $this->backToReferrer($context, 'success', \sprintf(
+                    'Deleted %d ledger %s across %d %s. Later entries re-chained.',
+                    $result['entries'], 1 === $result['entries'] ? 'entry' : 'entries',
+                    $result['users'], 1 === $result['users'] ? 'account' : 'accounts',
+                ));
+            }
+        }
+
+        $referrer = (string) $request->request->get('referrer', '');
+
+        return $this->render('admin/user_ledger/batch_delete.html.twig', [
+            'bmcGroup'    => 'Accounts',
+            'bmcDomain'   => 'club',
+            'selected'    => $selected,
+            'plan'        => $this->ledgerService->previewDeletion($selected),
+            'phrase'      => $phrase,
+            'stale'       => $stale,
+            'wrongPhrase' => $wrong,
+            'listLimit'   => 200,
+            'actionUrl'   => $request->getRequestUri(),
+            'backUrl'     => '' !== $referrer ? $referrer : $this->container
+                ->get(AdminUrlGeneratorInterface::class)
+                ->setAction(Action::INDEX)->generateUrl(),
+            // Re-posted verbatim so the confirm step resolves the same selection the same way.
+            'batchFields' => [
+                'batchActionName'      => $batch->getName(),
+                'entityFqcn'           => $batch->getEntityFqcn(),
+                'batchActionCsrfToken' => $batch->getCsrfToken(),
+                'batchActionUrl'       => (string) $request->request->get('batchActionUrl', ''),
+                'allMatching'          => $this->batchSelection->isAllMatching($request) ? '1' : '0',
+                'referrer'             => $referrer,
+            ],
+            'entityIds'   => $batch->getEntityIds(),
+        ]);
     }
 
     /** An id that is not a well-formed uuid throws out of the DBAL type, so this catches. */
