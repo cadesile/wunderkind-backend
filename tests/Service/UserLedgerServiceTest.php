@@ -444,6 +444,62 @@ class UserLedgerServiceTest extends KernelTestCase
         );
     }
 
+    /**
+     * Admin delete (Courtney, 2026-12-19): removing middle rows re-chains every later row, so
+     * the account balance drops by exactly the deleted amounts and the chain has no gaps.
+     */
+    public function testDeletingEntriesRechainsTheLaterRows(): void
+    {
+        [$user, $club] = $this->persistUserAndClub();
+        $service       = self::getContainer()->get(UserLedgerService::class);
+
+        $grant  = $service->append($user, null, UserLedgerEntryType::STARTING_GRANT, 100_000, 'grant', 'welcome');
+        $draw1  = $service->append($user, $club, UserLedgerEntryType::CUSTOM_INCOME, 50_000, 'test', 'd1');
+        $charge = $service->append($user, $club, UserLedgerEntryType::LAND_PURCHASE, -30_000, 'plot_claim', 'c1');
+        $draw2  = $service->append($user, $club, UserLedgerEntryType::CUSTOM_INCOME, 20_000, 'test', 'd2');
+        $last   = $service->append($user, $club, UserLedgerEntryType::SELL_BACK_CREDIT, 5_000, 'plot_sell_back', 'c1');
+        foreach ([$grant, $draw1, $charge, $draw2, $last] as $entry) {
+            $this->cleanup[] = $entry;
+        }
+        self::assertSame(145_000, $this->userLedgerRepository->getCurrentBalance($user));
+
+        $plan = $service->previewDeletion([$draw2, $draw1]);
+        self::assertSame(145_000, $plan[(string) $user->getId()]['balanceNow']);
+        self::assertSame(75_000, $plan[(string) $user->getId()]['balanceAfter']);
+        self::assertSame(70_000, $plan[(string) $user->getId()]['deletedPence']);
+
+        $result = $service->deleteEntries([$draw2, $draw1]);
+        self::assertSame(['entries' => 2, 'users' => 1], $result);
+
+        $this->em->clear();
+        $chain = $this->userLedgerRepository->findChainForUser($this->em->find(User::class, $user->getId()));
+        self::assertCount(3, $chain);
+        self::assertSame([0, 100_000, 70_000], array_map(fn (UserLedger $l) => $l->getBalanceBeforePence(), $chain));
+        self::assertSame([100_000, 70_000, 75_000], array_map(fn (UserLedger $l) => $l->getBalanceAfterPence(), $chain));
+        self::assertSame(75_000, $this->userLedgerRepository->getCurrentBalance($user));
+
+        // Appending afterwards chains from the corrected balance.
+        $next = $service->append($this->em->find(User::class, $user->getId()), null, UserLedgerEntryType::CUSTOM_INCOME, 1_000, 'test', 'd3');
+        $this->cleanup[] = $next;
+        self::assertSame(75_000, $next->getBalanceBeforePence());
+    }
+
+    /** Deleting the newest row needs no re-chain: the balance falls back to the row before. */
+    public function testDeletingTheNewestEntryRestoresThePreviousBalance(): void
+    {
+        [$user] = $this->persistUserAndClub();
+        $service = self::getContainer()->get(UserLedgerService::class);
+
+        $grant = $service->append($user, null, UserLedgerEntryType::STARTING_GRANT, 100_000, 'grant', 'welcome');
+        $extra = $service->append($user, null, UserLedgerEntryType::CUSTOM_INCOME, 9_000, 'test', 'x');
+        $this->cleanup[] = $grant;
+        $this->cleanup[] = $extra;
+
+        $service->deleteEntries([$extra]);
+
+        self::assertSame(100_000, $this->userLedgerRepository->getCurrentBalance($user));
+    }
+
     /** @return int the club's career-earnings figure as the public leaderboard computes it */
     private function dividendsFor(Club $club): int
     {
