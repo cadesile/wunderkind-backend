@@ -228,4 +228,50 @@ class LiveTelemetryDossierTest extends TestCase
 
         $this->assertSame('Real Player', LiveTelemetryService::findBestRatedPlayer($row)['playerName']);
     }
+
+    /** @return array<string, mixed> */
+    private function resultRow(string $fixtureId, bool $isHome, int $week, string $opponent, int $for = 1, int $against = 0): array
+    {
+        return ['fixtureId' => $fixtureId, 'isHome' => $isHome, 'season' => 1, 'opponent' => $opponent, 'scoreFor' => $for, 'scoreAgainst' => $against, 'week' => $week];
+    }
+
+    public function testLegacyRoundKeepsOnlyTheClubsOwnHomeMatch(): void
+    {
+        // Pre-PR-171 sync: the whole round stored against the club.
+        $rows = [
+            $this->resultRow('f1', false, 19, 'Basildon City'),
+            $this->resultRow('f2', true, 19, 'Doncaster Vale', 2, 2),
+            $this->resultRow('f3', false, 19, 'Redditch Town'),
+        ];
+
+        $fixtures = LiveTelemetryService::selectOwnClubFixtures($rows, [], 5);
+
+        $this->assertSame(['Doncaster Vale'], array_column($fixtures, 'opponent'));
+        $this->assertSame('D', $fixtures[0]['result']);
+    }
+
+    public function testLegacyAwayMatchIsKeptWhenThePayloadArchiveListsIt(): void
+    {
+        $rows = [
+            $this->resultRow('f1', false, 19, 'Basildon City'),
+            $this->resultRow('f2', false, 19, 'Doncaster Vale', 0, 1),
+        ];
+
+        $fixtures = LiveTelemetryService::selectOwnClubFixtures($rows, ['f2' => true], 5);
+
+        $this->assertSame(['Doncaster Vale'], array_column($fixtures, 'opponent'));
+        $this->assertSame('L', $fixtures[0]['result']);
+    }
+
+    public function testASingleRowPerRoundIsTheClubsOwnAndTheLimitHolds(): void
+    {
+        $rows = [];
+        for ($week = 30; $week > 22; $week--) {
+            $rows[] = $this->resultRow('f' . $week, false, $week, 'Opp ' . $week);
+        }
+
+        $fixtures = LiveTelemetryService::selectOwnClubFixtures($rows, [], 5);
+
+        $this->assertSame([30, 29, 28, 27, 26], array_column($fixtures, 'week'));
+    }
 }
