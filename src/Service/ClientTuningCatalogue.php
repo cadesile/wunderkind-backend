@@ -43,9 +43,18 @@ final class ClientTuningCatalogue
         'pa-memos'            => 'Personal Assistant Memos',
         'new-players'         => 'New Players',
         'exchange'            => 'Transfer Exchange',
+        'wages'               => 'Wages',
     ];
 
     public const KEYS = [
+        // Wages (Courtney, 2026-12-20): a wage ceiling tied to the economy config, and every new
+        // contract anchored to the tier market. Read by the app only; absent = these same defaults.
+        'wageCeilingEnabled' => ['group' => 'wages', 'type' => 'bool', 'default' => true, 'label' => 'WAGE CEILING ON', 'help' => 'Untick to remove the per-tier wage ceiling. With it on, no contract (signing, renewal, NPC or yours) can pay more than the ceiling. Default on.'],
+        'wageCeilingHeadroomPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 25, 'label' => 'WAGE CEILING HEADROOM %', 'help' => 'Ceiling per tier = the market wage of a player at the top of that tier\'s ability band (country ability ranges), plus this %. Built from the economy rows, so it moves with turnover, wage share and country factor. Default 25.'],
+        'wagePremiumFloorPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 0, 'label' => 'WAGE PREMIUM FLOOR %', 'help' => 'The % above market every wage ask starts at. 0 = a club at parity pays the tier market. Was 25 before 2026-12-20. Default 0.'],
+        'wagePremiumCeilingPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 25, 'label' => 'WAGE PREMIUM CEILING %', 'help' => 'The most above market a rich club\'s in-form player may ask. Was 50 before 2026-12-20. Default 25.'],
+        'wageRichnessFullRatio' => ['group' => 'wages', 'type' => 'float', 'default' => 2, 'label' => 'RICHNESS FULL RATIO', 'help' => 'Club wage scale (from its income wage share, investor money left out) divided by the tier\'s, at which a club counts as fully rich and its players reach the premium ceiling. Above 1. Default 2.'],
+        'npcRenewalRepriceEnabled' => ['group' => 'wages', 'type' => 'bool', 'default' => true, 'label' => 'NPC RENEWALS RE-PRICE', 'help' => 'NPC renewals and youth promotions are priced at the club\'s tier market (as yours are). Untick to keep the old wage on renewal. Default on.'],
         // Transfer Exchange (Courtney, 2026-12-20): owner-to-owner player auctions. The server reads
         // these too (ExchangeService) — the app and the auctioneer always agree on the rules.
         'exchangeEnabled' => ['group' => 'exchange', 'type' => 'bool', 'default' => true, 'label' => 'EXCHANGE OPEN', 'help' => 'Untick to close the Transfer Exchange: no new listings, bids or buy nows. Live auctions still end and collect.'],
