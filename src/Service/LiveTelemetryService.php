@@ -103,6 +103,7 @@ class LiveTelemetryService
 
     /** How many of a club's latest results the boardroom overlay's dossier carries. */
     private const DOSSIER_FIXTURES_LIMIT = 5;
+    private const DOSSIER_FIXTURES_OVERFETCH = 12;
 
     /** Each sync represents ~4 weeks of on-device ticks — used only for the footer's "weeks played" figure. */
     private const WEEKS_PER_SYNC = 4;
@@ -388,23 +389,49 @@ class LiveTelemetryService
             return $events;
         }
 
-        $resultsByClub = $this->matchResultRepository->findRecentByClubIds($clubIds, self::DOSSIER_FIXTURES_LIMIT);
+        // Over-fetched: before app PR 171 each sync sent the whole division's results
+        // as the club's own, so most stored rows are other clubs' matches and are
+        // filtered out below. A round is at most ~12 matches.
+        $resultsByClub = $this->matchResultRepository->findRecentByClubIds(
+            $clubIds,
+            self::DOSSIER_FIXTURES_LIMIT * self::DOSSIER_FIXTURES_OVERFETCH,
+        );
+
+        // Fixture ids the club's own payload archive (fixtures[], always own-club
+        // only) confirms it played.
+        $ownFixtureIdsByClub = [];
+        foreach ($syncRows as $row) {
+            $clubId = $row['clubId'] ?? null;
+            if ($clubId === null) {
+                continue;
+            }
+            foreach ($row['payload']['fixtures'] ?? [] as $fixture) {
+                $fixtureId = is_array($fixture) ? ($fixture['fixtureId'] ?? null) : null;
+                if (is_string($fixtureId) && $fixtureId !== '') {
+                    $ownFixtureIdsByClub[$clubId][$fixtureId] = true;
+                }
+            }
+        }
 
         $fixturesByClubId = [];
         foreach ($resultsByClub as $clubId => $results) {
-            $fixturesByClubId[$clubId] = array_map(static function (MatchResult $m): array {
+            $rows = array_map(static function (MatchResult $m): array {
                 return [
+                    'fixtureId'    => $m->getFixtureId(),
+                    'isHome'       => $m->getIsHome(),
+                    'season'       => $m->getSeason(),
                     'opponent'     => $m->getOpponentClubName() ?? 'Unknown',
                     'scoreFor'     => $m->getGoalsFor(),
                     'scoreAgainst' => $m->getGoalsAgainst(),
                     'week'         => $m->getWeek(),
-                    'result'       => match (true) {
-                        $m->getGoalsFor() > $m->getGoalsAgainst() => 'W',
-                        $m->getGoalsFor() < $m->getGoalsAgainst() => 'L',
-                        default => 'D',
-                    },
                 ];
             }, $results);
+
+            $fixturesByClubId[$clubId] = self::selectOwnClubFixtures(
+                $rows,
+                $ownFixtureIdsByClub[$clubId] ?? [],
+                self::DOSSIER_FIXTURES_LIMIT,
+            );
         }
 
         // Narrowed to the clubs on the feed so an inactive club's payload is never
@@ -1454,6 +1481,59 @@ class LiveTelemetryService
         }
 
         return $selected;
+    }
+
+    /**
+     * Keeps only matches the club really played, newest first, for the dossier.
+     *
+     * Before app PR 171 a sync sent every result in the division as the club's own,
+     * with isHome false and the home side as "opponent". The club plays one league
+     * match per round, so a row is the club's own when:
+     *  - isHome is true (only ever true for the club's own home matches), or
+     *  - the club's own payload fixtures[] archive lists its fixtureId, or
+     *  - it is the only row stored for that season and week (all data synced after
+     *    the fix).
+     * Legacy away matches that are in no recent payload can't be told apart from the
+     * rest of their round, so they are left out rather than shown wrong.
+     *
+     * @param array<int, array{fixtureId: ?string, isHome: ?bool, season: int, opponent: string, scoreFor: int, scoreAgainst: int, week: int}> $rows newest first
+     * @param array<string, true> $ownFixtureIds
+     * @return array<int, array{opponent: string, scoreFor: int, scoreAgainst: int, week: int, result: string}>
+     */
+    public static function selectOwnClubFixtures(array $rows, array $ownFixtureIds, int $limit): array
+    {
+        $rowsPerRound = [];
+        foreach ($rows as $row) {
+            $key = $row['season'] . ':' . $row['week'];
+            $rowsPerRound[$key] = ($rowsPerRound[$key] ?? 0) + 1;
+        }
+
+        $fixtures = [];
+        foreach ($rows as $row) {
+            $isOwn = $row['isHome'] === true
+                || ($row['fixtureId'] !== null && isset($ownFixtureIds[$row['fixtureId']]))
+                || $rowsPerRound[$row['season'] . ':' . $row['week']] === 1;
+            if (!$isOwn) {
+                continue;
+            }
+
+            $fixtures[] = [
+                'opponent'     => $row['opponent'],
+                'scoreFor'     => $row['scoreFor'],
+                'scoreAgainst' => $row['scoreAgainst'],
+                'week'         => $row['week'],
+                'result'       => match (true) {
+                    $row['scoreFor'] > $row['scoreAgainst'] => 'W',
+                    $row['scoreFor'] < $row['scoreAgainst'] => 'L',
+                    default => 'D',
+                },
+            ];
+            if (count($fixtures) >= $limit) {
+                break;
+            }
+        }
+
+        return $fixtures;
     }
 
     /**
