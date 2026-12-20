@@ -3,7 +3,7 @@
 // Regenerate:  bash scripts/build-trophy-compositor.sh
 //
 // Source:      assets/Components/trophy16/trophy16.ts
-// Source sha:  5535cd5ebd4f3eb3
+// Source sha:  2289f7cc9f3e8503
 //
 // No build timestamp on purpose: the output is then byte-identical when
 // the source has not changed, so a rebuild produces an empty diff and
@@ -40,16 +40,18 @@
 
   // trophy16.ts (from the shared assets, see header)
   var W = 32;
-  var H = 44;
+  var H = 42;
   var CX = 16;
-  var BASE = 41;
+  var BASE = 39;
+  var TROPHY_CONTENT_ROWS = BASE + 1;
   var TROPHY_WIDTH = W + 2;
   var TROPHY_HEIGHT = H + 2;
   var OUTLINE = "#1d1612";
   var TROPHY_BG = "#2a8a86";
   var METALS = {
     gold: ["#fff6b8", "#ffdc4f", "#f6b62e", "#e08f1e", "#b8641a", "#7a3d12"],
-    silver: ["#ffffff", "#e6eaee", "#c5ccd3", "#9aa3ad", "#6f7782", "#4a5058"]
+    silver: ["#ffffff", "#e6eaee", "#c5ccd3", "#9aa3ad", "#6f7782", "#4a5058"],
+    bronze: ["#ffe0c0", "#f0b07a", "#d08850", "#a86430", "#7a4420", "#4e2a12"]
   };
   var WOOD = ["#9a5f3a", "#7a4329", "#5e321f", "#472516", "#331a10"];
   var GOLD_PARTS = /* @__PURE__ */ new Set(["rim", "band", "frim", "knot", "handle", "finial", "emblem", "plaque", "ball"]);
@@ -65,12 +67,32 @@
     { id: "winged", label: "Winged" },
     { id: "league", label: "League cup" },
     { id: "ball", label: "Ball" },
-    { id: "bowl", label: "Bowl" }
+    { id: "bowl", label: "Bowl" },
+    // Award shapes (append only: the legacy fold spreads trophy-1..8 over the first entries).
+    { id: "golden_boot", label: "Award: Boot" },
+    { id: "playmaker", label: "Award: Football" },
+    { id: "iron_man", label: "Award: Shield" },
+    { id: "prestige_crown", label: "Award: Crown" },
+    { id: "hall_of_fame", label: "Award: Star" },
+    { id: "the_architect", label: "Award: Column" },
+    { id: "twelfth_man", label: "Award: Scarf and 12" },
+    { id: "club_goals", label: "Award: Goal" },
+    { id: "club_assists", label: "Award: Medal" },
+    { id: "record_breaker", label: "Award: Lightning bolt" },
+    { id: "big_spender", label: "Award: Money bag" },
+    { id: "career_earnings", label: "Award: Coin stacks" },
+    { id: "cup_star", label: "Star cup" },
+    { id: "cup_laurel", label: "Laurel cup" },
+    { id: "cup_grand", label: "Grand lidded cup" },
+    { id: "cup_salver", label: "Salver" },
+    { id: "cup_ribbon", label: "Ribboned cup" },
+    { id: "cup_globe", label: "Globe" }
   ];
   var TROPHY_FINISHES = [
     { id: "gold", label: "Gold" },
     { id: "twotone", label: "Gold & silver" },
-    { id: "silver", label: "Silver" }
+    { id: "silver", label: "Silver" },
+    { id: "bronze", label: "Bronze" }
   ];
   var DEFAULT_TROPHY_CONFIG = {
     style: "classic",
@@ -79,6 +101,653 @@
     ribbonPrimary: "#c8202f",
     ribbonSecondary: "#f4f3ee"
   };
+  var AWARD_MAP_ROWS = 33;
+  var AWARD_FLAT = {
+    D: "#2b3036",
+    W: "#f4f3ee",
+    R: "#c8202f",
+    B: "#1f4fb8",
+    G: "#2f9a4a",
+    g: "#1f7a3a",
+    P: "#5b2c83",
+    C: "#7fb8e6",
+    S: "#c5ccd3"
+  };
+  var AWARD_MAPS = {
+    golden_boot: [
+      "................................",
+      "................................",
+      ".......NNNNNNNNNN...............",
+      ".......NNNNNNNNNN...............",
+      "........MMMMMMMM................",
+      "........MMMMMMMM................",
+      "........MMWWWWWM................",
+      "........MMMMMMMM................",
+      "........MMMMMMMM................",
+      "........MMWWWWWM................",
+      "........MMMMMMMM................",
+      "........MMMMMMMM................",
+      "........MMWWWWWM................",
+      "........MMMMMMMM................",
+      "........MMMMMMMM................",
+      "........MMMMMMMMM...............",
+      "........MMMMMMMMMMM.............",
+      ".......MMMMMMMMMMMMMM...........",
+      ".......MMMMMMMMMMMMMMMM.........",
+      ".......MMMMMMMMMMMMEEMMMM.......",
+      ".......MMMMMMMMMMEEMMMMMMM......",
+      "......MMMMMMMMMEEMMMMMMMMMM.....",
+      "......MMMMMMMEEMMMMMMMMMMMMM....",
+      "......MMMMMEEMMMMMMMMMMMMMMM....",
+      "......MMMMMMMMMMMMMMMMMMMMMMM...",
+      "......MMMMMMMMMMMMMMMMMMMMMMM...",
+      ".....DDDDDDDDDDDDDDDDDDDDDDDD...",
+      "......DDDDDDDDDDDDDDDDDDDDDD....",
+      "........DD..DD.....DD...DD......",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    playmaker: [
+      "................................",
+      ".............MEEEEM.............",
+      "...........MMMEEEEMMM...........",
+      ".........MMMMMMMMMMMMMM.........",
+      "........MMMMMMMEEMMMMMMM........",
+      "........MMMMMMMEEMMMMMMM........",
+      ".......MMMMMMMMEEMMMMMMMM.......",
+      ".......MMMMMMMEEEEMMMMMMM.......",
+      "......EMMMMMMEEEEEEMMMMMME......",
+      "......EEMMEEEEEEEEEEEEMMEE......",
+      "......EEMMMMMEEEEEEMMMMMEE......",
+      "......EMMMMMMMEEEEMMMMMMME......",
+      "......MMMMMMEMMMMMMEMMMMMM......",
+      "......MMMMMEMMMMMMMMEMMMMM......",
+      ".......MMMMEMMMMMMMMEMMMM.......",
+      ".......MMMEMMMMMMMMMMEMMM.......",
+      "........MEEMMMMMMMMMMEEM........",
+      "........MEEEMMMMMMMMEEEM........",
+      ".........MEMMMMMMMMMMEM.........",
+      "...........MMMMMMMMMM...........",
+      ".............MMMMMM.............",
+      "................................",
+      ".............NNNNNN.............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    iron_man: [
+      "................................",
+      "................................",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....RRRRRRRRRRRRRRRRRRRRRR.....",
+      ".....RRRRRRRRRRRRRRRRRRRRRR.....",
+      ".....RRRRRRRRRRRRRRRRRRRRRR.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      ".....MMMMMMMMMRRRRMMMMMMMMM.....",
+      "......MMMMMMMMRRRRMMMMMMMM......",
+      ".......MMMMMMMRRRRMMMMMMM.......",
+      ".......MMMMMMMRRRRMMMMMMM.......",
+      "........MMMMMMRRRRMMMMMM........",
+      ".........MMMMMRRRRMMMMM.........",
+      "..........MMMMRRRRMMMM..........",
+      "...........MMMRRRRMMM...........",
+      "...........MMMRRRRMMM...........",
+      "............MMRRRRMM............",
+      ".............MRRRRM.............",
+      "..............RRRR..............",
+      "..............RRRR..............",
+      "..............RRRR..............",
+      "...............MM...............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    prestige_crown: [
+      "................................",
+      "...............LL...............",
+      "...............LL...............",
+      "...............MM...............",
+      ".....LL........MM........LL.....",
+      ".....LL.......MMMM.......LL.....",
+      ".....M.......MMMMMM.......M.....",
+      ".....MM.....MMMMMMMM.....MM.....",
+      ".....MM.....MMMMMMMM.....MM.....",
+      ".....MMM...MMMMMMMMMM...MMM.....",
+      ".....MMMM.MMMMMMMMMMMM.MMMM.....",
+      ".....MMMMMMMMMMMMMMMMMMMMMM.....",
+      ".....MMMMMMMMMMRRMMMMMMMMMM.....",
+      ".....MMMMMMMMMMRRMMMMMMMMMM.....",
+      ".....MMMMCCMMMMRRMMMMCCMMMM.....",
+      ".....MMMMCCMMMMMMMMMMCCMMMM.....",
+      ".....MMMMMMMMMMMMMMMMMMMMMM.....",
+      ".....MMMMMMMMMMMMMMMMMMMMMM.....",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      ".....NNNRRNNRRNBBNRRNNRRNNN.....",
+      ".....NNNRRNNRRNBBNRRNNRRNNN.....",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      "..........PPPPPPPPPPPP..........",
+      "......PPPPPPPPPPPPPPPPPPPP......",
+      "...PPPPPPPPPPPPPPPPPPPPPPPPPP...",
+      "..PPPPPPPPPPPPPPPPPPPPPPPPPPPP..",
+      "..PPPPPPPPPPPPPPPPPPPPPPPPPPPP..",
+      "..LLPPPPPPPPPPPPPPPPPPPPPPPPLL..",
+      "..LLPPPPPPPPPPPPPPPPPPPPPPPPLL..",
+      "..LLPPPPPPPPPPPPPPPPPPPPPPPPLL..",
+      "......PPPPPPPPPPPPPPPPPPPP......",
+      "..........PPPPPPPPPPPP..........",
+      "................................"
+    ],
+    hall_of_fame: [
+      "................................",
+      "................................",
+      "...............MM...............",
+      "...............MM...............",
+      "...............MM...............",
+      "..............MMMM..............",
+      "..............MMMM..............",
+      ".............MMMMMM.............",
+      ".....MMMMMMMMMMMMMMMMMMMMMM.....",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      "........MMMMMMCCCCMMMMMM........",
+      ".........MMMMMCCCCMMMMM.........",
+      "..........MMMMCCCCMMMM..........",
+      "...........MMMMMMMMMM...........",
+      "...........MMMMMMMMMM...........",
+      "...........MMMMMMMMMM...........",
+      "...........MMMMMMMMMM...........",
+      "..........MMMMM..MMMMM..........",
+      "..........MMM......MMM..........",
+      "..........MM........MM..........",
+      ".........M............M.........",
+      "..............NNNN..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    the_architect: [
+      "................................",
+      "...............MM...............",
+      ".............MMMMMM.............",
+      "...........MMMMMMMMMM...........",
+      "........MMMMMMMMMMMMMMMM........",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      "....MMMMMMMMMMMMMMMMMMMMMMMM....",
+      "....NNNNNNNNNNNNNNNNNNNNNNNN....",
+      "....NNNNNNNNNNNNNNNNNNNNNNNN....",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      "......NNNNNNNNNNNNNNNNNNNN......",
+      ".......MMMM...MMMM...MMMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMEM...MEEM...MEMM.......",
+      ".......MMMM...MMMM...MMMM.......",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      "....OOOOOOOOOOOOOOOOOOOOOOOO....",
+      "....OOOOOOOOOOOOOOOOOOOOOOOO....",
+      "...OOOOOOOOOOOOOOOOOOOOOOOOOO...",
+      "...OOOOOOOOOOOOOOOOOOOOOOOOOO..."
+    ],
+    twelfth_man: [
+      "................................",
+      "................................",
+      "................................",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".RRWWWRRRWWWRRRWWWRRRWWWRRRWWWR.",
+      ".W.W.W....................W.W.W.",
+      ".W.W.W....................W.W.W.",
+      ".W.W.W....................W.W.W.",
+      "................................",
+      "..........MMM.....NNNNNN........",
+      ".........MMMM....NNNNNNNN.......",
+      "........MMMMM...NNNN..NNNN......",
+      "..........MMM...NNN....NNN......",
+      "..........MMM..........NNN......",
+      "..........MMM.........NNNN......",
+      "..........MMM........NNNN.......",
+      "..........MMM.......NNNN........",
+      "..........MMM......NNNN.........",
+      "..........MMM.....NNNN..........",
+      "..........MMM....NNNN...........",
+      "..........MMM...NNNN............",
+      ".......MMMMMMM..NNNNNNNNNN......",
+      ".......MMMMMMM..NNNNNNNNNN......",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO...........",
+      "..........OOOOOOOOOOOO.........."
+    ],
+    club_goals: [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "..MMMMMMMMMMMMMMMMMMMMMMMMMMMM..",
+      "..MMMMMMMMMMMMMMMMMMMMMMMMMMMM..",
+      "..MMMMMMMMMMMMMMMMMMMMMMMMMMMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMMSSSSSSSSSSSSSSSSSSSSSSMMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMMSSSSSSSSSSSSSSSSSSSSSSMMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMMSSSSSSSSSSSSSSSSSSSSSSMMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMM.S..S..S..S..S..S..S..MMM..",
+      "..MMMSSSSSSSSSSWWSSSSSSSSSSMMM..",
+      "..MMM.S..S..SWWWWWW..S..S..MMM..",
+      "..MMM.S..S..WDWWWWDW.S..S..MMM..",
+      "..MMMSSSSSSSWWWDDWWWSSSSSSSMMM..",
+      "..MMM.S..S..WWWDDWWW.S..S..MMM..",
+      "..MMM.S..S..WWWDDWWW.S..S..MMM..",
+      "..MMMSSSSSSSWWWWWWWWSSSSSSSMMM..",
+      "..MMM.S..S..SDWWWWD..S..S..MMM..",
+      "..MMM.S..S..S..WW.S..S..S..MMM..",
+      "..NNNNNNNNNNNNNNNNNNNNNNNNNNNN..",
+      "..NNNNNNNNNNNNNNNNNNNNNNNNNNNN..",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO...........",
+      "..........OOOOOOOOOOOO.........."
+    ],
+    club_assists: [
+      "....RRRRRR............BBBBBB....",
+      ".....RRRRRR..........BBBBBB.....",
+      "......RRRRR..........BBBBB......",
+      ".......RRRRR........BBBBB.......",
+      ".......RRRRRR......BBBBBB.......",
+      "........RRRRR......BBBBB........",
+      ".........RRRRR....BBBBB.........",
+      "..........RRRR....BBBB..........",
+      "...........RRRR..BBBB...........",
+      "...........RRRRRBBBBB...........",
+      "............RRRRBBBB............",
+      ".............RNNNNB.............",
+      ".............MMMMMM.............",
+      "...........MMMMMMMMMM...........",
+      "..........MMMMNNNNMMMM..........",
+      ".........MMMNNNNNNNNMMM.........",
+      ".........MMNNNNNNNNNNMM.........",
+      "........MMMNNNNEENNNNMMM........",
+      "........MMNNNNNEENNNNNMM........",
+      "........MMNNEEEEEEEENNMM........",
+      "........MMNNNEEEEEENNNMM........",
+      "........MMNNNNEEEENNNNMM........",
+      "........MMMNNNEEEENNNMMM........",
+      ".........MMNNENNNNENNMM.........",
+      ".........MMMNNNNNNNNMMM.........",
+      "..........MMMMNNNNMMMM..........",
+      "...........MMMMMMMMMM...........",
+      ".............MMMMMM.............",
+      "...............OO...............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    record_breaker: [
+      "................................",
+      "....................MMM.........",
+      "...................MMM..........",
+      "..................MMMM..........",
+      "..................MMM...........",
+      ".................MMMM...........",
+      "................MMMM............",
+      "...............MMMMM............",
+      "...............MMMMM............",
+      "..............MMMMM.............",
+      ".............MMMMMM.............",
+      ".............MMMMM..............",
+      "............MMMMMMMMMMMMM.......",
+      "...........MMMMMMMMMMMMM........",
+      "..........MMMMMMMMMMMMM.........",
+      "..........MMMMMMMMMMMM..........",
+      ".........MMMMMMMMMMMMM..........",
+      "........MMMMMMMMMMMMM...........",
+      "...............MMMMM............",
+      "...............MMMM.............",
+      "..............MMMMM.............",
+      "..............MMMM..............",
+      "..............MMM...............",
+      ".............MMMM...............",
+      ".............MMM................",
+      ".............MM.................",
+      "............MM..................",
+      "............MM..................",
+      "............M...................",
+      "...........M....................",
+      "................................",
+      ".........OOOOOOOOOOOOOO.........",
+      ".........OOOOOOOOOOOOOO........."
+    ],
+    big_spender: [
+      "................................",
+      "................................",
+      "...............M................",
+      ".........M....MMM.....M.........",
+      ".........MMM.MMMMM..MM..........",
+      "..........MMMMMMMMMMMM..........",
+      "..........MMMMMMMMMMMM..........",
+      "..........MMMMMMMMMMM...........",
+      "...........MMMMMMMMMM...........",
+      "............MMMMMMMM............",
+      "............MMMMMMMM............",
+      "..........RRRRRRRRRRRR..........",
+      "..........RRRRRRRRRRRR..........",
+      "...........MMMMMMMMMM...........",
+      ".........MMMMMMMMMMMMMM.........",
+      "........MMMMMMMMMMMMMMMM........",
+      ".......MMMMMMMMMMMMMMMMMM.......",
+      "......MMMMMMMMEEEEMMMMMMMM......",
+      "......MMMMMMMEEMMEEMMMMMMM......",
+      "......MMMMMMMEEMMMMMMMMMMM......",
+      ".....MMMMMMMMEEMMMMMMMMMMMM.....",
+      ".....MMMMMMMMEEEEEMMMMMMMMM.....",
+      ".....MMMMMMMMEEMMMMMMMMMMMM.....",
+      ".....MMMMMMMMEEMMMMMMMMMMMM.....",
+      ".....MMMMMMMMEEEEEEMMMMMMMM.....",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      ".......MMMMMMMMMMMMMMMMMM.......",
+      "........MMMMMMMMMMMMMMMM........",
+      ".........MMMMMMMMMMMMMM.........",
+      "...........MMMMMMMMMM...........",
+      "................................"
+    ],
+    career_earnings: [
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      "................................",
+      ".............LLLLLL.............",
+      ".............NNNNNN.............",
+      ".............NNNNNN.............",
+      ".............EEEEEE.............",
+      ".............NNNNNN.............",
+      ".............NNNNNN.............",
+      ".............EEEEEE.............",
+      ".............NNNNNN.............",
+      "....LLLLLLL..NNNNNN..LLLLLLL....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....EEEEEEE..EEEEEE..EEEEEEE....",
+      "....MMMMMMM..NNNNNN..MMMMMMM....",
+      "....MMMMMMM..NNNNNN..MMMMMMM...."
+    ],
+    cup_star: [
+      "................................",
+      "................................",
+      ".....NNNNNNNNNNNNNNNNNNNNNN.....",
+      "......MMMMMMMMMMMMMMMMMMMM......",
+      "...NNNMMMMMMMMMMMMMMMMMMMMNNN...",
+      "..NNNNMMMMMMMMMMMMMMMMMMMMNNNN..",
+      "..NN..MMMMMMMMMEEMMMMMMMMM..NN..",
+      "..NN...MMMMMMMMEEMMMMMMMM...NN..",
+      "..NN...MMMMMEEELLEEEMMMMM...NN..",
+      "..NN...MMMMMMELLLLEMMMMMM...NN..",
+      "..NN....MMMMMMELLEMMMMMM....NN..",
+      "..NNN...MMMMMELEELEMMMMM...NNN..",
+      "...NNN...MMMMEEMMEEMMMM...NNN...",
+      "....NNN...MMMMMMMMMMMM...NNN....",
+      ".....NNN..MMMMMMMMMMMM..NNN.....",
+      "......NNN..MMMMMMMMMM..NNN......",
+      ".......NN...MMMMMMMM...NN.......",
+      ".............MMMMMM.............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    cup_laurel: [
+      "................................",
+      "..........ggg......ggg..........",
+      "..........ggg......ggg..........",
+      ".......GGG.g........g.GGG.......",
+      ".......GNNNNNNNNNNNNNNNNG.......",
+      ".....g..MMMMMMMMMMMMMMMM..g.....",
+      "....ggggMMMMMMMMMMMMMMMMgggg....",
+      "....ggg.MMMMMMMMMMMMMMMM.ggg....",
+      "........MMMMMMMMMMMMMMMM........",
+      "..GGGG...MMMMMMMMMMMMMM...GGGG..",
+      "..GGGG...MMMMMMMMMMMMMM...GGGG..",
+      "..........MMMMMMMMMMMM..........",
+      "..gg......MMMMMMMMMMMM......gg..",
+      ".gggg......MMMMMMMMMM......gggg.",
+      "..gg........MMMMMMMM........gg..",
+      ".............MMMMMM.............",
+      "..GGG.........MMMM.........GGG..",
+      ".GGGG.........OOOO.........GGGG.",
+      "..GG..........OOOO..........GG..",
+      "..............OOOO..............",
+      "...ggg........OOOO........ggg...",
+      "...ggg........OOOO........ggg...",
+      "..............OOOO..............",
+      ".....GGG......OOOO......GGG.....",
+      ".....GGG......OOOO......GGG.....",
+      "........gg....OOOO....gg........",
+      ".......gggg.RRRRRRRR.gggg.......",
+      "........gg.GRRRRRRRRG.gg........",
+      "...........GGGOOOOGGG...........",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    cup_grand: [
+      "...............LL...............",
+      "...............LL...............",
+      "..............NNNN..............",
+      "............NNNNNNNN............",
+      "..........NNNNNNNNNNNN..........",
+      ".........NNNNNNNNNNNNNN.........",
+      ".......NNNNNNNNNNNNNNNNNN.......",
+      ".......MMMMMMMMMMMMMMMMMM.......",
+      "...NNNNNMMMMMMMMMMMMMMMMNNNNN...",
+      "..NNNNNNMMMMMMMMMMMMMMMMNNNNNN..",
+      "..NN...MMMMMMMMMMMMMMMMMM...NN..",
+      "..NN...RRRRRRRRRRRRRRRRRR...NN..",
+      "..NN...RRRRRRRRRRRRRRRRRR...NN..",
+      "..NN....MMMMMMMMMMMMMMMM....NN..",
+      "..NN.....MMMMMMMMMMMMMM.....NN..",
+      "..NNN.....MMMMMMMMMMMM.....NNN..",
+      "...NNN....MMMMMMMMMMMM....NNN...",
+      "....NNN....MMMMMMMMMM....NNN....",
+      ".....NNN....MMMMMMMM....NNN.....",
+      "......NN.....MMMMMM.....NN......",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    cup_salver: [
+      "................................",
+      ".............MMMMMM.............",
+      "..........MMMMMMMMMMMM..........",
+      ".........MMMMMMMMMMMMMM.........",
+      "........MMMMMNNNNNNMMMMM........",
+      ".......MMMMNNNNNNNNNNMMMM.......",
+      "......MMMMNNNNNNNNNNNNMMMM......",
+      ".....MMMMNNNNNNNNNNNNNNMMMM.....",
+      ".....MMMNNNNNNMMMMNNNNNNMMM.....",
+      ".....MMMNNNNMMMMMMMMNNNNMMM.....",
+      "....MMMNNNNNMMCCCCMMNNNNNMMM....",
+      "....MMMNNNNMMCCCCCCMMNNNNMMM....",
+      "....MMMNNNNMMCCCCCCMMNNNNMMM....",
+      "....MMMNNNNMMCCCCCCMMNNNNMMM....",
+      "....MMMNNNNMMCCCCCCMMNNNNMMM....",
+      "....MMMNNNNNMMCCCCMMNNNNNMMM....",
+      ".....MMMNNNNMMMMMMMMNNNNMMM.....",
+      ".....MMMNNNNNNMMMMNNNNNNMMM.....",
+      ".....MMMMNNNNNNNNNNNNNNMMMM.....",
+      "......MMMMNNNNNNNNNNNNMMMM......",
+      ".......MMMMNNNNNNNNNNMMMM.......",
+      "........MMMMMNNNNNNMMMMM........",
+      ".........MMMMMMMMMMMMMM.........",
+      "..........MMMMMMMMMMMM..........",
+      ".............MMMMMM.............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    cup_ribbon: [
+      "................................",
+      "................................",
+      "..........NNNNNNNNNNNN..........",
+      "..........MMMMMMMMMMMM..........",
+      ".......NNNNMMMMMMMMMMNNNN.......",
+      "....NNNNNNNMMMMMMMMMMNNNNNNN....",
+      "....NNNN..MMMMMMMMMMMM..NNNN....",
+      "....NN....MMMMMMMMMMMM....NN....",
+      "....NN....MMMMMMMMMMMM....NN....",
+      "....NN....MMMMMMMMMMMM....NN....",
+      "...RRN....MMMMMMMMMMMM....NRR...",
+      "...RRN....MMMMMMMMMMMM....NRR...",
+      "...RRN....MMMMMMMMMMMM....NRR...",
+      "...RRNNN..MMMMMMMMMMMM..NNNRR...",
+      "...RRNNNN..MMMMMMMMMM..NNNNRR...",
+      "...RR..NNNNMMMMMMMMMMNNNN..RR...",
+      "...RR...NNNNMMMMMMMMNNNN...RR...",
+      "...RR.....NNMMMMMMMMNN.....RR...",
+      "...RR.........OOOO.........RR...",
+      "...RR........OOOOOO........RR...",
+      "...RR.........OOOO.........RR...",
+      "...RR.........OOOO.........RR...",
+      "...RR.........OOOO.........RR...",
+      "...R..........OOOO..........R...",
+      "...R..........OOOO..........R...",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ],
+    cup_globe: [
+      "................................",
+      "................................",
+      "............MMMMMMMM............",
+      "...........MMMMMMMMMM...........",
+      "..........MMMMMMMBBMMM..........",
+      ".........MMBBBMMMMMMMMM.........",
+      "........MMBBBBBMMMMMMMMM........",
+      "........MMBBBBMMMMMMMMMM........",
+      "........MMMBBMMMMMBBBMMM........",
+      "........MMMMBMMMMMBBBBMM........",
+      "........MMMMMBMMMMMBBBMM........",
+      "........MMMMMBBMMMMMBMMM........",
+      "........MMMMMMBMMMMBMMMM........",
+      "........MMMMMMMMMMBBMMMM........",
+      ".........MMMMMMMMMMMMMM.........",
+      "..........MMMMMMMMMMMM..........",
+      "...........MMMMMMMMMM...........",
+      "............MMMMMMMM............",
+      "................................",
+      "...........NNNNNNNNNN...........",
+      "............NNNNNNNN............",
+      ".............OOOOOO.............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      "..............OOOO..............",
+      ".............OOOOOO.............",
+      "............OOOOOOOO............",
+      "...........OOOOOOOOOO..........."
+    ]
+  };
+  function isAwardStyle(style) {
+    return Object.prototype.hasOwnProperty.call(AWARD_MAPS, style);
+  }
   var colCache = /* @__PURE__ */ new Map();
   var hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
   var ch = (c, i) => parseInt(c.substr(i, 2), 16);
@@ -111,45 +780,41 @@
       case "classic":
         a("rim", 1, 11);
         a("lip", 1, 11);
-        a("bowl", 4, 11);
-        a("bowl", 8, 11, 5, "in");
+        a("bowl", 7, 11);
+        a("bowl", 9, 11, 5, "in");
         a("bowl", 2, 4, 3);
         a("stem", 2, 2);
         a("knot", 2, 3);
-        a("stem", 5, 2);
+        a("stem", 7, 2);
         a("foot", 1, 4);
-        a("foot", 2, 6, 8, "out");
-        a("frim", 2, 10);
-        hs.push([[10, 1], [12, 1], [13, 2], [13, 8], [12, 10], [7, 12]]);
-        emblem = 6;
+        a("foot", 1, 6);
+        hs.push([[10, 1], [12, 1], [13, 2], [13, 9], [12, 11], [7, 13]]);
+        emblem = 7;
         rib = [13, 5];
         break;
       case "goblet":
-        a("rim", 1, 7);
-        a("lip", 1, 7);
-        a("bowl", 3, 7);
-        a("bowl", 5, 7, 3, "in");
-        a("stem", 1, 2);
+        a("rim", 1, 10);
+        a("lip", 1, 10);
+        a("bowl", 7, 10);
+        a("bowl", 8, 10, 4, "in");
+        a("bowl", 1, 3);
+        a("stem", 2, 2);
         a("knot", 2, 3);
-        a("stem", 3, 1);
-        a("foot", 1, 3);
-        a("foot", 1, 5);
-        a("ptop", 1, 7);
-        a("plinth", 6, 7);
-        a("pbase", 1, 8);
-        hs.push([[6, 1], [8, 1], [9, 2], [9, 5], [8, 7], [4, 8]]);
-        rib = [9, 3];
+        a("stem", 8, 2);
+        a("foot", 1, 4);
+        a("foot", 2, 5, 7, "out");
+        hs.push([[9, 1], [11, 1], [12, 2], [12, 7], [11, 9], [5, 11]]);
+        rib = [12, 3];
         break;
       case "loving":
         a("rim", 1, 10);
         a("lip", 1, 10);
-        a("bowl", 4, 10);
-        a("bowl", 7, 10, 4, "in");
-        a("stem", 4, 2);
+        a("bowl", 7, 10);
+        a("bowl", 9, 10, 4, "in");
+        a("stem", 9, 2);
         a("foot", 1, 4);
-        a("foot", 4, 6, 10, "out");
-        a("frim", 1, 11);
-        hs.push([[9, 2], [12, 2], [14, 4], [14, 7], [12, 9], [6, 10]]);
+        a("foot", 5, 5, 8, "out");
+        hs.push([[9, 2], [12, 2], [14, 4], [14, 8], [12, 10], [6, 11]]);
         rib = [14, 5];
         break;
       case "urn":
@@ -157,110 +822,100 @@
         a("finial", 1, 2);
         a("lid", 1, 3);
         a("lid", 2, 5, 6);
-        a("rim", 1, 7);
-        a("lip", 1, 6);
-        a("band", 1, 6);
-        a("bowl", 3, 6, 7, "out");
-        a("bowl", 4, 7);
-        a("bowl", 4, 7, 3, "in");
-        a("stem", 2, 2);
+        a("rim", 1, 8);
+        a("lip", 1, 7);
+        a("band", 1, 7);
+        a("bowl", 4, 7, 9, "out");
+        a("bowl", 7, 9);
+        a("bowl", 5, 9, 4, "in");
+        a("stem", 5, 2);
         a("foot", 1, 4);
-        a("foot", 1, 5);
-        a("ptop", 1, 7);
-        a("plinth", 2, 7);
-        a("ptop", 1, 9);
-        a("plinth", 4, 9);
+        a("foot", 2, 5, 6);
         break;
       case "chalice":
-        a("rim", 1, 9);
-        a("lip", 1, 9);
-        a("bowl", 10, 9, 3);
+        a("rim", 1, 11);
+        a("lip", 1, 11);
+        a("bowl", 14, 11, 3);
         a("bowl", 1, 2);
         a("stem", 3, 1);
-        a("knot", 1, 2);
-        a("stem", 2, 1);
+        a("knot", 2, 2);
+        a("stem", 8, 1);
         a("foot", 1, 3);
-        a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 5, 7);
-        a("pbase", 1, 8);
+        a("foot", 2, 4, 6);
         break;
       case "tall":
-        a("rim", 1, 6);
-        a("lip", 1, 6);
-        a("bowl", 5, 6, 5);
-        a("bowl", 3, 5, 3);
+        a("rim", 1, 8);
+        a("lip", 1, 8);
+        a("bowl", 9, 8, 6);
+        a("bowl", 4, 6, 3);
         a("knot", 1, 2);
         a("stem", 2, 1);
         a("band", 2, 3);
-        a("stem", 6, 1);
+        a("stem", 10, 1);
         a("foot", 1, 3);
-        a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 3, 7);
-        a("pbase", 1, 8);
+        a("foot", 2, 4, 6);
         break;
       case "winged":
-        a("rim", 1, 8);
-        a("lip", 1, 8);
-        a("bowl", 3, 8);
-        a("bowl", 6, 8, 3, "in");
-        a("stem", 2, 1);
-        a("knot", 1, 2);
-        a("stem", 2, 1);
+        a("rim", 1, 10);
+        a("lip", 1, 10);
+        a("bowl", 6, 10);
+        a("bowl", 8, 10, 3, "in");
+        a("stem", 3, 1);
+        a("knot", 2, 2);
+        a("stem", 9, 1);
         a("foot", 1, 3);
-        a("foot", 1, 5);
-        a("ptop", 1, 8);
-        a("plinth", 4, 8);
-        a("pbase", 1, 9);
-        hs.push([[7, 0], [10, 0], [12, 1], [12, 3], [11, 5], [6, 7]]);
-        rib = [12, 2];
+        a("foot", 2, 5, 6);
+        hs.push([[9, 0], [12, 0], [14, 1], [14, 4], [13, 7], [7, 9]]);
+        rib = [14, 2];
         break;
       case "league":
-        a("rim", 1, 8);
-        a("lip", 1, 8);
-        a("bowl", 7, 8, 7);
-        a("bowl", 4, 7, 3, "in");
-        a("stem", 1, 2);
-        a("knot", 2, 3);
+        a("rim", 1, 9);
+        a("lip", 1, 9);
+        a("bowl", 11, 9, 8);
+        a("bowl", 6, 8, 3, "in");
         a("stem", 2, 2);
+        a("knot", 2, 3);
+        a("stem", 7, 2);
         a("foot", 1, 4);
-        a("ptop", 1, 7);
-        a("plinth", 4, 7);
-        a("pbase", 1, 8);
-        hs.push([[7, 1], [9, 1], [10, 2], [10, 6]]);
-        rib = [10, 6];
+        a("foot", 2, 5, 6);
+        hs.push([[8, 1], [10, 1], [11, 2], [11, 8]]);
+        rib = [11, 8];
         break;
       case "ball":
-        a("ball", 1, 2);
-        a("ball", 1, 4);
-        a("ball", 4, 5);
-        a("ball", 1, 4);
-        a("ball", 1, 2);
+        a("ball", 1, 3);
+        a("ball", 1, 5);
+        a("ball", 1, 6);
+        a("ball", 5, 7);
+        a("ball", 1, 6);
+        a("ball", 1, 5);
+        a("ball", 1, 3);
         a("band", 1, 2);
         a("stem", 1, 1);
-        a("stem", 5, 2);
+        a("stem", 6, 2);
+        a("knot", 2, 3);
+        a("stem", 8, 2);
         a("band", 1, 3);
         a("foot", 1, 4);
-        a("ptop", 1, 6);
-        a("plinth", 5, 6);
-        a("pbase", 1, 7);
+        a("foot", 2, 5, 6);
         break;
       case "bowl":
         a("rim", 1, 14);
         a("lip", 1, 14);
-        a("bowl", 1, 13);
-        a("bowl", 7, 13, 3, "in");
-        a("stem", 2, 2);
-        a("knot", 1, 3);
-        a("stem", 1, 2);
+        a("bowl", 4, 13);
+        a("bowl", 9, 13, 3, "in");
+        a("stem", 3, 2);
+        a("knot", 2, 3);
+        a("stem", 10, 2);
         a("foot", 1, 4);
-        a("foot", 1, 6);
-        a("ptop", 1, 9);
-        a("plinth", 4, 9);
-        a("pbase", 1, 10);
+        a("foot", 2, 5, 6);
+        break;
+      default:
+        a("void", AWARD_MAP_ROWS, 0);
         break;
     }
+    a("ptop", 1, 9);
+    a("plinth", 5, 9);
+    a("pbase", 1, 10);
     return { rows, hs, emblem, rib };
   }
   function ramp(k, w) {
@@ -270,7 +925,7 @@
     return t < 0.1 ? 2 : t < 0.2 ? 1 : t < 0.32 ? 0 : t < 0.58 ? 1 : t < 0.76 ? 2 : t < 0.9 ? 3 : 4;
   }
   function buildTrophyGrid(input, opts = {}) {
-    var _a;
+    var _a, _b;
     const c = __spreadValues(__spreadValues({}, DEFAULT_TROPHY_CONFIG), input);
     const shadow = !!opts.shadow, outline = (_a = opts.outline) != null ? _a : false, cx = CX;
     const g = Array.from({ length: H }, () => Array(W).fill(null));
@@ -284,7 +939,8 @@
     };
     const { rows, hs, emblem, rib } = profile(c.style);
     const n = rows.length, y0 = BASE + 1 - n;
-    const pal = (part) => METALS[c.finish === "silver" ? "silver" : c.finish === "gold" ? "gold" : GOLD_PARTS.has(part) ? "gold" : "silver"];
+    const pal = (part) => METALS[c.finish === "silver" ? "silver" : c.finish === "bronze" ? "bronze" : c.finish === "gold" ? "gold" : GOLD_PARTS.has(part) ? "gold" : "silver"];
+    const awardMap = isAwardStyle(c.style) ? AWARD_MAPS[c.style] : null;
     const clamp = (v) => Math.max(0, Math.min(5, v));
     if (shadow) {
       const hw = rows[n - 1].hw, sh = "rgba(0,0,0,.18)";
@@ -339,6 +995,33 @@
         put(x, y, v, part);
       }
     }
+    if (awardMap) {
+      const at = (x, y) => y >= 0 && y < awardMap.length && x >= 0 && x < W ? awardMap[y][x] : ".";
+      for (let y = 0; y < awardMap.length; y++) for (let x = 0; x < W; x++) {
+        const k = awardMap[y][x];
+        if (k === ".") continue;
+        let l = x;
+        while (l > 0 && awardMap[y][l - 1] === k) l--;
+        let r = x;
+        while (r < W - 1 && awardMap[y][r + 1] === k) r++;
+        const runW = r - l + 1, top = at(x, y - 1) !== k, bottom = at(x, y + 1) !== k;
+        const P = pal(k === "N" || k === "O" ? "stem" : "rim");
+        let v;
+        if (k === "M" || k === "N" || k === "O") {
+          const tt = (x - l + 0.5) / runW;
+          let tone = runW <= 2 ? tt < 0.5 ? 1 : 3 : tt < 0.12 ? 2 : tt < 0.25 ? 1 : tt < 0.38 ? 0 : tt < 0.6 ? 1 : tt < 0.78 ? 2 : tt < 0.92 ? 3 : 4;
+          if (top) tone -= 1;
+          if (bottom) tone += 1;
+          v = P[clamp(tone)];
+        } else if (k === "E") v = P[4];
+        else if (k === "L") v = P[0];
+        else {
+          const base = (_b = AWARD_FLAT[k]) != null ? _b : AWARD_FLAT.D;
+          v = l === x || top ? mix(base, "#ffffff", 0.15) : r === x || bottom ? shade(base, 0.78) : base;
+        }
+        put(x, y0 + y, v, "award");
+      }
+    }
     for (let i = 0; i < n; i++) if (rows[i].part === "plinth" && start[i] === i) {
       const L = end[i] - i + 1;
       if (L < 3) continue;
@@ -362,7 +1045,7 @@
     const bi = rows.findIndex((r) => r.part === "ball");
     if (bi >= 0) {
       const P = pal("ball"), by = y0 + bi;
-      const panels = [[cx - 1, by + 3], [cx, by + 3], [cx - 1, by + 4], [cx, by + 4], [cx - 4, by + 2], [cx + 3, by + 5], [cx - 3, by + 6], [cx + 2, by + 1]];
+      const panels = [[cx - 1, by + 4], [cx, by + 4], [cx - 1, by + 5], [cx, by + 5], [cx - 2, by + 5], [cx + 1, by + 4], [cx - 5, by + 3], [cx - 5, by + 4], [cx + 4, by + 6], [cx + 4, by + 7], [cx - 3, by + 8], [cx + 1, by + 1], [cx + 2, by + 1]];
       for (const [x, y] of panels) if (inb(x, y) && pt[y][x] === "ball") put(x, y, P[3], "ball");
     }
     const occ = (x, y) => inb(x, y) && !!pt[y][x] && pt[y][x] !== "shadow";
@@ -375,7 +1058,7 @@
       else if (!occ(x, y + 1)) tone += 1;
       g[y][x] = HP[clamp(tone)];
     }
-    if (c.ribbons) {
+    if (c.ribbons && !awardMap) {
       const RP = c.ribbonPrimary || "#c8202f", RS = c.ribbonSecondary || "#f4f3ee", mir = (x) => 2 * cx - 1 - x;
       const tail = (x0, ty, len, v, part, sway, mirror) => {
         for (let j = 0; j < len; j++) {

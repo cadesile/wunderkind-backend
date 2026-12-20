@@ -65,7 +65,8 @@ final class TrophyConfigFactory
      */
     public static function legacyStyleOrder(): array
     {
-        return array_map(static fn (TrophyStyle $s): string => $s->value, TrophyStyle::cases());
+        // Only the ten original cups: the award shapes appended later must not move any slug.
+        return array_slice(array_map(static fn (TrophyStyle $s): string => $s->value, TrophyStyle::cases()), 0, 10);
     }
 
     /** @return array{style:string,finish:string,ribbons:bool,ribbonPrimary:string,ribbonSecondary:string} */
