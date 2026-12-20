@@ -210,6 +210,21 @@ class UserLedger
     public function getBalanceBeforePence(): int { return (int) $this->balanceBeforePence; }
     public function getBalanceAfterPence(): int { return (int) $this->balanceAfterPence; }
 
+    /**
+     * Re-chain this row onto a new opening balance, keeping its amount.
+     *
+     * The ONLY way a row's balances change after it is written, and only
+     * UserLedgerService::deleteEntries() calls it: when an admin deletes an earlier row, every
+     * later row for that user has to move by the deleted amount, or the chain would show a gap
+     * and getCurrentBalance() would still report the money that was removed. The invariant
+     * balanceAfter = balanceBefore + amount still holds, because both are set here together.
+     */
+    public function rechainFrom(int $balanceBeforePence): void
+    {
+        $this->balanceBeforePence = $balanceBeforePence;
+        $this->balanceAfterPence  = $balanceBeforePence + (int) $this->amountPence;
+    }
+
     public function getOccurredAt(): \DateTimeImmutable { return $this->occurredAt; }
     public function getRecordedAt(): \DateTimeImmutable { return $this->recordedAt; }
 
