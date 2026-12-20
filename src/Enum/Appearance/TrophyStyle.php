@@ -25,6 +25,27 @@ enum TrophyStyle: string
     case BALL    = 'ball';
     case BOWL    = 'bowl';
 
+    // Award shapes (2026-12-20), drawn from pixel maps in the app's trophy16.ts. Append only:
+    // TrophyConfigFactory::legacyStyleOrder() folds trophy-N onto the first ten cases.
+    case GOLDEN_BOOT = 'golden_boot';
+    case PLAYMAKER = 'playmaker';
+    case IRON_MAN = 'iron_man';
+    case PRESTIGE_CROWN = 'prestige_crown';
+    case HALL_OF_FAME = 'hall_of_fame';
+    case THE_ARCHITECT = 'the_architect';
+    case TWELFTH_MAN = 'twelfth_man';
+    case CLUB_GOALS = 'club_goals';
+    case CLUB_ASSISTS = 'club_assists';
+    case RECORD_BREAKER = 'record_breaker';
+    case BIG_SPENDER = 'big_spender';
+    case CAREER_EARNINGS = 'career_earnings';
+    case CUP_STAR = 'cup_star';
+    case CUP_LAUREL = 'cup_laurel';
+    case CUP_GRAND = 'cup_grand';
+    case CUP_SALVER = 'cup_salver';
+    case CUP_RIBBON = 'cup_ribbon';
+    case CUP_GLOBE = 'cup_globe';
+
     /** Matches the sprite's own TROPHY_STYLES label list, so admin and app agree. */
     public function label(): string
     {
@@ -39,6 +60,24 @@ enum TrophyStyle: string
             self::LEAGUE  => 'League cup',
             self::BALL    => 'Ball',
             self::BOWL    => 'Bowl',
+            self::GOLDEN_BOOT => 'Award: Boot',
+            self::PLAYMAKER => 'Award: Football',
+            self::IRON_MAN => 'Award: Shield',
+            self::PRESTIGE_CROWN => 'Award: Crown',
+            self::HALL_OF_FAME => 'Award: Star',
+            self::THE_ARCHITECT => 'Award: Column',
+            self::TWELFTH_MAN => 'Award: Scarf and 12',
+            self::CLUB_GOALS => 'Award: Goal',
+            self::CLUB_ASSISTS => 'Award: Medal',
+            self::RECORD_BREAKER => 'Award: Lightning bolt',
+            self::BIG_SPENDER => 'Award: Money bag',
+            self::CAREER_EARNINGS => 'Award: Coin stacks',
+            self::CUP_STAR => 'Star cup',
+            self::CUP_LAUREL => 'Laurel cup',
+            self::CUP_GRAND => 'Grand lidded cup',
+            self::CUP_SALVER => 'Salver',
+            self::CUP_RIBBON => 'Ribboned cup',
+            self::CUP_GLOBE => 'Globe',
         };
     }
 
