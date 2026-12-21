@@ -45,6 +45,7 @@ final class ClientTuningCatalogue
         'exchange'            => 'Transfer Exchange',
         'wages'               => 'Wages',
         'staff-requests'      => 'Key Staff Requests',
+        'telemetry'           => 'Telemetry',
     ];
 
     public const KEYS = [
@@ -71,6 +72,8 @@ final class ClientTuningCatalogue
         // contract anchored to the tier market. Read by the app only; absent = these same defaults.
         'wageCeilingEnabled' => ['group' => 'wages', 'type' => 'bool', 'default' => true, 'label' => 'WAGE CEILING ON', 'help' => 'Untick to remove the per-tier wage ceiling. With it on, no contract (signing, renewal, NPC or yours) can pay more than the ceiling. Default on.'],
         'wageCeilingHeadroomPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 25, 'label' => 'WAGE CEILING HEADROOM %', 'help' => 'Ceiling per tier = the market wage of a player at the top of that tier\'s ability band (country ability ranges), plus this %. Built from the tier\'s wage scale, which the app takes from what the tier\'s clubs earn (sponsors, tickets, TV, prizes), so it moves with the income dials. Default 25.'],
+        // Telemetry (Courtney, 2026-12-21): the temporary Finance Snapshot event, sent with each sync.
+        'financeSnapshotEnabled' => ['group' => 'telemetry', 'type' => 'bool', 'default' => true, 'label' => 'FINANCE SNAPSHOT ON', 'help' => 'Sends the temporary Finance Snapshot event to Amplitude with each sync (every 4 game weeks): your club, every league and every NPC club\'s money. Untick to stop it once enough data is collected. Default on.'],
         'wageMarketCapPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 10, 'label' => 'MAX % OVER PLAYER MARKET (PER CONTRACT)', 'help' => 'No single contract (signing, renewal, NPC or yours) may pay more than the player\'s own market wage plus this %. 10 = 110% of market. Applies together with the tier ceiling. Off when the wage ceiling is off. Default 10.'],
         'wagePremiumFloorPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 0, 'label' => 'WAGE PREMIUM FLOOR %', 'help' => 'The % above market every wage ask starts at. 0 = a club at parity pays the tier market. Was 25 before 2026-12-20. Default 0.'],
         'wagePremiumCeilingPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 25, 'label' => 'WAGE PREMIUM CEILING %', 'help' => 'The most above market a rich club\'s in-form player may ask. Was 50 before 2026-12-20. Default 25.'],
