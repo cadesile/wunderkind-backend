@@ -79,6 +79,7 @@ class LocationController extends AbstractController
         CountryProfileRepository $countries,
         LandPlotRepository $plots,
         UserLedgerRepository $ledger,
+        LocationCapacityService $capacity,
     ): JsonResponse {
         $countryCode = strtoupper(trim((string) $request->query->get('country', '')));
 
@@ -182,9 +183,14 @@ class LocationController extends AbstractController
 
         // One query for every plot and claim on the page — see
         // LandPlotRepository::findActivePlotsWithClaimsByLocationIds().
-        $plotsByLocation = $plots->findActivePlotsWithClaimsByLocationIds(
-            array_map(static fn (array $r): string => (string) $r['id'], $page),
-        );
+        $pageIds         = array_map(static fn (array $r): string => (string) $r['id'], $page);
+        $plotsByLocation = $plots->findActivePlotsWithClaimsByLocationIds($pageIds);
+
+        // CAPACITY PER ROW (2026-12-21), one batched query for the page. Without it a row could
+        // not say SOLD OUT until the town was opened, and RANDOM CLUB drew towns with no free
+        // plot from this list, then failed the hold on the detail read ("Sold out", Sentry
+        // REACT-NATIVE-1Y Workington). Same figures and same `claimable` as the detail.
+        $capacityByLocation = $capacity->forLocations($pageIds);
 
         $serialised = array_map(
             fn (array $row): array => $this->presentListRow(
@@ -192,6 +198,7 @@ class LocationController extends AbstractController
                 $plotsByLocation[(string) $row['id']] ?? [],
                 $wantsAffordability,
                 $balancePence,
+                $capacityByLocation[(string) $row['id']] ?? null,
             ),
             $page,
         );
@@ -557,11 +564,17 @@ class LocationController extends AbstractController
     /**
      * @param array<string, mixed>                 $row
      * @param list<array<string, mixed>>           $plotRows
+     * @param array<string, mixed>|null            $capacity LocationCapacityService row; null = none
      *
      * @return array<string, mixed>
      */
-    private function presentListRow(array $row, array $plotRows, bool $affordability, int $balancePence): array
-    {
+    private function presentListRow(
+        array $row,
+        array $plotRows,
+        bool $affordability,
+        int $balancePence,
+        ?array $capacity = null,
+    ): array {
         $landPence = $row['landPence'] !== null ? (int) $row['landPence'] : null;
         $primary   = $plotRows[0] ?? null;
 
@@ -594,6 +607,22 @@ class LocationController extends AbstractController
             // From the frozen club_name_at_claim, so it survives the club being deleted.
             'claimedBy'   => $primary !== null ? $primary['claimedBy'] : null,
         ];
+
+        // Same shape as the detail's. A town with no plot rows is absent from forLocations();
+        // it has never been sized, so it reports zero plots and awaiting_enrichment.
+        $cap = $capacity ?? [
+            'plots' => 0, 'npcClubs' => 0, 'npcOccupied' => 0, 'claimed' => 0, 'available' => 0,
+            'soldOut' => true, 'reason' => LocationCapacityService::REASON_NOT_PRICED,
+        ];
+        $out['capacity'] = [
+            'plots'        => $cap['plots'],
+            'clubs'        => $cap['npcClubs'],
+            'takenByClubs' => $cap['npcOccupied'],
+            'claimed'      => $cap['claimed'],
+            'available'    => $cap['available'],
+        ];
+        $out['claimable']       = !$cap['soldOut'];
+        $out['claimableReason'] = $cap['reason'];
 
         if ($affordability) {
             // AGAINST LAND ONLY. The stadium is a separate, later purchase, so this matches what
