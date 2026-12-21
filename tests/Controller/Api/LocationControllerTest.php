@@ -359,6 +359,33 @@ class LocationControllerTest extends WebTestCase
         $this->assertNull($row['claimedBy'], 'and has no name to show, legitimately');
     }
 
+    public function testListRowsReportCapacitySoAFullTownIsNeverDrawn(): void
+    {
+        // RANDOM CLUB draws its town from this list (Sentry REACT-NATIVE-1Y, 2026-12-21). The
+        // rows carried no capacity, so a full town looked buyable until its detail was read.
+        $this->location('Full', landPence: 1_000_00);
+
+        $this->authedRequest('GET', '/api/locations?country=' . self::COUNTRY . '&affordability=1');
+        $row = $this->json()['locations'][0];
+        $this->assertTrue($row['claimable'], 'an open plot is claimable from the list');
+        $this->assertSame(1, $row['capacity']['available']);
+        $this->assertNull($row['claimableReason']);
+
+        // The request rebooted the kernel, so read the plot again before buying it.
+        $this->em   = self::getContainer()->get('doctrine')->getManager();
+        $plot       = $this->em->getRepository(LandPlot::class)->find($row['plotId']);
+        $user       = $this->user(creditPence: 50_000_000_00);
+        $hold = self::getContainer()->get(PlotHoldService::class)->acquire($user, $plot);
+        self::getContainer()->get(PlotClaimService::class)->claimFromHold($user, (string) $hold->getId());
+
+        $this->authedRequest('GET', '/api/locations?country=' . self::COUNTRY . '&affordability=1');
+        $row = $this->json()['locations'][0];
+        $this->assertFalse($row['claimable'], 'the list says SOLD OUT before the town is opened');
+        $this->assertSame(0, $row['capacity']['available']);
+        $this->assertSame(1, $row['capacity']['claimed']);
+        $this->assertSame('town_sold_out', $row['claimableReason']);
+    }
+
     public function testClaimedByNamesTheClubAndClearsOnRelease(): void
     {
         $plot = $this->plotFor($this->location('Owned', landPence: 1_000_00));
