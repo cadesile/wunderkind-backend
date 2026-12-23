@@ -37,7 +37,7 @@ use Psr\Log\LoggerInterface;
  * docblock; until this class it had no production caller, which is also why
  * DeleteAdminController's club delete could strand a plot. See step 1 below.
  *
- * THREE THINGS SURVIVE A SCRUB, and the reasons differ:
+ * FOUR THINGS SURVIVE A SCRUB, and the reasons differ:
  *
  *   - `user_ledger` rows are DETACHED, never deleted. The FK does it (SET NULL) and no explicit
  *     statement is wanted. The balance is a chain of before/after snapshots, so deleting a
@@ -46,20 +46,19 @@ use Psr\Log\LoggerInterface;
  *     anyway, precisely so it outlives the club it pays for.
  *   - `plot_claim` rows survive, released, carrying `clubNameAtClaim`. They are a purchase
  *     record, and the land economy's audit trail must not be erasable by a club delete.
+ *   - `competition_entrant` rows in a competition that is UNDER WAY or COMPLETED, club-less (the
+ *     FK's SET NULL). Under way, the empty club is the forfeit marker: the entry loses its next
+ *     tie by walkover. Completed, the entry IS the record of who won: CompetitionFixture's
+ *     home/away/winner columns are SET NULL too, so deleting the champion's entry left a
+ *     finished cup with no champion, and it vanished from the Hall of Fame, the website's cup
+ *     board and the telemetry feed (REACT-NATIVE-2D, 2026-12-21). The frozen `clubDisplayJson`
+ *     names the club as it was, exactly as after an account deletion.
  *   - `*_audit` tables (competition, friendly) are not pruned by any deletion path here, which
  *     is the existing convention and is left alone.
  *
- * WHAT DOES *NOT* SURVIVE, BY EXPLICIT INSTRUCTION, and both have a visible cost accepted when
- * this feature was specified:
+ * WHAT DOES *NOT* SURVIVE, BY EXPLICIT INSTRUCTION, with a visible cost accepted when this
+ * feature was specified:
  *
- *   - FINISHED competition entrants (and unstarted ones, whose slot reopens). Entries in a
- *     competition that is UNDER WAY are the exception: they stay, club-less, and forfeit their
- *     next tie by walkover (see the delete below). Their frozen `clubDisplayJson` is what renders a completed
- *     bracket, so a settled cup this club played in will show a blank opponent. That is the
- *     shape of the bug fixed on 2026-11-02 (`competition_entrant.club_id` made nullable so an
- *     entry could outlive its club) — reintroduced here deliberately, because a bought-out club
- *     is meant to leave no trace. AccountDeletionService::releaseUnstartedCompetitionEntries()
- *     deletes only REGISTERING ones; this is the wider rule and the divergence is intended.
  *   - `leaderboard_period_archive_entry` rows. Settled boards will have ranks that skip a number
  *     and an `entry_count` that no longer matches its rows. The account-delete path nulls
  *     `user_id` and keeps the row for that exact reason; this one does not.
@@ -141,23 +140,22 @@ final class ClubScrubService
                 ->setParameter('club', $club)
                 ->execute();
 
-            // Every entrant EXCEPT those in a competition that is under way (SCHEDULED or
-            // RUNNING). A registering competition gets its slot back; a finished or cancelled
-            // one loses the entry, as the class docblock accepts. An entry in a live bracket is
-            // KEPT and loses its club to the FK's SET NULL below, which is the forfeit marker:
-            // CompetitionResultsService awards its next tie to the opponent as a walkover
-            // instead of playing it (Courtney, 2026-12-05). Deleting it instead would leave the
-            // fixture with an empty side and the bracket showing a blank where a club was.
+            // Only entrants in a REGISTERING competition (the slot reopens) or a CANCELLED one
+            // (nothing was won). An entry in a live bracket is KEPT and loses its club to the
+            // FK's SET NULL below, which is the forfeit marker: CompetitionResultsService awards
+            // its next tie to the opponent as a walkover instead of playing it (Courtney,
+            // 2026-12-05). An entry in a COMPLETED one is kept because the final's winner
+            // column points at it: deleting it un-crowns the champion. See the class docblock.
             $counts['competition_entrant'] = (int) $this->em
                 ->createQuery(
                     'DELETE FROM App\Entity\Competition\CompetitionEntrant e
                       WHERE e.club = :club
                         AND e.activeCompetition NOT IN (
-                            SELECT c.id FROM App\Entity\Competition\ActiveCompetition c WHERE c.status IN (:underWay)
+                            SELECT c.id FROM App\Entity\Competition\ActiveCompetition c WHERE c.status IN (:kept)
                         )'
                 )
                 ->setParameter('club', $club)
-                ->setParameter('underWay', [ActiveCompetitionStatus::SCHEDULED, ActiveCompetitionStatus::RUNNING])
+                ->setParameter('kept', [ActiveCompetitionStatus::SCHEDULED, ActiveCompetitionStatus::RUNNING, ActiveCompetitionStatus::COMPLETED])
                 ->execute();
 
             $counts['competition_entrant_forfeited'] = (int) $this->em
