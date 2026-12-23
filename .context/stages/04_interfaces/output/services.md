@@ -2313,12 +2313,14 @@ go-live batch is the same code path, not a second implementation.
   Deleting a club's entries rolls the owner's balance backwards, because the balance is a
   chain of before/after snapshots — a defect this codebase has shipped once already.
 
-  **Two things are deleted here that the account path retains, by explicit instruction**, and
-  both have an accepted cost: FINISHED `competition_entrant` rows (their frozen
-  `clubDisplayJson` is what renders a settled bracket, so a completed cup shows a blank
-  opponent — the shape of the bug fixed 2026-11-02, reintroduced deliberately because a
-  bought-out club should leave no trace), and `leaderboard_period_archive_entry` rows
-  (settled boards get ranks that skip a number).
+  **One thing is deleted here that the account path retains, by explicit instruction**, with an
+  accepted cost: `leaderboard_period_archive_entry` rows (settled boards get ranks that skip a
+  number).
+
+  **`competition_entrant` rows go only from REGISTERING and CANCELLED competitions.** Under way,
+  the entry stays club-less and forfeits its next tie. COMPLETED, it stays because the final's
+  `winner_entrant_id` is SET NULL: deleting the champion's entry left a finished cup with no
+  champion, which dropped it from the Hall of Fame and the website (REACT-NATIVE-2D).
 
   `Player`, `Staff`, `Agent` and `Scout` carry **no `club_id`** — they are pool entities and
   nothing here touches them. `DeleteAdminController`'s old comment claiming otherwise was
