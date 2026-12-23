@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Competition;
 
+use App\Entity\Club;
+use App\Service\Club\ClubScrubService;
+use App\Service\Competition\CupResultsBoardService;
 use App\Service\Competition\HallOfFameService;
 use App\Tests\Support\EntrantFixtureTrait;
 use App\Tests\Support\PlayedCupFixtureTrait;
@@ -73,6 +76,34 @@ class HallOfFameServiceTest extends KernelTestCase
         $holders = $this->service->currentHolders();
         self::assertCount(1, $holders, 'one active template still contributes exactly one holder');
         self::assertSame($third->instanceId, $holders[0]['instanceId'], 'and it is the most recent cup');
+    }
+
+    /**
+     * REACT-NATIVE-2D: the owner of a cup winner sold that club, the sale deleted the club's
+     * entry in the finished cup, and the final's winner column went NULL with it. The cup was
+     * left COMPLETED with no champion and dropped out of the app and the website.
+     */
+    public function testACupKeepsItsChampionAndRunnerUpAfterBothClubsAreSold(): void
+    {
+        $cup   = $this->playedCup($this->em, 'Sold Winners FC');
+        $scrub = self::getContainer()->get(ClubScrubService::class);
+
+        $entries = $this->em->getConnection()->fetchAllKeyValue(
+            "SELECT club_display_json ->> 'name', club_id FROM competition_entrant WHERE active_competition_id = :id",
+            ['id' => $cup->instanceId],
+        );
+        foreach (['Sold Winners FC', 'Home Losers FC'] as $name) {
+            $scrub->scrub($this->em->find(Club::class, $entries[$name]));
+        }
+        $this->em->clear();
+
+        $row = $this->service->history()['rows'][0];
+        self::assertSame('Sold Winners FC', $row['champion']['clubName'] ?? null);
+        self::assertSame('Home Losers FC', $row['runnerUp']['clubName'] ?? null);
+        self::assertSame('Sold Winners FC', $this->service->currentHolders()[0]['champion']['clubName'] ?? null);
+
+        $board = self::getContainer()->get(CupResultsBoardService::class)->getBoard();
+        self::assertSame('Sold Winners FC', $board['latest']['winner']['name'] ?? null, 'the website still lists the final');
     }
 
     /** Cups from different templates compete for the same page, ordered only by date. */
