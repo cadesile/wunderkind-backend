@@ -120,8 +120,8 @@ import file per bundle: `api_platform.yaml`, `easyadmin.yaml`,
   `composer install --no-dev --optimize-autoloader --no-scripts`; copies
   `docker/nginx.conf`, `docker/supervisord.conf` and `docker/php.ini` (the last
   landing at `/usr/local/etc/php/conf.d/zz-hardening.ini` — `zz-` so it sorts
-  after the base image's own ini files and wins; currently just
-  `expose_php = Off`. **Lando does not read it** — local dev boots a
+  after the base image's own ini files and wins; sets `expose_php = Off`,
+  `memory_limit = 512M`, and PHP errors to the log, never the response. **Lando does not read it** — local dev boots a
   `devwithlando` image, not this one);
   `ENTRYPOINT ["/usr/local/bin/jwt-entrypoint.sh"]`,
   `CMD ["/usr/bin/supervisord", ...]`. Bakes a busybox cron table into the
