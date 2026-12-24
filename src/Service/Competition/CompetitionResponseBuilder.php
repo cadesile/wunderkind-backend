@@ -366,8 +366,16 @@ class CompetitionResponseBuilder
         $entrant     = $this->entrantRepository->findByCompetitionAndClub($instance, $viewerClub);
         $relation    = $entrant !== null ? $entrant->getStatus()->value : 'none';
         $eligibility = null;
+        $ownerEntry  = null;
 
         if ($instance->getStatus() === ActiveCompetitionStatus::REGISTERING) {
+            // Which of the owner's clubs holds their one place in this cup. Not an eligibility
+            // reason: the client keeps REGISTER tappable and explains the rule on the tap.
+            $ownerClub = $this->entrantRepository->findOwnerEntry($instance, $viewerClub->getUser(), $viewerClub)?->getClub();
+            if ($ownerClub !== null) {
+                $ownerEntry = ['clubId' => (string) $ownerClub->getId(), 'clubName' => $ownerClub->getName()];
+            }
+
             $eval        = $this->eligibilityEvaluator->evaluate($instance->getTemplate(), $viewerClub);
             $eligibility = [
                 'eligible' => $eval->eligible,
@@ -417,6 +425,7 @@ class CompetitionResponseBuilder
             'relation'    => $relation,
             'entrantId'   => $entrant !== null && $entrant->getStatus() !== CompetitionEntrantStatus::WITHDRAWN ? (string) $entrant->getId() : null,
             'eligibility' => $eligibility,
+            'ownerEntry'  => $ownerEntry,
             'nextMatchId' => $nextMatchId,
             'snapshot'    => $snapshot,
             'cards'       => $cards,
