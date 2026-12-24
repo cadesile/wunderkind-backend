@@ -866,6 +866,13 @@ class CompetitionRegistrationService
                 throw new \DomainException('registration_closed');
             }
 
+            // One club per owner in a cup (Courtney, 2026-12-24). Checked under the
+            // competition's row lock, so two of an owner's clubs entering at once cannot both
+            // pass, and before the fee, so a refusal charges nothing.
+            if ($this->entrantRepository->findOwnerEntry($activeCompetition, $club->getUser()) !== null) {
+                throw new \DomainException('owner_already_entered');
+            }
+
             $currentCount = $this->entrantRepository->countForCompetition($activeCompetition);
             if ($currentCount >= (int) ($lockedRow['entrant_capacity'] ?? $activeCompetition->getEntrantCapacity())) {
                 throw new \DomainException('competition_full');
