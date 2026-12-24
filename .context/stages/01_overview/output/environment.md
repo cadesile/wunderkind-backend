@@ -553,6 +553,11 @@ Run that file on its own if you need it covered.
   **This does not apply to local Lando**, which serves via its own bitnami nginx and
   a `devwithlando` PHP image — neither reads these files, so local responses still
   carry versions.
+- **PHP errors go to the container log, never into a response** — `display_errors` and
+  `display_startup_errors` are Off and `log_errors` On (`docker/php.ini`). PHP displays
+  errors by default and the base image ships no `php.ini`. The Symfony runtime turns
+  display off too, but only once `index.php` runs, so warnings from request parsing (e.g.
+  a multipart POST with no boundary) used to be printed ahead of the app's headers.
 - Postgres runs as a sibling container (`postgres-dev`/equivalent),
   deliberately kept off the `web` network so it's unreachable from the
   proxy or the other stack
