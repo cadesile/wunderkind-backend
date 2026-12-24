@@ -128,12 +128,17 @@ class ClubHubController extends AbstractController
             limit: 5,
         );
 
+        // Open cups, plus any still registering that one of the owner's clubs is in but the
+        // per-template lookup misses (a retired template, or a second open instance).
         $openCompetitions = [];
         foreach ($this->templateRepository->findAllActive() as $template) {
             $openInstance = $this->activeCompetitionRepository->findOpenForTemplate($template);
             if ($openInstance !== null) {
-                $openCompetitions[] = $this->competitionResponseBuilder->serializeInstanceSummary($openInstance, $club);
+                $openCompetitions[(string) $openInstance->getId()] = $this->competitionResponseBuilder->serializeInstanceSummary($openInstance, $club);
             }
+        }
+        foreach ($this->entrantRepository->findRegisteringCompetitionsForOwner($user) as $entered) {
+            $openCompetitions[(string) $entered->getId()] ??= $this->competitionResponseBuilder->serializeInstanceSummary($entered, $club);
         }
 
         return $this->json([
@@ -149,7 +154,7 @@ class ClubHubController extends AbstractController
             'topChallenges' => array_map(fn (FriendlyChallenge $c) => $this->friendlyService->serializeChallengeItem($c, $club), $boardChallenges),
             'upcoming'      => array_slice($upcoming, 0, 5),
             'recent'        => $recent,
-            'open'          => $openCompetitions,
+            'open'          => array_values($openCompetitions),
             // Both come from HallOfFameService so the hub cannot drift from
             // GET /api/competitions/champions, which is how the trophy on these rows came to
             // be read through two different code paths. `champions` is the current holder per

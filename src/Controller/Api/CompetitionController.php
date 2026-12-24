@@ -238,6 +238,10 @@ class CompetitionController extends AbstractController
                     => $this->json(['error' => $e->getMessage(), 'cardLimit' => $template->getCardLimit()], Response::HTTP_UNPROCESSABLE_ENTITY),
                 'registration_closed' => $this->json(['error' => 'registration_closed'], Response::HTTP_CONFLICT),
                 'competition_full'    => $this->json(['error' => 'competition_full'], Response::HTTP_CONFLICT),
+                'owner_already_entered' => $this->json([
+                    'error'   => 'owner_already_entered',
+                    'message' => 'Owners are only allowed to enter one of their clubs into a cup at a time.',
+                ], Response::HTTP_CONFLICT),
                 'insufficient_funds'  => $this->json([
                     'error'    => 'insufficient_funds',
                     'required' => $template->getEntryFeePence(),

@@ -390,6 +390,49 @@ class CompetitionControllerTest extends WebTestCase
         $this->assertSame($firstEntrantId, $this->responseJson()['entrantId']);
     }
 
+    public function testAnOwnerCanOnlyHaveOneClubInACupAtATime(): void
+    {
+        $template = $this->createTemplate(capacity: 4);
+        $template->setEntryFeePence(1_000);
+        $instance = $this->createOpenInstance($template);
+        $first    = $this->createClub('First FC');
+        $second   = new Club('Second FC', $first->getUser());
+        $second->setBalance(50_000);
+        $this->em->persist($second);
+        $this->em->flush();
+
+        $firstId    = (string) $first->getId();
+        $secondId   = (string) $second->getId();
+        $register   = sprintf('/api/competitions/%s/register', $instance->getId());
+        $firstBody  = json_encode($this->validSnapshotPayload($firstId, 'First FC'), JSON_THROW_ON_ERROR);
+        $secondBody = json_encode($this->validSnapshotPayload($secondId, 'Second FC'), JSON_THROW_ON_ERROR);
+
+        $this->login($first);
+        $this->authenticatedRequest('POST', $register, $firstBody);
+        self::assertResponseStatusCodeSame(201);
+
+        // The hub tells the second club that the first one holds the owner's place.
+        $asSecond = ['HTTP_X_CLUB_ID' => $secondId];
+        $this->authenticatedRequest('GET', '/api/club/hub', null, $asSecond);
+        self::assertResponseIsSuccessful();
+        $open = json_decode((string) $this->client->getResponse()->getContent(), true)['open'];
+        self::assertCount(1, $open);
+        self::assertSame('none', $open[0]['viewer']['relation']);
+        self::assertSame(['clubId' => $firstId, 'clubName' => 'First FC'], $open[0]['viewer']['ownerEntry']);
+
+        // Refused, and nothing charged.
+        $this->authenticatedRequest('POST', $register, $secondBody, $asSecond);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('owner_already_entered', json_decode((string) $this->client->getResponse()->getContent(), true)['error']);
+        self::assertSame(50_000, $this->em->find(Club::class, $secondId)->getBalance());
+
+        // Withdrawing the first club frees the owner's place.
+        $this->authenticatedRequest('POST', sprintf('/api/competitions/%s/withdraw', $instance->getId()), '{}');
+        self::assertResponseIsSuccessful();
+        $this->authenticatedRequest('POST', $register, $secondBody, $asSecond);
+        self::assertResponseStatusCodeSame(201);
+    }
+
     public function testCapacityFillLocksInstanceGeneratesRoundsAndAllowsResubmit(): void
     {
         $template = $this->createTemplate(capacity: 4);

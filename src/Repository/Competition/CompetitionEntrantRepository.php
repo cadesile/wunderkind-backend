@@ -5,6 +5,8 @@ namespace App\Repository\Competition;
 use App\Entity\Competition\ActiveCompetition;
 use App\Entity\Competition\CompetitionEntrant;
 use App\Entity\Club;
+use App\Entity\User;
+use App\Enum\Competition\ActiveCompetitionStatus;
 use App\Enum\Competition\CompetitionEntrantStatus;
 use App\Enum\Competition\EntrantSquadState;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -29,6 +31,64 @@ class CompetitionEntrantRepository extends ServiceEntityRepository
             ->setParameter('club', $club->getId())
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * The owner's live entry in this competition, through whichever of their clubs holds it.
+     *
+     * An owner may have one club in a cup at a time (Courtney, 2026-12-24). A withdrawn entry
+     * has given its slot back, so it does not count. `$prefer` comes first when an owner has
+     * more than one entry, which only cups filled before the rule can show.
+     */
+    public function findOwnerEntry(ActiveCompetition $activeCompetition, User $owner, ?Club $prefer = null): ?CompetitionEntrant
+    {
+        $entries = $this->createQueryBuilder('e')
+            ->innerJoin('e.club', 'c')
+            ->addSelect('c')
+            ->where('e.activeCompetition = :competition')
+            ->andWhere('c.user = :owner')
+            ->andWhere('e.status != :withdrawn')
+            ->setParameter('competition', $activeCompetition->getId())
+            ->setParameter('owner', $owner->getId())
+            ->setParameter('withdrawn', CompetitionEntrantStatus::WITHDRAWN)
+            ->orderBy('e.registeredAt', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        foreach ($entries as $entry) {
+            if ($prefer !== null && $entry->getClub()?->getId()->equals($prefer->getId())) {
+                return $entry;
+            }
+        }
+
+        return $entries[0] ?? null;
+    }
+
+    /** @return list<ActiveCompetition> Competitions still registering that any of the owner's clubs is in. */
+    public function findRegisteringCompetitionsForOwner(User $owner): array
+    {
+        $entries = $this->createQueryBuilder('e')
+            ->innerJoin('e.club', 'c')
+            ->innerJoin('e.activeCompetition', 'a')
+            ->addSelect('a')
+            ->where('c.user = :owner')
+            ->andWhere('a.status = :registering')
+            ->andWhere('e.status != :withdrawn')
+            ->setParameter('owner', $owner->getId())
+            ->setParameter('registering', ActiveCompetitionStatus::REGISTERING)
+            ->setParameter('withdrawn', CompetitionEntrantStatus::WITHDRAWN)
+            ->orderBy('e.registeredAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        $competitions = [];
+        foreach ($entries as $entry) {
+            $competition = $entry->getActiveCompetition();
+            $competitions[(string) $competition->getId()] = $competition;
+        }
+
+        return array_values($competitions);
     }
 
     /**
