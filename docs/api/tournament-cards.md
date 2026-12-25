@@ -25,21 +25,36 @@ before the roll and the app polls the pack.
 
 ## Registration
 
-`POST /api/competitions/{id}/register` takes `cards: [ownerCardId]` beside the snapshot. At most
-the template's `cardLimit` (default 5, 0 = no cards), one per effect, each the owner's and
-`ready`. They become `entered` in the registration transaction; errors (422):
-`cards_not_allowed`, `too_many_cards`, `duplicate_card_effect`, `card_unavailable`.
-Withdrawal or a cancelled cup returns entered cards to `ready`.
+Since 2026-12-25 a card is played in **one round**. `POST /api/competitions/{id}/register` takes,
+beside the snapshot:
 
-The competition's `viewer` block carries `cards` (the viewer's own entry only) and `cardLimit`.
+- `cards: [ownerCardId]`
+- `cardRounds: {ownerCardId: roundIndex}`, 1-based. Older apps leave it out: their cards are spread
+  one round at a time from round 1, Fee Back first.
+
+A round holds at most the cup's `cardsPerRound`, one per effect; the same effect may be played again
+in another round. Fee Back can only be played in round 1. Each card must be the owner's and `ready`.
+They become `entered` in the registration transaction; errors (422): `cards_not_allowed`,
+`too_many_cards`, `duplicate_card_effect`, `card_wrong_round`, `card_unavailable`. Withdrawal or a
+cancelled cup returns entered cards to `ready`.
+
+`cardsPerRound` is copied onto a cup when it opens: the template's own value, else Game Config
+`tournamentCardsPerRound` (default 1). 0 = a no-cards cup. An edit never changes a cup already open.
+
+Competitions and their `viewer` block carry `cardsPerRound` and `cardLimit` (every slot in the cup,
+`cardsPerRound` x rounds). `viewer.cards` is the viewer's own entry only; each has a `roundIndex`.
 No other club can see an entry's cards before the tie.
+
+Cups that were already running on 2026-12-25 have `cardsPerRound: null` and finish under the old
+rules (`owner_tournament_card.round_index` null = next tie, 0 = every tie).
 
 ## After a tie
 
 `GET /api/matches/{id}` → `tournamentCards`: `null` before the result, else
 `[{side, card: def, verdict, cancelled, effectKey}]` for both sides. Verdicts: `decisive`,
 `helped`, `no_difference`, `cancelled`, `not_needed` (from a seeded replay without the side's
-cards). Match cards are spent after their tie; cup cards when the run ends. Prize Boost and Fee
+cards). A card is spent after its tie; cards for rounds the entry never
+plays (knocked out, walkover) go back to `ready`. Prize Boost and Fee
 Back pay as `TOURNAMENT_CARD_BONUS` inbox offers (`ledger_delta`).
 
 ## Earned packs

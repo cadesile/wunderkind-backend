@@ -5,6 +5,7 @@ namespace App\Entity\Competition;
 use App\Enum\Competition\ActiveCompetitionStatus;
 use App\Enum\Competition\CompetitionDuration;
 use App\Repository\Competition\ActiveCompetitionRepository;
+use App\Service\Competition\BracketLabeler;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\UuidV7;
 
@@ -33,6 +34,9 @@ use Symfony\Component\Uid\UuidV7;
 )]
 class ActiveCompetition
 {
+    public const DEFAULT_CARDS_PER_ROUND = 1;
+    public const MAX_CARDS_PER_ROUND = 5;
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
     private UuidV7 $id;
@@ -49,6 +53,14 @@ class ActiveCompetition
 
     #[ORM\Column(type: 'string', enumType: CompetitionDuration::class)]
     private CompetitionDuration $durationOption;
+
+    /**
+     * Tournament cards a club may play in each round, fixed when the cup opens so a later admin
+     * edit never changes a cup people have entered. Null = a cup already running when this
+     * arrived (2026-12-25), which finishes under the old whole-entry limit.
+     */
+    #[ORM\Column(type: 'smallint', nullable: true)]
+    private ?int $cardsPerRound;
 
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $registrationOpenedAt;
@@ -81,6 +93,7 @@ class ActiveCompetition
         $this->status                 = ActiveCompetitionStatus::REGISTERING;
         $this->entrantCapacity        = $template->getEntrantCapacity();
         $this->durationOption         = $template->getDurationOption();
+        $this->cardsPerRound          = $template->getCardsPerRound() ?? self::DEFAULT_CARDS_PER_ROUND;
         $this->registrationOpenedAt   = new \DateTimeImmutable();
         $this->createdAt              = new \DateTimeImmutable();
     }
@@ -95,6 +108,17 @@ class ActiveCompetition
     public function getEntrantCapacity(): int { return $this->entrantCapacity; }
 
     public function getDurationOption(): CompetitionDuration { return $this->durationOption; }
+
+    public function getCardsPerRound(): ?int { return $this->cardsPerRound; }
+    public function setCardsPerRound(?int $v): static { $this->cardsPerRound = $v; return $this; }
+
+    public function getRoundCount(): int { return count(BracketLabeler::labelsForCapacity($this->entrantCapacity)); }
+
+    /** Most cards one entry may hold over the whole cup. */
+    public function getCardSlots(): int
+    {
+        return $this->cardsPerRound === null ? $this->template->getCardLimit() : $this->cardsPerRound * $this->getRoundCount();
+    }
 
     public function getRegistrationOpenedAt(): \DateTimeImmutable { return $this->registrationOpenedAt; }
 

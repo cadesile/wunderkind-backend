@@ -64,7 +64,14 @@ class CompetitionTemplate
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
     private int $victorPrize = 0;
 
-    /** Most tournament cards one entry may play. 0 = a no-cards cup. */
+    /**
+     * Tournament cards a club may play in each round. Null = the global value (Game Config,
+     * tournamentCardsPerRound); 0 = a no-cards cup. Copied onto an instance when it opens.
+     */
+    #[ORM\Column(type: 'smallint', nullable: true)]
+    private ?int $cardsPerRound = null;
+
+    /** Whole-entry limit from before 2026-12-25. Read only for cups that were already running then. */
     #[ORM\Column(type: 'smallint', options: ['default' => 5])]
     private int $cardLimit = 5;
 
@@ -221,6 +228,9 @@ class CompetitionTemplate
 
     public function getVictorPrize(): int { return $this->victorPrize; }
     public function setVictorPrize(int $victorPrize): static { $this->victorPrize = $victorPrize; return $this; }
+
+    public function getCardsPerRound(): ?int { return $this->cardsPerRound; }
+    public function setCardsPerRound(?int $v): static { $this->cardsPerRound = $v === null ? null : max(0, min(ActiveCompetition::MAX_CARDS_PER_ROUND, $v)); return $this; }
 
     public function getCardLimit(): int { return $this->cardLimit; }
     public function setCardLimit(int $cardLimit): static { $this->cardLimit = max(0, min(10, $cardLimit)); return $this; }

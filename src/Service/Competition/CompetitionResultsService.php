@@ -322,7 +322,7 @@ class CompetitionResultsService
             }
 
             foreach ($winners as $winner) {
-                $this->cardService?->spendAll($winner);
+                $this->cardService?->closeRun($winner, $round->getRoundIndex() + 1);
                 $winner->setStatus(CompetitionEntrantStatus::WINNER);
                 $this->rewardApplierService->applyVictorPrize($winner, $activeCompetition);
             }
@@ -426,6 +426,9 @@ class CompetitionResultsService
             $fixture->setStatus(CompetitionFixtureStatus::BYE);
             $fixture->setWinnerEntrant($survivor);
             $fixture->setProcessedAt($now);
+            if ($survivor !== null) {
+                $this->cardService?->releaseRound($survivor, $round->getRoundIndex());
+            }
 
             return $survivor;
         }
@@ -458,7 +461,7 @@ class CompetitionResultsService
         $cardsBySide = ['home' => [], 'away' => []];
         $cardPlan    = null;
         if ($this->cardService !== null) {
-            $cardsBySide = ['home' => $this->cardService->enteredCards($home), 'away' => $this->cardService->enteredCards($away)];
+            $cardsBySide = ['home' => $this->cardService->enteredCards($home, $round->getRoundIndex()), 'away' => $this->cardService->enteredCards($away, $round->getRoundIndex())];
             if ($cardsBySide['home'] !== [] || $cardsBySide['away'] !== []) {
                 $cardPlan = $this->cardService->plan($cardsBySide['home'], $cardsBySide['away']);
             }
@@ -548,6 +551,8 @@ class CompetitionResultsService
         if ($cardPlan !== null && $this->cardService !== null) {
             $this->cardService->recordTie($result, $round, $home, $away, $winner, $cardPlan, $matchResult, $cardsBySide, $replays);
         }
+        // The beaten side's cards for rounds it will not reach go back to its owner.
+        $this->cardService?->closeRun($loser, $round->getRoundIndex() + 1);
 
         $fixture->setStatus(CompetitionFixtureStatus::COMPLETE);
         $fixture->setWinnerEntrant($winner);
@@ -665,7 +670,9 @@ class CompetitionResultsService
         $fixture->setWinnerEntrant($winner);
         $fixture->setProcessedAt($now);
 
-        $this->cardService?->spendAll($loser);
+        // Nobody played, so this round's cards were not used on either side.
+        $this->cardService?->closeRun($loser, $round->getRoundIndex());
+        $this->cardService?->releaseRound($winner, $round->getRoundIndex());
         $loser->setStatus(CompetitionEntrantStatus::ELIMINATED);
         $loser->setEliminatedInRound($round);
 
