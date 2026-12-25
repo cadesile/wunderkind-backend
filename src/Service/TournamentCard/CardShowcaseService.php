@@ -67,7 +67,7 @@ final class CardShowcaseService
         'scout_report'     => "We know what they're planning.",
         'calm_heads'       => "Their pep talk won't work.",
         'tactical_reset'   => 'Their homework is wasted.',
-        'clean_sheet_pact' => 'Nothing gets past us.',
+        'clean_sheet_pact' => "Their Low cards won't work.",
     ];
 
     private const BAND_ORDER = ['low' => 0, 'mid' => 1, 'high' => 2];
