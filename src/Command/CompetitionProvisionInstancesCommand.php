@@ -3,7 +3,9 @@
 namespace App\Command;
 
 use App\Message\ResolveNewCompetitionAudienceForPushMessage;
+use App\Entity\Competition\ActiveCompetition;
 use App\Repository\Competition\CompetitionTemplateRepository;
+use App\Repository\GameConfigRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -33,6 +35,7 @@ class CompetitionProvisionInstancesCommand extends Command
         private readonly CompetitionTemplateRepository $templateRepository,
         private readonly EntityManagerInterface $em,
         private readonly MessageBusInterface $messageBus,
+        private readonly GameConfigRepository $gameConfigRepository,
     ) {
         parent::__construct();
     }
@@ -42,14 +45,16 @@ class CompetitionProvisionInstancesCommand extends Command
         $io          = new SymfonyStyle($input, $output);
         $now          = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
         $provisioned   = 0;
+        $tuning        = $this->gameConfigRepository->getConfig()->getResolvedClientTuning();
+        $globalCardsPerRound = max(0, min(ActiveCompetition::MAX_CARDS_PER_ROUND, (int) $tuning['tournamentCardsPerRound']));
 
         foreach ($this->templateRepository->findAllActive() as $template) {
             $id       = new UuidV7();
             $affected = $this->em->getConnection()->executeStatement(
                 <<<'SQL'
                 INSERT INTO active_competition
-                    (id, template_id, status, entrant_capacity, duration_option, registration_opened_at, created_at)
-                VALUES (:id, :templateId, 'registering', :capacity, :duration, :now, :now)
+                    (id, template_id, status, entrant_capacity, duration_option, cards_per_round, registration_opened_at, created_at)
+                VALUES (:id, :templateId, 'registering', :capacity, :duration, :cardsPerRound, :now, :now)
                 ON CONFLICT (template_id) WHERE (status = 'registering') DO NOTHING
                 SQL,
                 [
@@ -57,6 +62,8 @@ class CompetitionProvisionInstancesCommand extends Command
                     'templateId' => $template->getId()->toRfc4122(),
                     'capacity'   => $template->getEntrantCapacity(),
                     'duration'   => $template->getDurationOption()->value,
+                    // Fixed for this cup from here on: the template's own value, else the global one.
+                    'cardsPerRound' => $template->getCardsPerRound() ?? $globalCardsPerRound,
                     'now'        => $now,
                 ],
             );

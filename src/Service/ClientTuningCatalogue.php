@@ -45,10 +45,14 @@ final class ClientTuningCatalogue
         'exchange'            => 'Transfer Exchange',
         'wages'               => 'Wages',
         'staff-requests'      => 'Key Staff Requests',
+        'tournament-cards'    => 'Tournament Cards',
         'telemetry'           => 'Telemetry',
     ];
 
     public const KEYS = [
+        // Courtney, 2026-12-25. Read by the SERVER (CompetitionProvisionInstancesCommand) when a cup
+        // opens; the app reads the cup's own cardsPerRound, never this.
+        'tournamentCardsPerRound' => ['group' => 'tournament-cards', 'type' => 'int', 'default' => 1, 'label' => 'CARDS PER ROUND', 'help' => 'How many tournament cards a club may play in each round of a cup, 0 to 5. A tournament template can set its own. Applies to cups opened from now on; a cup already open keeps the value it opened with. Default 1.'],
         // Key staff requests (Courtney, 2026-12-20): the owner asks a key staff member for something on
         // their TALK tab; if they sign, it is a promise they owe the owner. The app reads all of these;
         // absent = these same defaults.
