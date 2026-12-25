@@ -36,6 +36,7 @@ final class ClientTuningCatalogue
         'transfers-contracts' => 'Transfers, Values & Contracts',
         'manager-mandate'     => 'Manager & Mandate',
         'economy'             => 'Economy Shares',
+        'facility-costs'      => 'Facility Running Costs',
         'player-reputation'   => 'Player Reputation',
         'youth-development'   => 'Youth & Development',
         'npc-clubs'           => 'NPC Clubs',
@@ -45,7 +46,6 @@ final class ClientTuningCatalogue
         'exchange'            => 'Transfer Exchange',
         'wages'               => 'Wages',
         'staff-requests'      => 'Key Staff Requests',
-        'facility-costs'      => 'Facility Running Costs',
         'telemetry'           => 'Telemetry',
     ];
 
