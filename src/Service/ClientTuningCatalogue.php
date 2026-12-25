@@ -45,6 +45,7 @@ final class ClientTuningCatalogue
         'exchange'            => 'Transfer Exchange',
         'wages'               => 'Wages',
         'staff-requests'      => 'Key Staff Requests',
+        'facility-costs'      => 'Facility Running Costs',
         'telemetry'           => 'Telemetry',
     ];
 
@@ -79,6 +80,12 @@ final class ClientTuningCatalogue
         'wagePremiumCeilingPercent' => ['group' => 'wages', 'type' => 'float', 'default' => 25, 'label' => 'WAGE PREMIUM CEILING %', 'help' => 'The most above market a rich club\'s in-form player may ask. Was 50 before 2026-12-20. Default 25.'],
         'wageRichnessFullRatio' => ['group' => 'wages', 'type' => 'float', 'default' => 2, 'label' => 'RICHNESS FULL RATIO', 'help' => 'Club wage scale (from its income wage share, investor money left out) divided by the tier\'s, at which a club counts as fully rich and its players reach the premium ceiling. Above 1. Default 2.'],
         'npcRenewalRepriceEnabled' => ['group' => 'wages', 'type' => 'bool', 'default' => true, 'label' => 'NPC RENEWALS RE-PRICE', 'help' => 'NPC renewals and youth promotions are priced at the club\'s tier market (as yours are). Untick to keep the old wage on renewal. Default on.'],
+        // Facility running costs (Courtney, 2026-12-25). The app charges by these and the server's funding
+        // estimate reads them too (FacilityUpkeepResolver). The base amount per facility stays on the
+        // facility template; the country's economy factor applies on top.
+        'facilityUpkeepRowPercents' => ['group' => 'facility-costs', 'type' => 'json', 'default' => [100, 75, 65, 50, 40, 20, 12, 7], 'label' => 'UPKEEP BY DIVISION (%)', 'help' => 'Share of the full upkeep and repair price a club pays, as a JSON list of eight, top of the economy ladder first. It follows the country\'s economy ladder row (World > Economy), not the tier number: a short country\'s bottom division can sit on row 8. Lower it if upkeep is crowding out wages in that division. Anything but eight numbers of 0 or more keeps the default. Default [100, 75, 65, 50, 40, 20, 12, 7].'],
+        'facilityUpkeepHighLevelGrowthPercent' => ['group' => 'facility-costs', 'type' => 'float', 'default' => 8, 'label' => 'UPKEEP GROWTH ABOVE LEVEL 10 (%)', 'help' => 'Upkeep grows by half with each level up to 10, then by this % a level. 8 makes level 20 cost about twice level 10. Default 8.'],
+        'facilityRepairWeeks' => ['group' => 'facility-costs', 'type' => 'float', 'default' => 5, 'label' => 'FULL REPAIR (WEEKS OF UPKEEP)', 'help' => 'Repairing a facility from 0% to 100% costs this many weeks of its own upkeep; a part repair costs its share. Was 10, at England\'s top rate in every division, before 2026-12-25. Default 5.'],
         // Transfer Exchange (Courtney, 2026-12-20): owner-to-owner player auctions. The server reads
         // these too (ExchangeService) — the app and the auctioneer always agree on the rules.
         'exchangeEnabled' => ['group' => 'exchange', 'type' => 'bool', 'default' => true, 'label' => 'EXCHANGE OPEN', 'help' => 'Untick to close the Transfer Exchange: no new listings, bids or buy nows. Live auctions still end and collect.'],
