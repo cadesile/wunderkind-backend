@@ -321,6 +321,12 @@ class NarrativeImportExportService
         $template->setMatchdayIncomeMultiplier(isset($row['matchdayIncomeMultiplier']) ? (float) $row['matchdayIncomeMultiplier'] : null);
         $template->setReputationBonus((float) ($row['reputationBonus'] ?? 0));
         $template->setMaxLevel((int) ($row['maxLevel'] ?? 5));
+        // A file exported before these existed says nothing about them, so it must not clear them.
+        foreach (['requiredFacilitySlug', 'requiredFacilityLevel', 'minClientApiVersion'] as $field) {
+            if (array_key_exists($field, $row)) {
+                $template->{'set' . ucfirst($field)}($row[$field]);
+            }
+        }
         $template->setDecayBase((float) ($row['decayBase'] ?? 2.0));
         $template->setBaseConstructionWeeks((int) ($row['baseConstructionWeeks'] ?? 4));
         $template->setSortOrder((int) ($row['sortOrder'] ?? 0));

@@ -299,6 +299,10 @@ class Club
     #[ORM\Column(type: 'smallint', options: ['unsigned' => true, 'default' => 0])]
     private int $fanMorale = 0;
 
+    /** A fan event is booked for the next home game, so the website draws the ground dressed for a carnival. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $fanEventBooked = false;
+
     /** Most recent non-null weekly attendance figure reported by the client */
     #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
     private int $lastWeeklyAttendance = 0;
@@ -514,6 +518,7 @@ class Club
     public function getFanCount(): int { return $this->fanCount; }
     public function getFanSentiment(): int { return $this->fanSentiment; }
     public function getFanMorale(): int { return $this->fanMorale; }
+    public function isFanEventBooked(): bool { return $this->fanEventBooked; }
     public function getLastWeeklyAttendance(): int { return $this->lastWeeklyAttendance; }
     public function getTotalSeasonAttendance(): int { return $this->totalSeasonAttendance; }
 
@@ -522,13 +527,14 @@ class Club
      * fanCount/fanSentiment/fanMorale are authoritative snapshots (latest wins, like reputation/balance).
      * weeklyAttendance, when present, also accumulates into the season total that backs the 'fanatics' leaderboard.
      *
-     * @param array{fanCount?: int, fanSentiment?: int, fanMorale?: int, weeklyAttendance?: int|null} $attendance
+     * @param array{fanCount?: int, fanSentiment?: int, fanMorale?: int, weeklyAttendance?: int|null, fanEventBooked?: bool} $attendance
      */
     public function applyAttendanceSnapshot(array $attendance): void
     {
         $this->fanCount     = (int) ($attendance['fanCount'] ?? $this->fanCount);
         $this->fanSentiment = (int) ($attendance['fanSentiment'] ?? $this->fanSentiment);
         $this->fanMorale    = (int) ($attendance['fanMorale'] ?? $this->fanMorale);
+        $this->fanEventBooked = (bool) ($attendance['fanEventBooked'] ?? $this->fanEventBooked);
 
         $weeklyAttendance = $attendance['weeklyAttendance'] ?? null;
         if ($weeklyAttendance !== null) {

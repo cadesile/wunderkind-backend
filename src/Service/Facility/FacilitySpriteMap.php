@@ -8,7 +8,7 @@ namespace App\Service\Facility;
  * Which game facility slug draws as which sprite id — GENERATED, DO NOT EDIT BY HAND.
  *
  * Regenerate:  bash scripts/build-facility-compositor.sh
- * Source sha:  0d5b65c38fefcd22
+ * Source sha:  5349b578a4d53244
  *
  * The sprite drop authors a `slug` on every facility (and STADIUM_SLUGS for the
  * stadium), so the mapping is stated once, upstream, in the same file that draws
@@ -52,6 +52,11 @@ final class FacilitySpriteMap
             'club_shop' => 'shop',
             'museum' => 'museum',
             'car_park' => 'carpark',
+            'media_centre' => 'media',
+            'north_boxes' => 'northBoxes',
+            'east_boxes' => 'eastBoxes',
+            'south_boxes' => 'southBoxes',
+            'west_boxes' => 'westBoxes',
         ],
     ];
 

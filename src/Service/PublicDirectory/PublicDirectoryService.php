@@ -614,8 +614,8 @@ class PublicDirectoryService
             $bySite[$site] = count(array_filter($sites[$site] ?? [], static fn ($v): bool => $v === true));
         }
         $stadium = $sites['stadium'] ?? [];
-        $bySite['stadium'] = count(array_filter(['shop', 'museum', 'carpark'], static fn (string $k): bool => (bool) ($stadium[$k] ?? false)))
-            + count(array_filter(['north', 'east', 'south', 'west'], static fn (string $k): bool => (int) ($stadium[$k] ?? 1) >= 2));
+        $bySite['stadium'] = count(array_filter(['shop', 'museum', 'carpark', 'media'], static fn (string $k): bool => (bool) ($stadium[$k] ?? false)))
+            + count(array_filter(['north', 'east', 'south', 'west'], static fn (string $k): bool => ($stadium[$k . 'Built'] ?? false) === true));
 
         return ['built' => array_sum($bySite), 'sites' => $bySite];
     }

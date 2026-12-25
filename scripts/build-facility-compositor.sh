@@ -82,6 +82,8 @@ FIXTURE="$SRC_DIR/__fixtures__/parity.json"
 # rather than checked twice.
 STADIUM_FIXTURE="$SRC_DIR/__fixtures__/stadium-v3.parity.json"
 STADIUM_GEOMETRY="$SRC_DIR/__fixtures__/stadium-v3.geometry.json"
+# The expanded ground (2026-12-25), which is what the app and the website both draw. The v3 fixture still
+# covers the classic ground behind STADIUM_V3_LOOK.
 OUT="public/assets/facility-compositor.js"
 PHP_OUT="src/Service/Facility/FacilitySpriteMap.php"
 ESBUILD="$APP_DIR/node_modules/.bin/esbuild"
@@ -89,6 +91,7 @@ ESBUILD="$APP_DIR/node_modules/.bin/esbuild"
 [[ -f "$SRC_DIR/stadiumConfig.ts" ]] || { echo "stadiumConfig.ts not found in $SRC_DIR" >&2; exit 1; }
 [[ -f "$FIXTURE" ]] || { echo "parity fixture not found at $FIXTURE" >&2; exit 1; }
 [[ -f "$STADIUM_FIXTURE" ]] || { echo "stadium v3 parity fixture not found at $STADIUM_FIXTURE" >&2; exit 1; }
+[[ -f "$SRC_DIR/__fixtures__/stadium-v4.parity.json" ]] || { echo "stadium v4 parity fixture not found in $SRC_DIR/__fixtures__" >&2; exit 1; }
 [[ -f "$STADIUM_GEOMETRY" ]] || { echo "stadium v3 geometry fixture not found at $STADIUM_GEOMETRY" >&2; exit 1; }
 [[ -x "$ESBUILD" ]] || { echo "esbuild not found at $ESBUILD (run npm install in $APP_DIR)" >&2; exit 1; }
 
@@ -98,28 +101,29 @@ SRC_DIR="$(cd "$SRC_DIR" && pwd)"
 FIXTURE="$SRC_DIR/__fixtures__/parity.json"
 STADIUM_FIXTURE="$SRC_DIR/__fixtures__/stadium-v3.parity.json"
 STADIUM_GEOMETRY="$SRC_DIR/__fixtures__/stadium-v3.geometry.json"
+STADIUM_V4_FIXTURE="$SRC_DIR/__fixtures__/stadium-v4.parity.json"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-for f in isoEngine plotSite stadiumConfig stadiumSurrounds trainingGroundConfig medicalCentreConfig scoutingConfig; do
+for f in isoEngine plotSite stadiumConfig stadiumCarnival stadiumGround stadiumParts stadiumSurrounds trainingGroundConfig medicalCentreConfig scoutingConfig; do
   cp "$SRC_DIR/$f.ts" "$WORK/$f.ts"
 done
 cp scripts/facility-compositor/entry.ts "$WORK/entry.ts"
 
 # ── 1. Parity gate: the source must still match the approved web builders ─────
-for f in isoEngine plotSite stadiumConfig stadiumSurrounds trainingGroundConfig medicalCentreConfig scoutingConfig; do
+for f in isoEngine plotSite stadiumConfig stadiumCarnival stadiumGround stadiumParts stadiumSurrounds trainingGroundConfig medicalCentreConfig scoutingConfig; do
   "$ESBUILD" "$WORK/$f.ts" --format=esm --target=es2020 --outfile="$WORK/$f.mjs" >/dev/null
 done
 # esbuild leaves the import specifiers as written ('./isoEngine'), which Node's
 # ESM loader will not resolve to a .mjs — rewrite them to the emitted filenames.
-sed -i '' -e "s#\(from \"\./[A-Za-z]*\)\"#\1.mjs\"#g" "$WORK"/*.mjs
+sed -i.bak -e "s#\(from \"\./[A-Za-z]*\)\"#\1.mjs\"#g" "$WORK"/*.mjs
 
 cat > "$WORK/parity.mjs" <<'PARITY'
 import { readFileSync } from 'node:fs';
 import { parityHash } from './isoEngine.mjs';
 import {
-  stadiumPixels, DEFAULT_STADIUM_CONFIG, STADIUM_V2_LOOK,
+  stadiumPixels, DEFAULT_STADIUM_CONFIG, STADIUM_V2_LOOK, STADIUM_V3_LOOK,
   STADIUM_GEOMETRY, FLOODLIGHT_ARCH, SCOREBOARD_STAND,
 } from './stadiumConfig.mjs';
 import { SURROUND_RING, SURROUND_SPURS, SURROUND_TREE_DENSITY, SURROUND_THUMB } from './stadiumSurrounds.mjs';
@@ -139,6 +143,7 @@ const sites = {
 const fx        = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const stadiumFx = JSON.parse(readFileSync(process.argv[3], 'utf8'));
 const geomFx    = JSON.parse(readFileSync(process.argv[4], 'utf8'));
+const v4Fx      = JSON.parse(readFileSync(process.argv[5], 'utf8'));
 
 let fail = 0, total = 0;
 
@@ -184,8 +189,9 @@ for (const [site, cases] of Object.entries(fx)) {
 // STADIUM_V2_LOOK. The second set is what proves v3 did not quietly move
 // anything it claimed to leave alone.
 for (const [name, c] of Object.entries(stadiumFx.cases)) {
-  check(`stadium/${name}`, stadiumPixels, DEFAULT_STADIUM_CONFIG, c);
+  check(`stadium/${name}`, stadiumPixels, DEFAULT_STADIUM_CONFIG, { ...c, options: { ...STADIUM_V3_LOOK, ...optionsOf(c) } });
 }
+for (const [name, c] of Object.entries(v4Fx.cases)) check(`stadium/v4/${name}`, stadiumPixels, DEFAULT_STADIUM_CONFIG, c);
 for (const [name, c] of Object.entries(stadiumFx.v2Look)) {
   check(`stadium/v2Look/${name}`, stadiumPixels, DEFAULT_STADIUM_CONFIG, {
     ...c,
@@ -223,12 +229,12 @@ for (const [label, [got, want]] of Object.entries(geomChecks)) {
   if (!ok) fail++;
 }
 
-console.log(`  parity: ${total - fail}/${total} cases match (${Object.keys(stadiumFx.cases).length} stadium v3 + ${Object.keys(stadiumFx.v2Look).length} v2-look + the other three sites), geometry checked`);
+console.log(`  parity: ${total - fail}/${total} cases match (${Object.keys(v4Fx.cases).length} stadium v4 + ${Object.keys(stadiumFx.cases).length} v3 + ${Object.keys(stadiumFx.v2Look).length} v2-look + the other three sites), geometry checked`);
 process.exit(fail ? 1 : 0);
 PARITY
 
 echo "Checking parity against $FIXTURE + $STADIUM_FIXTURE"
-( cd "$WORK" && node parity.mjs "$FIXTURE" "$STADIUM_FIXTURE" "$STADIUM_GEOMETRY" )
+( cd "$WORK" && node parity.mjs "$FIXTURE" "$STADIUM_FIXTURE" "$STADIUM_GEOMETRY" "$STADIUM_V4_FIXTURE" )
 
 # ── 2. Bundle entry + all four sites + isoEngine into one browser IIFE ───────
 "$ESBUILD" "$WORK/entry.ts" \
@@ -237,18 +243,19 @@ echo "Checking parity against $FIXTURE + $STADIUM_FIXTURE"
 # esbuild stamps each module's source path into a comment, and $WORK is a random
 # mktemp directory — so without this the bundle differs on every run even when
 # nothing changed. Rewrite them to stable names so a no-op rebuild is a no-op diff.
-sed -i '' -e "s#// .*/\([A-Za-z]*\)\.ts\$#// \1.ts (from the shared assets, see header)#" \
+sed -i.bak -e "s#// .*/\([A-Za-z]*\)\.ts\$#// \1.ts (from the shared assets, see header)#" \
           -e "s#// entry\.ts (from the shared assets, see header)\$#// scripts/facility-compositor/entry.ts#" "$WORK/bundle.js"
 
-SRC_HASH="$(cat "$SRC_DIR"/{isoEngine,plotSite,stadiumConfig,stadiumSurrounds,trainingGroundConfig,medicalCentreConfig,scoutingConfig}.ts | shasum -a 256 | cut -c1-16)"
+SRC_HASH="$(cat "$SRC_DIR"/{isoEngine,plotSite,stadiumConfig,stadiumCarnival,stadiumGround,stadiumParts,stadiumSurrounds,trainingGroundConfig,medicalCentreConfig,scoutingConfig}.ts | shasum -a 256 | cut -c1-16)"
 
 {
   echo "// Landing-page facility compositor — GENERATED, DO NOT EDIT BY HAND."
   echo "//"
   echo "// Regenerate:  bash scripts/build-facility-compositor.sh"
   echo "//"
-  echo "// Source:      assets/Components/facilitiesV2/facilities/{isoEngine,plotSite,"
-  echo "//              stadiumSprite,trainingGroundSprite,medicalCentreSprite,scoutingSprite}.ts"
+  echo "// Source:      wunderkind-app src/components/facility-sprites/{isoEngine,plotSite,"
+  echo "//              stadiumConfig,stadiumCarnival,stadiumGround,stadiumParts,stadiumSurrounds,trainingGroundConfig,"
+  echo "//              medicalCentreConfig,scoutingConfig}.ts"
   echo "// Source sha:  $SRC_HASH"
   echo "//"
   echo "// No build timestamp on purpose: the output is then byte-identical when"

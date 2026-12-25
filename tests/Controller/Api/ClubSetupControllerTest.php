@@ -216,6 +216,26 @@ class ClubSetupControllerTest extends WebTestCase
         self::assertSame('unknown_facility', $this->json()['error']);
     }
 
+    /** Executive boxes need a level 11 stand, which no club in setup has. */
+    public function testAFacilityThatNeedsAnotherFirstIsRefused(): void
+    {
+        $this->accountWithClub(creditPence: 1_000_000);
+
+        $pitch = $this->em->getRepository(FacilityTemplate::class)->findOneBy(['slug' => 'training_pitch']);
+        $pitch->setRequiredFacilitySlug('strength_suite');
+        $pitch->setRequiredFacilityLevel(3);
+        $this->em->flush();
+
+        try {
+            $this->authedRequest('POST', '/api/club/facilities/training', ['levels' => ['training_pitch' => 1]]);
+
+            self::assertResponseStatusCodeSame(422);
+            self::assertSame('unknown_facility', $this->json()['error']);
+        } finally {
+            $this->connection->executeStatement("UPDATE facility_template SET required_facility_slug = NULL, required_facility_level = NULL WHERE slug = 'training_pitch'");
+        }
+    }
+
     public function testALevelAboveTheTemplateMaximumIsRefused(): void
     {
         $this->accountWithClub(creditPence: 100_000_000);

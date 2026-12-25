@@ -89,7 +89,19 @@ class FacilityTemplateCrudController extends AbstractCrudController
             ->setNumDecimals(2)
             ->hideOnIndex();
         yield IntegerField::new('maxLevel')
-            ->setHelp('Maximum upgrade level (default 5)');
+            ->setHelp('Maximum upgrade level. The app draws stands up to 20 and everything else up to 10; a set of executive boxes is 1. Apps older than the stadium expansion are sent 10 at most.');
+        yield TextField::new('requiredFacilitySlug', 'Needs facility')
+            ->setRequired(false)
+            ->setHelp('Slug of a facility the club must have first, e.g. north_stand. Blank = no requirement. A facility with a requirement cannot be bought during club setup and is not given to generated NPC clubs.')
+            ->hideOnIndex();
+        yield IntegerField::new('requiredFacilityLevel', 'Needs it at level')
+            ->setRequired(false)
+            ->setHelp('Level that facility must have reached, e.g. 11 for "above level 10".')
+            ->hideOnIndex();
+        yield IntegerField::new('minClientApiVersion', 'Oldest app version')
+            ->setRequired(false)
+            ->setHelp('App API version that first understands this facility. Older apps are not sent it. 3 = the stadium expansion. Blank = every app.')
+            ->hideOnIndex();
         yield IntegerField::new('baseConstructionWeeks', 'Base Construction Weeks')
             ->setHelp('Weeks to build at level 1. Scales with level. 0 = instant.')
             ->hideOnIndex();
