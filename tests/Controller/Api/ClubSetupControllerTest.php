@@ -471,12 +471,10 @@ class ClubSetupControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $projection = $this->json()['projection'];
 
-        // weeklyUpkeepBase is 1000 on the seeded template, and upkeep is `base x 1.5^level`
-        // — so a level-1 facility runs at 1500, not 1000. That is 50% more than this test
-        // asserted before 2026-11-12, when the server was aligned to the charge the app
-        // actually makes; see FacilityCostCalculator::weeklyUpkeep().
-        self::assertSame(1500, $projection['facilityUpkeepPerWeekPence']);
-        self::assertSame(1500 * $projection['weeks'], $projection['facilityUpkeepPence']);
+        // 1000 base x 1.5 at level 1, at the 7% the lowest of eight divisions pays. A club with
+        // no country is priced at parity. See FacilityUpkeepResolver.
+        self::assertSame(105, $projection['facilityUpkeepPerWeekPence']);
+        self::assertSame(105 * $projection['weeks'], $projection['facilityUpkeepPence']);
         self::assertFalse($projection['wagesIncluded']);
     }
 
