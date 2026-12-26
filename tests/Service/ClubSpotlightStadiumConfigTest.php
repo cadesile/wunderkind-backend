@@ -39,6 +39,27 @@ class ClubSpotlightStadiumConfigTest extends TestCase
         return $service->buildStadium($club, $recentResults);
     }
 
+    /** The app dresses the ground for a booked fan event; the flag arrives with the weekly sync's fan snapshot. */
+    public function testABookedFanEventDressesTheGround(): void
+    {
+        $facilityRepo = $this->createStub(ClubFacilityRepository::class);
+        $facilityRepo->method('findBy')->willReturn([]);
+        $builder = new FacilityConfigBuilder($facilityRepo);
+        $club    = $this->club();
+
+        self::assertFalse($builder->buildStadium($club, [])['carnival']);
+
+        $club->applyAttendanceSnapshot(['fanEventBooked' => true]);
+        self::assertTrue($builder->buildStadium($club, [])['carnival']);
+
+        // A snapshot from an app that does not send the flag leaves it alone; the sync DTO defaults it to false.
+        $club->applyAttendanceSnapshot(['fanCount' => 10]);
+        self::assertTrue($builder->buildStadium($club, [])['carnival']);
+
+        $club->applyAttendanceSnapshot(['fanEventBooked' => false]);
+        self::assertFalse($builder->buildStadium($club, [])['carnival']);
+    }
+
     private function club(?array $homeKitConfig = null): Club
     {
         $user = new User('owner@spotlight.test');
@@ -131,11 +152,10 @@ class ClubSpotlightStadiumConfigTest extends TestCase
         // museum defaults to FALSE in the compositor, so a built museum is the
         // case that silently never rendered before.
         $this->assertTrue($config['museum']);
-        // Doubled, like the stands: every StadiumConfig level field runs 1-10
-        // since the v2 sprite redrew the buildings for 10 levels.
-        $this->assertSame(6, $config['shopLevel']);
-        $this->assertSame(4, $config['museumLevel']);
-        $this->assertSame(2, $config['carparkLevel']);
+        // The game's own levels, which is what the app draws.
+        $this->assertSame(3, $config['shopLevel']);
+        $this->assertSame(2, $config['museumLevel']);
+        $this->assertSame(1, $config['carparkLevel']);
     }
 
     /**
@@ -217,8 +237,22 @@ class ClubSpotlightStadiumConfigTest extends TestCase
     {
         $config = $this->stadiumConfig(['north_stand' => 3, 'east_stand' => 0]);
 
-        $this->assertSame(6, $config['north'], 'FacilityTemplate 1-5 doubles into the sprite 1-10 scale.');
+        $this->assertSame(3, $config['north'], 'the level the app draws');
         $this->assertSame(1, $config['east'], 'An unbuilt stand floors at 1 rather than vanishing.');
+        $this->assertTrue($config['northBuilt']);
+        $this->assertFalse($config['eastBuilt'], 'so the page can still tell the two apart');
+    }
+
+    public function testStandsBoxesAndTheMediaCentreReachTheSprite(): void
+    {
+        $config = $this->stadiumConfig(['north_stand' => 17, 'north_boxes' => 1, 'south_stand' => 25, 'media_centre' => 4]);
+
+        $this->assertSame(17, $config['north']);
+        $this->assertTrue($config['northBoxes']);
+        $this->assertFalse($config['southBoxes']);
+        $this->assertSame(20, $config['south'], 'clamped to what the sprite can draw');
+        $this->assertTrue($config['media']);
+        $this->assertSame(4, $config['mediaLevel']);
     }
 }
 

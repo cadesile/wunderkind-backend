@@ -19,7 +19,6 @@ use App\Enum\PlayerStatus;
 use App\Enum\StaffRole;
 use App\Enum\TransferType;
 use App\Repository\ClubFacilityRepository;
-use App\Repository\FacilityTemplateRepository;
 use App\Repository\GameConfigRepository;
 use App\Repository\InboxMessageRepository;
 use App\Repository\UserLedgerRepository;
@@ -30,6 +29,7 @@ use App\Repository\PlayerCareerStatRepository;
 use App\Repository\StaffCareerProfileRepository;
 use App\Repository\SyncRecordRepository;
 use App\Repository\TacticalAdvantageRepository;
+use App\Service\Facility\ClientFacilityCatalogue;
 use App\Service\Leaderboard\ActivePeriodService;
 use App\Service\Leaderboard\LeaderboardPeriod;
 use Doctrine\ORM\EntityManagerInterface;
@@ -48,7 +48,7 @@ class SyncService
         private readonly EconomicService                $economicService,
         private readonly InboxService                   $inboxService,
         private readonly GameConfigRepository           $gameConfigRepository,
-        private readonly FacilityTemplateRepository     $facilityTemplateRepository,
+        private readonly ClientFacilityCatalogue        $clientFacilityCatalogue,
         private readonly NpcClubRepository              $npcClubRepository,
         private readonly LeagueRepository               $leagueRepository,
         private readonly TacticalAdvantageRepository    $tacticalAdvantageRepository,
@@ -547,8 +547,8 @@ class SyncService
         ];
 
         $facilityTemplates = array_map(
-            fn ($t) => [...$t->toArray(), 'images' => $this->facilityImageResolver->resolve($t->getSlug())],
-            $this->facilityTemplateRepository->getActiveTemplates(),
+            fn (array $t) => [...$t, 'images' => $this->facilityImageResolver->resolve($t['slug'])],
+            $this->clientFacilityCatalogue->forRequest(),
         );
 
         $tacticalMatrix = array_map(fn (TacticalAdvantage $ta) => [

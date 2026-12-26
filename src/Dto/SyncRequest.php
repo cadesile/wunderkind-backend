@@ -257,17 +257,18 @@ class SyncRequest
      * weeklyAttendance is null on weeks with no home fixture.
      * Missing from older clients defaults to all-zero / null.
      *
-     * @var array{fanCount: int, fanSentiment: int, fanMorale: int, weeklyAttendance: int|null}
+     * @var array{fanCount: int, fanSentiment: int, fanMorale: int, weeklyAttendance: int|null, fanEventBooked: bool}
      */
     public array $attendance = [
         'fanCount'         => 0,
         'fanSentiment'     => 0,
         'fanMorale'        => 0,
         'weeklyAttendance' => null,
+        'fanEventBooked'   => false,
     ];
 
     /**
-     * @param array{fanCount?: int, fanSentiment?: int, fanMorale?: int, weeklyAttendance?: int|null} $attendance
+     * @param array{fanCount?: int, fanSentiment?: int, fanMorale?: int, weeklyAttendance?: int|null, fanEventBooked?: bool} $attendance
      */
     public function setAttendance(array $attendance): void
     {
@@ -276,6 +277,7 @@ class SyncRequest
             'fanSentiment'     => (int) ($attendance['fanSentiment'] ?? 0),
             'fanMorale'        => (int) ($attendance['fanMorale'] ?? 0),
             'weeklyAttendance' => isset($attendance['weeklyAttendance']) ? (int) $attendance['weeklyAttendance'] : null,
+            'fanEventBooked'   => ($attendance['fanEventBooked'] ?? false) === true,
         ];
     }
 

@@ -233,7 +233,8 @@ final class ClubFacilityBuildService
     }
 
     /**
-     * Active templates of one site, keyed by slug.
+     * Active templates of one site, keyed by slug, leaving out any that need another facility first
+     * (executive boxes): a club in setup cannot have met the requirement, so naming one is refused.
      *
      * @return array<string, FacilityTemplate>
      *
@@ -245,7 +246,7 @@ final class ClubFacilityBuildService
         $out  = [];
 
         foreach ($this->templateRepository->getActiveTemplates() as $template) {
-            if (strtolower($template->getCategory()) === $site) {
+            if (strtolower($template->getCategory()) === $site && $template->getRequiredFacilitySlug() === null) {
                 $out[$template->getSlug()] = $template;
             }
         }

@@ -4,10 +4,10 @@ namespace App\Controller\Api;
 
 use App\Entity\GameConfig;
 use App\Enum\TranslatableEntityType;
-use App\Repository\FacilityTemplateRepository;
 use App\Repository\GameConfigRepository;
 use App\Repository\LanguageRepository;
 use App\Repository\StarterConfigRepository;
+use App\Service\Facility\ClientFacilityCatalogue;
 use App\Service\DebugLoggingResolver;
 use App\Service\FacilityImageResolver;
 use App\Service\NarrativeTranslationService;
@@ -21,7 +21,7 @@ class GameConfigController extends AbstractController
 {
     public function __construct(
         private readonly GameConfigRepository      $gameConfigRepository,
-        private readonly FacilityTemplateRepository $facilityTemplateRepository,
+        private readonly ClientFacilityCatalogue $clientFacilityCatalogue,
         private readonly FacilityImageResolver       $facilityImageResolver,
         private readonly StarterConfigRepository     $starterConfigRepository,
         private readonly LanguageRepository          $languageRepository,
@@ -400,13 +400,13 @@ class GameConfigController extends AbstractController
             // Facility templates — defines per-level gameplay effects for each facility type.
             // Client applies these during the weekly tick on top of the GameConfig baselines above.
             'facilityTemplates' => array_map(
-                fn($ft) => [
-                    ...$ft->toArray(),
-                    'label'       => $this->translationService->localize($ft->getSlug(), 'label', $ft->getLabel(), $map),
-                    'description' => $this->translationService->localize($ft->getSlug(), 'description', $ft->getDescription(), $map),
-                    'images'      => $this->facilityImageResolver->resolve($ft->getSlug()),
+                fn (array $ft) => [
+                    ...$ft,
+                    'label'       => $this->translationService->localize($ft['slug'], 'label', $ft['label'], $map),
+                    'description' => $this->translationService->localize($ft['slug'], 'description', $ft['description'], $map),
+                    'images'      => $this->facilityImageResolver->resolve($ft['slug']),
                 ],
-                $this->facilityTemplateRepository->getActiveTemplates()
+                $this->clientFacilityCatalogue->forRequest()
             ),
 
             // PA cheats switch (2026-11-27): the app pitches sham sponsor deals only while true.

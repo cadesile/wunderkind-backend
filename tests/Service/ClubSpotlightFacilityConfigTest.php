@@ -77,16 +77,16 @@ class ClubSpotlightFacilityConfigTest extends TestCase
         }
     }
 
-    public function testBuiltFacilitiesAreSwitchedOnAndDoubled(): void
+    public function testBuiltFacilitiesAreSwitchedOnAtTheirOwnLevel(): void
     {
         $configs = $this->facilities(['training_pitch' => 3, 'strength_suite' => 1, 'physio_clinic' => 2]);
 
         $this->assertTrue($configs['training']['pitches']);
-        $this->assertSame(6, $configs['training']['pitchesLevel'], 'template 1-5 doubles onto the sprite 1-10 scale');
+        $this->assertSame(3, $configs['training']['pitchesLevel'], 'drawn at the level the app draws');
         $this->assertTrue($configs['training']['gym']);
-        $this->assertSame(2, $configs['training']['gymLevel']);
+        $this->assertSame(1, $configs['training']['gymLevel']);
         $this->assertTrue($configs['medical']['physio']);
-        $this->assertSame(4, $configs['medical']['physioLevel']);
+        $this->assertSame(2, $configs['medical']['physioLevel']);
 
         // Untouched facilities on the same site stay explicitly off.
         $this->assertFalse($configs['training']['techzone']);
@@ -95,22 +95,22 @@ class ClubSpotlightFacilityConfigTest extends TestCase
 
     /**
      * club_facility.level comes from the client's sync payload and is never validated
-     * against the template's 1-5 range — live rows reach 11. Doubled that is 22, past the
-     * end of a sprite size table that stops at 10.
+     * against the template's range — live rows reach 11, past the end of a sprite size
+     * table that stops at 10.
      */
     public function testLevelsAboveTheTemplateRangeAreClampedToTheSpriteMaximum(): void
     {
-        $configs = $this->facilities(['training_pitch' => 11, 'physio_clinic' => 7, 'scouting_center' => 5]);
+        $configs = $this->facilities(['training_pitch' => 11, 'physio_clinic' => 12, 'scouting_center' => 10]);
 
         $this->assertSame(10, $configs['training']['pitchesLevel']);
         $this->assertSame(10, $configs['medical']['physioLevel']);
         $this->assertSame(10, $configs['scouting']['hqLevel']);
     }
 
-    /** A club with all 22 maxed must render without exception and with nothing left off. */
+    /** A club with everything maxed must render without exception and with nothing left off. */
     public function testAClubWithEveryFacilityMaxedRenders(): void
     {
-        $configs = $this->facilities($this->allSlugsAt(5));
+        $configs = $this->facilities($this->allSlugsAt(20));
 
         foreach (['training', 'medical', 'scouting'] as $site) {
             foreach (FacilitySpriteMap::SITES[$site] as $spriteId) {
@@ -120,7 +120,10 @@ class ClubSpotlightFacilityConfigTest extends TestCase
         }
 
         $this->assertTrue($configs['stadium']['shop']);
-        $this->assertSame(10, $configs['stadium']['north']);
+        $this->assertTrue($configs['stadium']['media']);
+        $this->assertTrue($configs['stadium']['northBoxes']);
+        $this->assertSame(10, $configs['stadium']['shopLevel']);
+        $this->assertSame(20, $configs['stadium']['north'], 'stands go to 20');
     }
 
     /**
