@@ -831,7 +831,7 @@ class CompetitionRegistrationService
      * @param array<string, mixed> $snapshotJson
      * @return array{entrant: CompetitionEntrant, wasNewRegistration: bool}
      */
-    public function register(ActiveCompetition $activeCompetition, Club $club, array $snapshotJson, array $cardIds = []): array
+    public function register(ActiveCompetition $activeCompetition, Club $club, array $snapshotJson, array $cardIds = [], array $cardRounds = []): array
     {
         $parts = self::splitSnapshot($snapshotJson, $club);
 
@@ -954,7 +954,9 @@ class CompetitionRegistrationService
                     $club->getUser(),
                     (string) $entrantId,
                     $cardIds,
-                    $activeCompetition->getTemplate()->getCardLimit(),
+                    $cardRounds,
+                    $activeCompetition->getCardsPerRound() ?? ActiveCompetition::DEFAULT_CARDS_PER_ROUND,
+                    $activeCompetition->getRoundCount(),
                 );
             }
 

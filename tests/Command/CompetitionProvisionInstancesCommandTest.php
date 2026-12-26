@@ -85,4 +85,32 @@ class CompetitionProvisionInstancesCommandTest extends KernelTestCase
         ), static fn ($m) => $m instanceof ResolveNewCompetitionAudienceForPushMessage));
         $this->assertSame([], $messages, 'No audience resolution should fire for a template that was already open.');
     }
+
+    /** Cards per round (Courtney, 2026-12-25): the template's own value, else the Game Config one. */
+    public function testACupOpensWithTheTemplatesCardsPerRoundOrTheGlobalOne(): void
+    {
+        // Every row: the shared test database can hold more than one, and getConfig() takes any.
+        $config = self::getContainer()->get(\App\Repository\GameConfigRepository::class);
+        $config->getConfig(flush: true);
+        foreach ($config->findAll() as $row) {
+            $row->setClientTuning(['tournamentCardsPerRound' => 3]);
+        }
+        $global = new CompetitionTemplate('Global Cards', 'global-cards-' . uniqid('', true), 4, CompetitionDuration::ONE_DAY);
+        $own    = (new CompetitionTemplate('Own Cards', 'own-cards-' . uniqid('', true), 4, CompetitionDuration::ONE_DAY))->setCardsPerRound(0);
+        $this->em->persist($global);
+        $this->em->persist($own);
+        $this->em->flush();
+
+        try {
+            $this->runProvisionCommand();
+            $repo = $this->em->getRepository(ActiveCompetition::class);
+            $this->assertSame(3, $repo->findOneBy(['template' => $global])->getCardsPerRound());
+            $this->assertSame(0, $repo->findOneBy(['template' => $own])->getCardsPerRound());
+        } finally {
+            foreach ($config->findAll() as $row) {
+                $row->setClientTuning([]);
+            }
+            $this->em->flush();
+        }
+    }
 }

@@ -71,7 +71,7 @@ class FacilityTemplateCrudController extends AbstractCrudController
             ->setFormType(MoneyType::class)
             ->setFormTypeOptions(['currency' => 'GBP', 'divisor' => 100])
             ->formatValue(fn($v) => $v !== null ? '£' . number_format((int) $v / 100) : '—')
-            ->setHelp('Weekly upkeep at level 1. App formula: base × 1.5^level')
+            ->setHelp('Upkeep base, at the top of England. The app charges base × 1.5^level (gentler above level 10) × country × the division rate in Game Config > Facility Running Costs')
             ->hideOnIndex();
         yield IntegerField::new('matchdayIncome', 'Matchday Income')
             ->setFormType(MoneyType::class)

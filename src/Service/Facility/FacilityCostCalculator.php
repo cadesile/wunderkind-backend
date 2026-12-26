@@ -7,7 +7,7 @@ namespace App\Service\Facility;
 use App\Entity\FacilityTemplate;
 
 /**
- * The facility cost curve, stated once.
+ * The facility cost curve, stated once. Building only: running costs are FacilityUpkeepResolver's.
  *
  * `FacilityTemplate::$baseCost` carries the canonical rule in its own docblock — "Frontend
  * formula: (currentLevel + 1) x baseCost" per upgrade — and that sentence is the contract the
@@ -66,51 +66,5 @@ final class FacilityCostCalculator
         }
 
         return $this->costBetween($template->getBaseCost(), $currentLevel, $currentLevel + 1);
-    }
-
-    /**
-     * Weekly upkeep of one facility at a given level: `weeklyUpkeepBase x 1.5^level`.
-     *
-     * ALIGNED TO THE APP, 2026-11-12, AND THIS REVERSES WHAT THIS DOCBLOCK USED TO ARGUE.
-     * The exponent was `level - 1`, resolved that way because `FacilityTemplate`'s own column
-     * comment calls `weeklyUpkeepBase` the cost "at level 1" while its formula line says
-     * `1.5^level` — two readings one power of 1.5 apart, and the "at level 1" sentence looked
-     * like the one describing the stored value.
-     *
-     * THE APP IS THE TIE-BREAKER, NOT THE PROSE. The device is the game engine and it charges
-     * `base x 1.5^level`, so the server's `level - 1` made its own figure 1.5x cheaper than
-     * what the player actually pays. A projection that understates a running cost is worse
-     * than one that is merely differently documented: it is the number POST /api/club/fund
-     * returns for the funding screen to warn with, so being low is being wrong in the
-     * direction that lets a player underfund a club. `weeklyUpkeepBase` is therefore the
-     * cost at level 0 — a hypothetical, since an unbuilt facility is short-circuited below —
-     * and level 1 pays 1.5x it.
-     *
-     * CLIENT-VISIBLE CONSEQUENCE: `projection.facilityUpkeepPerWeekPence` and
-     * `projection.facilityUpkeepPence` on POST /api/club/fund both rise exactly 50%. Same
-     * keys, changed values, which `.context/shared/api-backwards-compatibility.md` counts as a
-     * deliberate break; it is logged there with its consumer check.
-     *
-     * ── STILL LOW ABOVE THE BOTTOM TIER, AND DELIBERATELY SO ──────────────────────────────
-     *
-     * Fixing the exponent closed the 1.5x gap; a second one remains. The device multiplies
-     * upkeep by a TIER FACTOR rising to roughly 3x at tier 1, and nothing here does — this
-     * method never sees a tier, and neither `FacilityCostCalculator` nor `ClubFundingService`
-     * injects `EconomyScaleResolver` at all. The published projection is therefore exact only
-     * in the bottom division and understates by up to 3x above it.
-     *
-     * By the same argument made above, that is being wrong in the direction that lets a player
-     * underfund a club. It is accepted rather than fixed because the tier factor is the
-     * device's model: reproducing it here would make the backend a second author of a curve
-     * only the app executes, and the two would drift the first time either moved. The caller's
-     * docblock labels the shortfall instead.
-     */
-    public function weeklyUpkeep(FacilityTemplate $template, int $level): int
-    {
-        if ($level <= 0 || $template->getWeeklyUpkeepBase() <= 0) {
-            return 0;
-        }
-
-        return (int) round($template->getWeeklyUpkeepBase() * (1.5 ** $level));
     }
 }

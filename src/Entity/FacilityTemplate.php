@@ -36,14 +36,8 @@ class FacilityTemplate
     private int $baseCost;
 
     /**
-     * Weekly upkeep base in pence. Charge at a given level is `weeklyUpkeepBase × 1.5^level`.
-     *
-     * THE "AT LEVEL 1" THIS USED TO SAY WAS THE HALF THAT WAS WRONG. This comment carried both
-     * readings — "cost at level 1" and `1.5^level`, one power of 1.5 apart — and
-     * FacilityCostCalculator::weeklyUpkeep() picked the first, making the server's projection
-     * 1.5x cheaper than what the app actually charges. Resolved in favour of the formula, which
-     * is what the device does; see that method's docblock. Its stray `baseCost` (a different
-     * column) is corrected here too.
+     * Weekly upkeep base in pence: what the level curve, the country factor and the division
+     * rate multiply. The formula is FacilityUpkeepResolver's; level 1 already pays 1.5x this.
      */
     #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
     private int $weeklyUpkeepBase = 0;
