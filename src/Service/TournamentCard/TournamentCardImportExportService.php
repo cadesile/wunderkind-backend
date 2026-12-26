@@ -151,7 +151,8 @@ final class TournamentCardImportExportService
         $isNew = $def === null;
         $before = $isNew ? null : $this->cardState($def);
         $def ??= new TournamentCardDefinition($slug, $effect, $band);
-        $def->setEffectType($effect)->setBand($band)->setDuration($duration)
+        // Every card plays in one round (2026-12-25), so an older file's 'cup' is read as 'match'.
+        $def->setEffectType($effect)->setBand($band)->setDuration(CardDuration::MATCH)
             ->setName(isset($row['name']) ? (string) $row['name'] : null)
             ->setDescription(isset($row['description']) ? (string) $row['description'] : null)
             ->setArt(\is_array($row['art'] ?? null) ? $row['art'] : null)

@@ -2,9 +2,10 @@
 //
 // Regenerate:  bash scripts/build-facility-compositor.sh
 //
-// Source:      assets/Components/facilitiesV2/facilities/{isoEngine,plotSite,
-//              stadiumSprite,trainingGroundSprite,medicalCentreSprite,scoutingSprite}.ts
-// Source sha:  0d5b65c38fefcd22
+// Source:      wunderkind-app src/components/facility-sprites/{isoEngine,plotSite,
+//              stadiumConfig,stadiumCarnival,stadiumGround,stadiumParts,stadiumSurrounds,trainingGroundConfig,
+//              medicalCentreConfig,scoutingConfig}.ts
+// Source sha:  5349b578a4d53244
 //
 // No build timestamp on purpose: the output is then byte-identical when
 // the source has not changed, so a rebuild produces an empty diff and
@@ -50,6 +51,7 @@
   var BACKDROP = { day: "#ebe7de", night: "#1f2438" };
   var APP_BACKDROP = { day: "#2d3568", night: BACKDROP.night };
   var DIM = { owned: 0.64, unowned: 0.44 };
+  var LEVEL_MAX = 10;
   var colCache = /* @__PURE__ */ new Map();
   var hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
   var ch = (c, i) => parseInt(c.substr(i, 2), 16);
@@ -87,14 +89,14 @@
       occ,
       gt,
       owner: null,
-      add: (x, y, z0, z1, top, side, flag) => {
+      add: (x, y, z0, z1, top, side, flag2) => {
         if (!inb(x, y) || !(z1 > z0)) return;
-        cells[y * W + x].push([z0, z1, top, side || top, flag != null ? flag : null, w.owner]);
+        cells[y * W + x].push([z0, z1, top, side || top, flag2 != null ? flag2 : null, w.owner]);
         occ[y * W + x] = 1;
       },
-      ground: (x, y, c, flag) => {
+      ground: (x, y, c, flag2) => {
         if (!inb(x, y)) return;
-        gt[y * W + x] = [c, flag != null ? flag : null, w.owner];
+        gt[y * W + x] = [c, flag2 != null ? flag2 : null, w.owner];
         occ[y * W + x] = 1;
       },
       free: (x0, y0, x1, y1) => {
@@ -157,7 +159,7 @@
         w.add(x, y, z0, h, y % 3 === 0 ? shade(roof, 0.93) : roof, wall);
         continue;
       }
-      const corner2 = (!l || !r) && (!u || !d), win = !corner2 && (o.ribbon || (x + y) % 2 === 1);
+      const corner3 = (!l || !r) && (!u || !d), win = !corner3 && (o.ribbon || (x + y) % 2 === 1);
       for (let f = 0; f < floors; f++) {
         const zb = z0 + f * fh;
         if (f === 0 && o.door && o.door[0] === x && o.door[1] === y) {
@@ -304,9 +306,9 @@
   function plotConstruction(w, x0, y0, pw, pd) {
     const P = "#9aa0a6", Wd = "#c9a063", Cn = "#b8b3a8", Y = "#f2c230", Yd = "#b88a12", Dk = "#3b3831", glass = "#a9d6e6";
     const solid = /* @__PURE__ */ new Set();
-    const at2 = (dx, dy, z0, z1, top2, sd, flag) => {
+    const at2 = (dx, dy, z0, z1, top2, sd, flag2) => {
       if (dx < 0 || dy < 0 || dx >= pw || dy >= pd) return;
-      w.add(x0 + dx, y0 + dy, z0, z1, top2, sd, flag);
+      w.add(x0 + dx, y0 + dy, z0, z1, top2, sd, flag2);
       if (z0 < 1) solid.add(dx + "," + dy);
     };
     for (let dy = 0; dy < pd; dy++) for (let dx = 0; dx < pw; dx++) w.ground(x0 + dx, y0 + dy, (dx * 73 + dy * 151) % 7 === 0 ? "#8a6c48" : "#9c7d56", null);
@@ -440,20 +442,21 @@
     }
     for (let py = -1; py <= fh; py++) for (let px = -1; px <= fw; px++) {
       if (px >= 0 && py >= 0 && px < fw && py < fh) continue;
-      const corner2 = (px < 0 || px === fw) && (py < 0 || py === fh), goal = (px < 0 || px === fw) && Math.abs(py - my) <= 1;
+      const corner3 = (px < 0 || px === fw) && (py < 0 || py === fh), goal = (px < 0 || px === fw) && Math.abs(py - my) <= 1;
       if (goal) {
         if (Math.abs(py - my) === 1) put(x + px, y + py, 0.3, 1.5, "#f4f3ee", "#f4f3ee");
         put(x + px, y + py, 1.5, 1.9, "#f4f3ee", "#f4f3ee");
         continue;
       }
-      put(x + px, y + py, z ? 0.3 : 0, corner2 ? 3 : 1.6, corner2 ? P : F, corner2 ? P : F);
-      if (lamps2 && corner2) {
+      put(x + px, y + py, z ? 0.3 : 0, corner3 ? 3 : 1.6, corner3 ? P : F, corner3 ? P : F);
+      if (lamps2 && corner3) {
         put(x + px, y + py, 3, 7, P, P);
         put(x + px, y + py, 7, 8, "#d9dde2", "#fff3b0", "glow");
       }
     }
   }
   var SEAM = 0.04;
+  var SNOW_TOP = "#eef3fb";
   function paintPixels(w, rot, zmax, night, lit, crop, opts = {}) {
     var _a, _b, _c;
     const sel = (_a = opts.selected) != null ? _a : null, selRect = (_b = opts.selectedRect) != null ? _b : null;
@@ -466,6 +469,7 @@
         for (let xx = Math.max(0, x); xx < Math.min(cw, x + rw); xx++) px[yy * cw + xx] = c;
     };
     const bg = (_c = opts.backdrop) != null ? _c : night ? BACKDROP.night : BACKDROP.day;
+    const snow = opts.snow === true;
     let dk = 0;
     const col = (c, f) => {
       const v = !night || f === "glow" || f === "win" ? c : mix(c, "#141a33", f === "pitch" && lit ? 0.25 : 0.62);
@@ -485,9 +489,9 @@
       if (!segs.length) continue;
       const x = i % W, y = i / W | 0, sx = (u - v) * 2 + ox, sy = u + v + oy, peak = R[u * Hr + v], backL = hr(u - 1, v), backR = hr(u, v - 1);
       const inSel = !!selRect && x >= selRect.x && y >= selRect.y && x < selRect.x + selRect.w && y < selRect.y + selRect.d;
-      for (const [z0, z1, top0, side0, flag, own] of segs) {
+      for (const [z0, z1, top0, side0, flag2, own] of segs) {
         dk = !sel || inSel || own === sel ? 0 : own ? DIM.owned : DIM.unowned;
-        let top = top0, side = side0, f = flag;
+        let top = top0, side = side0, f = flag2;
         if (night && f === "win") {
           if ((x * 3 + y * 7 + Math.round(z0)) % 5) top = side = "#ffd98a";
           else f = null;
@@ -507,7 +511,8 @@
             fill(sx + 2, yt + 1 + h, 2, 1, col(shade(side, 0.55), f));
           }
         }
-        const tc = !night && !g && shadowed(u, v, z1) ? shade(top, 0.8) : top;
+        const shadedTop = !night && !g && shadowed(u, v, z1) ? shade(top, 0.8) : top;
+        const tc = snow && !g ? mix(shadedTop, SNOW_TOP, f === "pitch" ? 0.62 : 0.55) : shadedTop;
         fill(sx, yt, 4, 2, col(tc, f));
         if (z1 > 0.3 && z1 >= peak - 0.01 && !g) {
           const rc = col(mix(tc, "#ffffff", 0.28), f);
@@ -526,6 +531,11 @@
     }
     if (x1 < 0) return { px, stride: cw, x0: 0, y0: 0, width: 0, height: 0 };
     return { px, stride: cw, x0, y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  }
+  function trimTopRows(b, rows) {
+    const n = Math.max(0, Math.min(rows, b.height - 1));
+    if (!b.width || !n) return b;
+    return __spreadProps(__spreadValues({}, b), { y0: b.y0 + n, height: b.height - n });
   }
   function toImage(b) {
     if (!b.width) return { width: 0, height: 0, paths: [] };
@@ -554,6 +564,118 @@
   }
   function paint(w, rot, zmax, night, lit, crop, opts = {}) {
     return toImage(paintPixels(w, rot, zmax, night, lit, crop, opts));
+  }
+
+  // stadiumParts.ts (from the shared assets, see header)
+  var PITCH_CELLS = { FW: 37, FH: 25 };
+  var STAND_SITE_DEPTH = 8;
+  var GLYPHS = {
+    0: "111101101101111",
+    1: "010110010010111",
+    2: "110001010100111",
+    3: "110001010001110",
+    4: "101101111001001",
+    5: "111100110001110",
+    6: "011100111101111",
+    7: "111001010010010",
+    8: "111101111101111",
+    9: "111101111001110"
+  };
+  function isLine(px, py) {
+    const FW = PITCH_CELLS.FW, FH = PITCH_CELLS.FH;
+    if (px === 0 || px === FW - 1 || py === 0 || py === FH - 1 || px === 18) return true;
+    if (Math.abs(Math.hypot(px - 18, py - 12) - 4) < 0.5) return true;
+    const q = px < 18 ? px : FW - 1 - px;
+    if (q === 6 && py >= 5 && py <= 19 || (py === 5 || py === 19) && q <= 6) return true;
+    if (q === 2 && py >= 9 && py <= 15 || (py === 9 || py === 15) && q <= 2) return true;
+    return q === 4 && py === 12;
+  }
+  function standConstruction(w, { len, pos }) {
+    const D = STAND_SITE_DEPTH, solid = /* @__PURE__ */ new Set();
+    const at2 = (i, r, z0, z1, top2, sd, flag2) => {
+      if (i < 0 || i >= len || r < 0 || r >= D) return;
+      const [x, y] = pos(i, r);
+      w.add(x, y, z0, z1, top2, sd, flag2);
+      if (z0 < 1) solid.add(i + "," + r);
+    };
+    const P = "#9aa0a6", Wd = "#c9a063", Cn = "#b8b3a8", Y = "#f2c230", Yd = "#b88a12", Dk = "#3b3831", glass = "#a9d6e6";
+    for (let i = 0; i < len; i++) for (let r = 0; r < D; r++) {
+      const [x, y] = pos(i, r);
+      w.ground(x, y, (i * 73 + r * 151) % 7 === 0 ? "#8a6c48" : "#9c7d56", null);
+    }
+    for (let i = 0; i < len; i++) if (i % 6 !== 5) at2(i, 0, 0, 1.2, Math.floor(i / 2) % 2 ? "#f07a1a" : "#f4f3ee");
+    const s0 = Math.round(len * 0.3), s1 = s0 + (len > 30 ? 14 : 11);
+    for (let i = s0; i <= s1; i++) {
+      at2(i, 4, 0, 1, Cn, "#8f8a80");
+      at2(i, 5, 0, 4, Cn, "#8f8a80");
+      for (const r of [3, 6]) {
+        if ((i - s0) % 3 === 0) at2(i, r, 0, 9.5, P, P);
+        else for (const z of [3, 6, 9]) at2(i, r, z, z + 0.5, Wd, Wd);
+      }
+    }
+    const ic = Math.min(len - 2, s1 + 3), top = 22, hi = Math.min(len - 1, ic + 8);
+    for (let z = 0; z < top; z += 2) at2(ic, 5, z, z + 2, Y, z / 2 % 2 ? Yd : Y);
+    at2(ic, 4, top - 2, top, Y, glass);
+    for (let i = ic - 3; i <= Math.min(len - 1, ic + 9); i++) at2(i, 5, top, top + 1, Y, Y);
+    at2(ic - 3, 5, top - 1.5, top, Cn, Cn);
+    at2(ic - 2, 5, top - 1.5, top, Cn, Cn);
+    at2(hi, 5, 12, top, Dk, Dk);
+    at2(hi, 5, 10.5, 12, Wd, Wd);
+    const di = 2;
+    for (let dx = 0; dx < 3; dx++) for (let r = 5; r <= 6; r++) {
+      at2(di + dx, r, 0, 0.5, Dk, Dk);
+      at2(di + dx, r, 0.5, 2, Y, Y);
+    }
+    at2(di, 6, 2, 3.5, Y, glass);
+    at2(di + 1, 4, 2, 2.5, Y, Y);
+    at2(di + 1, 3, 1.5, 2.5, Y, Y);
+    at2(di + 1, 2, 0.5, 1.5, Dk, Dk);
+    for (let dx = 0; dx < 3; dx++) for (let r = 2; r <= 3; r++) at2(len - 5 + dx, r, 0, 1.5, "#8f8a80", "#f07a1a");
+    const piles = [[Math.round(len * 0.2), 2, 2.5], [Math.round(len * 0.55), 1.5, 2], [len - 8, 5, 2.2]];
+    const rub = ["#8f8a80", "#a3927a", "#77705f"];
+    for (let i = 0; i < len; i++) for (let r = 1; r < D; r++) {
+      if (solid.has(i + "," + r)) continue;
+      let h = 0;
+      for (const [pi, pr, ph] of piles) h = Math.max(h, ph - Math.hypot(i - pi, (r - pr) * 1.3) * 0.7);
+      h = Math.round(h * 2) / 2;
+      if (h > 0) at2(i, r, 0, h, rub[(i * 31 + r * 17) % 3], "#6f675c");
+    }
+  }
+  function scoreCols(home, away) {
+    const digits = (n) => {
+      const out = [];
+      String(n).split("").forEach((chr, i) => {
+        if (i) out.push(null);
+        out.push([chr, 0], [chr, 1], [chr, 2]);
+      });
+      return out;
+    };
+    return [null, ...digits(home), null, "dash", null, ...digits(away), null];
+  }
+  var scoreboardWidth = (home, away) => scoreCols(home, away).length;
+  function scoreboard(w, x0, y0, home, away, zb = 0, lift = 5, rev = false, alongY = false) {
+    const B = "#17181c", Y = "#ffd23a", G2 = "#8a9096";
+    const cols = scoreCols(home, away), n = cols.length, at2 = (c) => alongY ? [x0, y0 + c] : [x0 + c, y0];
+    if (rev) cols.reverse();
+    w.add(...at2(1), zb, zb + lift, G2, G2);
+    w.add(...at2(n - 2), zb, zb + lift, G2, G2);
+    for (let c = 0; c < n; c++) for (let z = zb + lift; z < zb + lift + 7; z++) {
+      const j = zb + lift + 5 - z, cc = cols[c];
+      let lit = false;
+      if (j >= 0 && j < 5 && cc) lit = cc === "dash" ? j === 2 : GLYPHS[cc[0]][j * 3 + cc[1]] === "1";
+      w.add(...at2(c), z, z + 1, B, lit ? Y : B, lit ? "glow" : null);
+    }
+  }
+  function archMast(w, x, y, dx, dy, h, reach) {
+    let pk = 0;
+    for (let z = 0; z < h; z++) {
+      const k = reach ? Math.round(reach * ((z + 1) / h) ** 2) : 0;
+      w.add(x + dx * k, y + dy * k, z, z + 1, "#a3a8ae", "#a3a8ae");
+      if (k !== pk) w.add(x + dx * pk, y + dy * pk, z, z + 0.5, "#a3a8ae", "#a3a8ae");
+      pk = k;
+    }
+    const hx = x + dx * pk, hy = y + dy * pk;
+    for (const [a, b] of [[0, 0], [dx, 0], [0, dy], [dx, dy]]) w.add(hx + a, hy + b, h, h + (reach ? 1.5 : 2), "#d9dde2", "#fff3b0", "glow");
   }
 
   // stadiumSurrounds.ts (from the shared assets, see header)
@@ -851,6 +973,607 @@
     return finalize(w, base);
   }
 
+  // stadiumCarnival.ts (from the shared assets, see header)
+  var WHITE = "#f1efe9";
+  var GOLD = "#e8b83a";
+  var DARK = "#3b3831";
+  var far = (p, q) => [1, 3, 5].reduce((n, i) => n + Math.abs(parseInt(p.slice(i, i + 2), 16) - parseInt(q.slice(i, i + 2), 16)), 0) > 110;
+  var fete = (c) => ({ a: c.seat, b: far(c.seat, c.roof) ? c.roof : far(c.seat, WHITE) ? WHITE : GOLD });
+  var PARTY = ["#ff5d73", "#ffd23f", "#3ec1d3", "#ffffff"];
+  function flag(w, x, y, z, dx, dy, h, n, col, edge, ripple = 0) {
+    w.add(x, y, z, z + h, "#f4f3ee", "#cfd3d8");
+    for (let k = 1; k <= n; k++) {
+      const dip = (k + ripple) % 3 * 0.5, top = z + h - dip, half = 2.2;
+      if (x + dx * k < 0 || y + dy * k < 0 || x + dx * k >= w.W || y + dy * k >= w.H) return;
+      if (k < n) w.add(x + dx * k, y + dy * k, top - half * 2, top - half, edge, edge);
+      w.add(x + dx * k, y + dy * k, top - half, top, col, col);
+    }
+  }
+  function bunting(w, x0, y0, dx, dy, n, z, f, sagBy = 1.4) {
+    const cols = [f.a, WHITE, f.b, WHITE];
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + dx * k, y = y0 + dy * k, zz = z - Math.sin(k / n * Math.PI) * sagBy;
+      if (x < 0 || y < 0 || x >= w.W || y >= w.H) continue;
+      const col = cols[k % 4];
+      if (k % 2) w.add(x, y, zz - 0.4, zz, "#ffe9a8", "#ffe9a8", "glow");
+      else w.add(x, y, zz - 1.7, zz, col, col);
+    }
+  }
+  function bigTop(w, x0, y0, r, f, a = f.a, b = f.b) {
+    const cx = x0 + r, cy = y0 + r;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const d = Math.max(Math.abs(dx), Math.abs(dy)), round = Math.hypot(dx, dy);
+      if (round > r + 0.6) continue;
+      const s = Math.round((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI) * 12) % 2, col = s ? a : b, roof = 3.4 + (r + 0.6 - round) * 1.15;
+      const door = dy >= r - 1 && dx === 0;
+      if (round > r - 0.7 || d === r) w.add(cx + dx, cy + dy, 0, 3, door ? DARK : (dx + dy) % 2 ? a : WHITE, door ? DARK : (dx + 20) % 2 ? a : WHITE);
+      w.add(cx + dx, cy + dy, 3, roof, col, round > r - 0.7 ? WHITE : col);
+    }
+    flag(w, cx, cy, 3.4 + (r + 0.6) * 1.15, 1, 0, 4, 3, a, b);
+  }
+  function stall(w, x, y, f, i) {
+    const col = [f.a, PARTY[0], f.b, PARTY[2]][i % 4];
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) {
+      if (b < 2) w.add(x + a, y + b, 0, 1.6, "#c9a063", b ? "#fff1c2" : "#a88350", b ? "glow" : null);
+      if ((a === 0 || a === 4) && b !== 1) w.add(x + a, y + b, 1.6, 3, WHITE, WHITE);
+      w.add(x + a, y + b, 3.4 - b * 0.3, 4.2 - b * 0.3, a % 2 ? WHITE : col, a % 2 ? WHITE : col);
+    }
+  }
+  function wheel(w, cx, y, r, f) {
+    const cz = r + 3, seen = /* @__PURE__ */ new Set();
+    const put = (x, z, col, glow, t = 0.9) => {
+      const X = Math.round(x), Z = Math.round(z * 2) / 2, k = `${X},${Z}`;
+      if (seen.has(k) || X < 0 || X >= w.W) return;
+      seen.add(k);
+      w.add(X, y, Z, Z + t, col, col, glow ? "glow" : null);
+    };
+    for (let z = 0; z < cz; z += 1) {
+      const s = (cz - z) * 0.42;
+      w.add(Math.round(cx - s), y + 1, z, z + 1, "#dfe4ea", "#c3c9d1");
+      w.add(Math.round(cx + s), y + 1, z, z + 1, "#dfe4ea", "#c3c9d1");
+    }
+    for (let i = 0; i < 8; i++) {
+      const t = i * Math.PI / 4, x = Math.round(cx + Math.cos(t) * r), z = Math.round((cz + Math.sin(t) * r) * 2) / 2, col = [f.a, PARTY[1], f.b, PARTY[2]][i % 4];
+      for (const dx of [0, 1]) w.add(x + dx, y + 1, z - 2, z + 0.3, col, col);
+    }
+    for (let i = 0; i < 80; i++) {
+      const t = i / 80 * 2 * Math.PI;
+      put(cx + Math.cos(t) * r, cz + Math.sin(t) * r, i % 4 < 2 ? "#fff3b0" : f.a, true);
+    }
+    for (let i = 0; i < 8; i += 2) for (let k = 0; k < r; k += 0.5) {
+      const t = i * Math.PI / 4;
+      put(cx + Math.cos(t) * k, cz + Math.sin(t) * k, k < 1.5 ? GOLD : "#e9edf2", false, 0.5);
+    }
+  }
+  function balloons(w, x, y, z, f, n = 3) {
+    const cols = [f.a, f.b, PARTY[1], f.a, WHITE];
+    w.add(x, y, 0, z, "#d8d8d8", "#d8d8d8");
+    [[0, 0, 2], [1, 0, 0], [0, 1, 0.6], [-1, 0, 1], [0, -1, 1.4]].slice(0, n).forEach(([dx, dy, dz], i) => {
+      if (x + dx >= 0 && y + dy >= 0 && x + dx < w.W && y + dy < w.H) w.add(x + dx, y + dy, z + dz, z + dz + 1.8, cols[i], cols[i]);
+    });
+  }
+  function centreFlag(w, site, f) {
+    const x0 = site.pitch.x + 10, y0 = site.pitch.y + 7;
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 17; x++) {
+      const col = Math.floor((x + 1) / 3) % 2 ? f.b : f.a, z = 0.5 + 0.35 * (x % 4 < 2 ? 1 : 0);
+      w.add(x0 + x, y0 + y, 0, z, col, shade(col, 0.8));
+    }
+  }
+  function crowdColour(c) {
+    const f = fete(c), who = [f.a, f.b, f.a, f.b, WHITE, f.a, "#d9a77c", shade(f.a, 0.8)];
+    return (i, r) => i % 10 === 5 ? null : who[hash(i * 13, r * 7) % 8];
+  }
+  function dressBowl(w, c, site) {
+    const f = fete(c);
+    for (const { side: s, level: L, depth: D, top: z, frame: frame2 } of site.stands) {
+      if (!L) continue;
+      const { len, pos } = frame2, along = s === "north" || s === "south";
+      let n = 0;
+      for (let i = 2; i < len - 4; i += 8) {
+        if (s === "north" && c.scoreboard && Math.abs(i - (len >> 1)) <= (scoreboardWidth(c.home, c.away) >> 1) + 3) {
+          n++;
+          continue;
+        }
+        const [x, y] = pos(i, D - 1);
+        flag(w, x, y, z, along ? 1 : 0, along ? 0 : 1, 8, 4, n % 2 ? f.b : f.a, n % 2 ? f.a : f.b, i);
+        n++;
+      }
+      if (L >= 4) for (let i = 0; i < len; i++) {
+        if (i % 8 < 5 || s === "north" || s === "west") continue;
+        const [x, y] = pos(i, D);
+        if (clearGround(w, x, y) || !w.cells[y * w.W + x].length) w.add(x, y, z - 6.5, z - 1.5, i % 8 === 6 ? f.b : f.a, i % 8 === 6 ? f.b : f.a);
+      }
+    }
+    centreFlag(w, site, f);
+  }
+  function streetParty(w, c, site) {
+    const f = fete(c);
+    const free = (x, y, ww, d) => {
+      for (let b = y; b < y + d; b++) for (let a = x; a < x + ww; a++) if (!clearGround(w, a, b) || w.cells[b * w.W + a].length) return false;
+      return true;
+    };
+    const pad = (x, y, ww, d) => {
+      for (let b = y; b < y + d; b++) for (let a = x; a < x + ww; a++) w.ground(a, b, (a + b) % 2 ? "#e9dfc6" : "#dccfb0", null);
+    };
+    const place = (ww, d, spots, draw) => {
+      const spot = spots.find(([x, y]) => free(x, y, ww, d));
+      if (spot) {
+        pad(spot[0], spot[1], ww, d);
+        draw(spot[0], spot[1]);
+      }
+      return !!spot;
+    };
+    place(17, 3, [[69, 11], [69, 4], [68, 1]], (x, y) => wheel(w, x + 8, y + 1, 8, f));
+    if (!place(11, 11, [[3, 54], [1, 61], [0, 63]], (x, y) => bigTop(w, x, y, 5, f))) place(9, 9, [[1, 65]], (x, y) => bigTop(w, x, y, 4, f));
+    place(9, 9, [[74, 45], [79, 44], [1, 34]], (x, y) => bigTop(w, x, y, 4, f, PARTY[0], WHITE));
+    place(7, 7, [[72, 53], [80, 52], [79, 9], [2, 44]], (x, y) => bigTop(w, x, y, 3, f, f.b, WHITE));
+    let n = 0;
+    for (let y = site.street.y - 4; y > Math.max(site.gateY, site.street.y - 14); y -= 6) for (const x of [site.cx - 12, site.cx + 7, site.cx - 19, site.cx + 14]) if (free(x, y, 5, 3)) stall(w, x, y, f, n++);
+    for (let y = site.gateY + 2; y < site.street.y - 2; y += 6) {
+      for (const x of [site.cx - 5, site.cx + 5]) w.add(x, y, 0, 7, "#8a6a45", "#8a6a45");
+      bunting(w, site.cx - 5, y, 1, 0, 10, 7, f);
+    }
+    for (const x of [site.cx - 6, site.cx + 6]) if (!w.cells[(site.street.y - 1) * w.W + x].length) balloons(w, x, site.street.y - 1, 7, f, 5);
+    for (let x = 3; x + 11 < site.street.x; x += 11) if (Math.abs(x + 5 - site.cx) > 8) bunting(w, x, site.street.y, 1, 0, 11, 4.6, f);
+    for (let y = 5; y + 11 < site.street.y; y += 11) bunting(w, site.street.x, y, 0, 1, 11, 4.6, f);
+    for (let y = 0; y < w.H; y++) for (let x = 0; x < w.W; x++) {
+      const h = hash(x * 7 + 3, y * 11 + 5), g = w.gt[y * w.W + x], street = y > site.gateY - 1 && Math.abs(x - site.cx) < 5 || y >= site.street.y || x >= site.street.x;
+      if (street && g && h % 15 === 0) w.ground(x, y, [f.a, f.b, ...PARTY][(h >>> 5) % 6], null);
+    }
+    const shirts = [f.a, f.b, f.a, WHITE, PARTY[1]];
+    for (let y = site.gateY + 1; y < w.H; y++) for (let x = 1; x < w.W; x++) {
+      const h = hash(x * 5 + 2, y * 9 + 4), way = y < site.street.y && Math.abs(x - site.cx) < 12, walk = y === site.street.y || y === w.H - 1 || x === site.street.x;
+      if (h % (way ? 5 : walk ? 4 : 13) || w.cells[y * w.W + x].length) continue;
+      w.add(x, y, 0, 0.8, "#2a2d38");
+      w.add(x, y, 0.8, 1.6, shirts[(h >>> 6) % 5]);
+      w.add(x, y, 1.6, 2, "#d9a77c");
+    }
+  }
+
+  // stadiumGround.ts (from the shared assets, see header)
+  var STAND_LEVEL_MAX = 20;
+  var BOXES_ABOVE_LEVEL = 10;
+  var BACK = 21;
+  var FRONT = 32;
+  var IW = PITCH_CELLS.FW + 4;
+  var IH = PITCH_CELLS.FH + 4;
+  var EXPANDED_GEOMETRY = { W: BACK + IW + FRONT, H: BACK + IH + FRONT, BACK, FRONT, IW, IH, ZMAX: 36, THUMB_ZMAX: 40 };
+  var G = EXPANDED_GEOMETRY;
+  var STREET = { x: G.W - 7, y: G.H - 7 };
+  var LOT_BACK = STREET.y - 2;
+  var EXPANDED_LOTS = {
+    shop: { x: 11, y: LOT_BACK - 5, w: 17, d: 6 },
+    museum: { x: 51, y: LOT_BACK - 5, w: 17, d: 6 },
+    carpark: { x: STREET.x - 7, y: 18, w: 6, d: 23 },
+    media: { x: 74, y: 62, w: 11, d: 11 }
+  };
+  var SIDES = ["north", "west", "south", "east"];
+  var isFront = (s) => s === "south" || s === "east";
+  var depthFactor = (s) => s === "north" || s === "south" ? 1 : 0.872;
+  function expandedStandDepth(s, L) {
+    const f = depthFactor(s);
+    return L <= 10 ? Math.max(2, Math.round((L + 1) * f)) : Math.round(11 * f) + Math.round((L - 10) * 0.7);
+  }
+  function normalise(c) {
+    const at2 = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v || 0)));
+    const g = __spreadProps(__spreadValues({}, c), { boxes: { north: 0, east: 0, south: 0, west: 0 }, crowd: c.carnival ? crowdColour(c) : null });
+    for (const s of SIDES) {
+      g[s] = at2(c[s], 0, STAND_LEVEL_MAX);
+      if (g[s] > BOXES_ABOVE_LEVEL) g.boxes[s] = c[`${s}BoxesConstruction`] ? 1 : c[`${s}Boxes`] ? 2 : 0;
+    }
+    for (const b of ["shop", "museum", "carpark", "media"]) g[`${b}Level`] = at2(c[`${b}Level`], 1, LEVEL_MAX);
+    return g;
+  }
+  var LOW = 9;
+  var GLASS = "#a9d6e6";
+  var WARM = "#ffdf8e";
+  var GOLD2 = "#e8b83a";
+  var WHITE2 = "#f1efe9";
+  var CONCRETE = "#8f8a80";
+  var DARK2 = "#3b3831";
+  var ORANGE = "#f07a1a";
+  var tierGap = (L, box) => (box ? 4.5 : 2) + (L >= 16 ? 0.5 : 0);
+  var seatZ = (r, L, box) => L <= 10 || r < LOW ? r + 1 : LOW + tierGap(L, box) + (r - LOW + 1) * 1.1;
+  var wallTop = (s, L, box) => L <= 10 ? expandedStandDepth(s, L) + 2 : Math.round(seatZ(expandedStandDepth(s, L) - 1, L, box) + 2);
+  function frame(s) {
+    const pos = (i, r) => s === "north" ? [BACK + i, BACK - 1 - r] : s === "south" ? [BACK + i, BACK + IH + r] : s === "west" ? [BACK - 1 - r, BACK + i] : [BACK + IW + r, BACK + i];
+    return { len: s === "north" || s === "south" ? IW : IH, pos };
+  }
+  var boxTrim = (box, i) => box === 1 ? Math.floor(i / 2) % 2 ? ORANGE : WHITE2 : GOLD2;
+  var boxGlass = (box) => box === 1 ? DARK2 : WARM;
+  function facade(w, x, y, i, hb, L, box, seat) {
+    if (L < 3) {
+      w.add(x, y, 0, hb, "#d9d4c8", "#d9d4c8");
+      return;
+    }
+    if (L <= 10) {
+      if (L >= 6 && hb >= 7) {
+        w.add(x, y, 0, hb - 3.2, WHITE2, WHITE2);
+        w.add(x, y, hb - 3.2, hb - 1.4, GLASS, GLASS, "win");
+        w.add(x, y, hb - 1.4, hb, WHITE2, L >= 8 ? seat : WHITE2);
+      } else w.add(x, y, 0, hb, WHITE2, WHITE2);
+      return;
+    }
+    const fin = i % 4 === 0, gate = i % 8 >= 3 && i % 8 <= 5, top = hb - 3;
+    w.add(x, y, 0, 2.6, WHITE2, gate ? "#3a3430" : "#c9c3b6");
+    w.add(x, y, 2.6, 3.4, seat, seat);
+    const skin = (a, b) => {
+      if (b <= a) return;
+      if (L >= 16) {
+        if (fin) {
+          w.add(x, y, a, b, WHITE2, WHITE2);
+          return;
+        }
+        for (let z = a; z < b; z += 3.2) {
+          const e = Math.min(b, z + 3.2), sill = Math.max(z + 0.1, e - 0.5);
+          w.add(x, y, z, sill, GLASS, i % 4 === 2 ? "#c2e4ef" : GLASS, "win");
+          w.add(x, y, sill, e, WHITE2, WHITE2);
+        }
+      } else if (fin || b - a < 3) w.add(x, y, a, b, WHITE2, fin ? "#cfd3d8" : WHITE2);
+      else {
+        const m = (a + b) / 2;
+        w.add(x, y, a, m - 1, WHITE2, WHITE2);
+        w.add(x, y, m - 1, m + 1, GLASS, GLASS, "win");
+        w.add(x, y, m + 1, b, WHITE2, WHITE2);
+      }
+    };
+    if (box) {
+      const trim = boxTrim(box, i), glass = boxGlass(box);
+      skin(3.4, LOW);
+      w.add(x, y, LOW, LOW + 0.6, trim, trim);
+      w.add(x, y, LOW + 0.6, LOW + 3.6, glass, fin ? "#6b4a1e" : glass, fin || box === 1 ? null : "win");
+      w.add(x, y, LOW + 3.6, LOW + 4.4, trim, trim);
+      skin(LOW + 4.4, top);
+    } else skin(3.4, top);
+    if (L >= 19) w.add(x, y, top - 0.8, top, GOLD2, GOLD2);
+    w.add(x, y, top, hb, WHITE2, L >= 18 ? seat : shade(WHITE2, 0.94), L >= 18 ? "glow" : null);
+  }
+  function seating(w, x, y, r, i, L, box, c) {
+    var _a, _b;
+    const seat = c.seat, z = seatZ(r, L, box), top = (_b = (_a = c.crowd) == null ? void 0 : _a.call(c, i, r)) != null ? _b : i % 10 === 5 ? "#cfcabf" : r % 2 ? seat : shade(seat, 0.84);
+    if (L <= 10 || r < LOW) {
+      w.add(x, y, 0, z, top, CONCRETE);
+      return;
+    }
+    w.add(x, y, 0, LOW, CONCRETE, CONCRETE);
+    if (r > LOW) {
+      w.add(x, y, LOW, z, top, CONCRETE);
+      return;
+    }
+    const gap = tierGap(L, box);
+    if (box) {
+      const trim = boxTrim(box, i), wall = i % 3 === 0, glass = boxGlass(box);
+      w.add(x, y, LOW, LOW + 0.9, trim, trim);
+      w.add(x, y, LOW + 0.9, LOW + gap - 0.8, glass, wall ? "#5a4222" : glass, wall || box === 1 ? null : "win");
+      w.add(x, y, LOW + gap - 0.8, LOW + gap, trim, trim);
+    } else w.add(x, y, LOW, LOW + gap, "#5b5f68", L >= 13 ? shade(seat, 0.7) : "#5b5f68");
+    w.add(x, y, LOW + gap, z, top, WHITE2);
+  }
+  function roofCell(w, x, y, hb, edge, i, L, c) {
+    if (L <= 10) {
+      const fas = L >= 7 && edge;
+      w.add(x, y, hb, hb + 1, fas ? shade(c.roof, 0.82) : c.roof, fas ? shade(c.roof, 0.7) : c.roof);
+      return;
+    }
+    if (edge && L >= 14 && c.floodlights && i % 5 < 3) {
+      w.add(x, y, hb, hb + 1.2, "#fff8d8", "#fff3b0", "glow");
+      return;
+    }
+    const base = mix(c.roof, "#e9edf2", 0.55);
+    w.add(x, y, hb, hb + 1, edge ? c.seat : i % 4 === 0 ? shade(base, 0.88) : base, edge ? c.seat : base);
+  }
+  function cableMast(w, x, y, dx, dy, hb, n) {
+    w.add(x, y, hb + 1, hb + 7, "#ffffff", "#dfe4ea");
+    for (let k = 1; k <= n; k++) {
+      const z = hb + 7 - k * 5.6 / n;
+      w.add(x + dx * k, y + dy * k, z - 0.5, z + 0.3, "#ffffff", "#dfe4ea");
+    }
+  }
+  function roofStart(s, L, D) {
+    if (L < 4) return 99;
+    if (L <= 7) return Math.floor(D * 0.4);
+    if (L <= 10) return isFront(s) ? 3 : 1;
+    return isFront(s) ? D - 5 : 4;
+  }
+  function stand(w, s, c, filled) {
+    const L = c[s];
+    if (L <= 0) return;
+    const box = c.boxes[s], D = expandedStandDepth(s, L), { len, pos } = frame(s), full = wallTop(s, L, box);
+    const k = L >= 5 && L <= 10 ? Math.min(D - 1, 2 + (L >> 1)) : 0, rs = roofStart(s, L, D);
+    for (let i = 0; i < len; i++) {
+      const first = i < len / 2, e = first ? i : len - 1 - i, open = !filled[first ? 0 : 1] && e === 0;
+      const cut = !filled[first ? 0 : 1] && e < k ? Math.round((k - e) * (k - e) / k) : 0, Di = Math.max(2, D - cut), hb = L <= 10 ? Di + 2 : full, rr = Math.min(rs, Di - 1);
+      for (let r = 0; r < Di; r++) {
+        const [x, y] = pos(i, r), roofed = L >= 4 && r >= rr;
+        if (r === Di - 1 && L >= 3) facade(w, x, y, i, hb, L, box, c.seat);
+        else if (open && L > 10) facade(w, x, y, r, r >= rr ? hb : Math.round(seatZ(r, L, box) + 1), r >= rr ? L : 3, box, c.seat);
+        else if (open && roofed) w.add(x, y, 0, hb, WHITE2, WHITE2);
+        else seating(w, x, y, r, i, L, box, c);
+        if (roofed) roofCell(w, x, y, hb, r === rr, i, L, c);
+      }
+      const board = s === "north" && c.scoreboard && Math.abs(i - (len >> 1)) <= scoreboardWidth(c.home, c.away) >> 1;
+      if (L >= 15 && i % 8 === 4 && !board) {
+        const [x, y] = pos(i, D - 1), [x2, y2] = pos(i, D - 2);
+        cableMast(w, x, y, x2 - x, y2 - y, full, isFront(s) ? 4 : 7);
+      }
+    }
+  }
+  function corner(w, sx, sy, a, b, c) {
+    const L = Math.min(c[a], c[b]), box = L > 10 ? Math.min(c.boxes[a], c.boxes[b]) : 0;
+    const D = Math.min(expandedStandDepth(a, c[a]), expandedStandDepth(b, c[b])), hb = Math.max(wallTop(a, L, box), L > 10 ? wallTop(b, L, box) : 0);
+    const front = sx > 0 || sy > 0, rs = L <= 10 ? front ? 3 : 1 : front ? D - 5 : 4, ox = sx < 0 ? BACK - 1 : BACK + IW, oy = sy < 0 ? BACK - 1 : BACK + IH;
+    for (let p = 0; p < D; p++) for (let q = 0; q < D; q++) {
+      const d = Math.hypot(p + 0.5, q + 0.5);
+      if (d > D) continue;
+      const r = Math.min(D - 1, Math.floor(d)), x = ox + sx * p, y = oy + sy * q, i = Math.round(Math.atan2(q + 0.5, p + 0.5) * D);
+      if (r === D - 1) facade(w, x, y, i, hb, L, box, c.seat);
+      else seating(w, x, y, r, i, L, box, c);
+      if (r >= rs) roofCell(w, x, y, hb, r === rs, i, L, c);
+    }
+    if (L >= 15) {
+      const k = Math.round((D - 1) * 0.7);
+      cableMast(w, ox + sx * k, oy + sy * k, -sx, -sy, hb, front ? 3 : 5);
+    }
+  }
+  function bowl(w, c) {
+    w.owner = "pitch";
+    for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++) {
+      const px = x - 2, py = y - 2;
+      let col = "#4a8531";
+      if (px >= 0 && py >= 0 && px < PITCH_CELLS.FW && py < PITCH_CELLS.FH) {
+        const a = Math.floor(px / 3), alt = c.pitch === "stripes" ? a % 2 : c.pitch === "checks" ? (a + Math.floor(py / 3)) % 2 : 0;
+        col = isLine(px, py) ? "#eef0e8" : alt ? "#529538" : "#5da53e";
+      }
+      w.ground(BACK + x, BACK + y, col, "pitch");
+    }
+    for (const gx of [BACK + 1, BACK + 2 + PITCH_CELLS.FW]) for (let p = 10; p <= 14; p++) {
+      if (p === 10 || p === 14) w.add(gx, BACK + 2 + p, 0, 2, "#f4f3ee");
+      w.add(gx, BACK + 2 + p, 2, 2.5, "#f4f3ee");
+    }
+    const site = (s) => c[`${s}Construction`];
+    const joined = (a, b) => !site(a) && !site(b) && c[a] >= 9 && c[b] >= 9;
+    const K = { nw: joined("north", "west"), ne: joined("north", "east"), sw: joined("south", "west"), se: joined("south", "east") };
+    const ends = { north: [K.nw, K.ne], south: [K.sw, K.se], west: [K.nw, K.sw], east: [K.ne, K.se] };
+    for (const s of SIDES) {
+      w.owner = s;
+      if (site(s)) standConstruction(w, frame(s));
+      else stand(w, s, c, ends[s]);
+    }
+    const CORNERS2 = [["nw", -1, -1, "north", "west"], ["ne", 1, -1, "north", "east"], ["sw", -1, 1, "south", "west"], ["se", 1, 1, "south", "east"]];
+    w.owner = "corners";
+    for (const [k, sx, sy, a, b] of CORNERS2) if (K[k]) corner(w, sx, sy, a, b, c);
+    const maxL = Math.max(1, ...SIDES.map((s) => c[s]));
+    if (c.floodlights && maxL < 14) {
+      w.owner = "floodlights";
+      for (const [k, sx, sy] of CORNERS2) {
+        const o = K[k] ? 9 + Math.max(0, maxL - 10) : 1;
+        archMast(w, sx < 0 ? BACK - 1 - o : BACK + IW + o, sy < 0 ? BACK - 1 - o : BACK + IH + o, -sx, -sy, Math.round(9 + maxL * 0.9) + (K[k] ? 5 : 0), 6);
+      }
+    }
+    if (c.scoreboard) {
+      w.owner = "scoreboard";
+      const L = c.north, works2 = site("north"), D = works2 ? STAND_SITE_DEPTH + 1 : Math.max(1, expandedStandDepth("north", L));
+      const zb = works2 || L <= 0 ? 0 : L >= 4 ? wallTop("north", L, c.boxes.north) + 1 : L === 3 ? D + 2 : D;
+      scoreboard(w, BACK + (IW - scoreboardWidth(c.home, c.away) >> 1), BACK - D, c.home, c.away, zb, works2 ? 10 : zb ? 1 : 5);
+    }
+  }
+  var TAR = "#474b53";
+  var PAVE2 = "#ddd8cc";
+  var LINE = "#f4f3ee";
+  var KERB = "#b9b3a5";
+  function roads2(w, c, back) {
+    const ground = (x, y, col) => w.ground(x, y, col, null);
+    const lane = (k, along) => k === 0 || k === 6 ? PAVE2 : k === 3 && along % 5 < 3 ? LINE : TAR;
+    for (let x = 0; x <= STREET.x; x++) for (let k = 0; k < 7; k++) ground(x, STREET.y + k, lane(k, x));
+    for (let y = 0; y <= STREET.y; y++) for (let k = 0; k < 7; k++) ground(STREET.x + k, y, lane(k, y));
+    for (let x = STREET.x + 1; x < G.W; x++) for (let y = STREET.y + 1; y < G.H; y++) ground(x, y, x === G.W - 1 || y === G.H - 1 ? PAVE2 : TAR);
+    const cx = BACK + (IW >> 1), y0 = BACK + IH + (c.southConstruction ? STAND_SITE_DEPTH : Math.max(1, expandedStandDepth("south", c.south)));
+    for (let y = y0; y <= STREET.y; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+      const k = Math.abs(x - cx);
+      ground(x, y, k === 5 ? KERB : k === 4 ? PAVE2 : y < y0 + 2 && y < STREET.y ? c.seat : k === 0 && y % 4 < 2 ? LINE : TAR);
+    }
+    for (let k = 1; k < 6; k++) for (let x = cx - 9; x <= cx - 6; x++) ground(x, STREET.y + k, k % 2 ? LINE : TAR);
+    if (STREET.y - y0 >= 4) {
+      const gy = STREET.y - 2;
+      for (const x of [cx - 4, cx + 4]) {
+        w.add(x, gy, 0, 7, "#8f4a3a", "#a4563f");
+        w.add(x, gy, 7, 8, WHITE2, GOLD2);
+      }
+      for (let x = cx - 3; x <= cx + 3; x++) w.add(x, gy, 5.4, 7, c.seat, Math.abs(x - cx) % 2 ? c.seat : WHITE2);
+    }
+    if (back.north) {
+      for (let x = 0; x < STREET.x; x++) for (const y of [7, 8, 9]) if (clearGround(w, x, y)) ground(x, y, y === 7 ? PAVE2 : TAR);
+    }
+    if (back.west) {
+      for (let y = back.north ? 8 : 0; y < STREET.y; y++) for (const x of [7, 8, 9]) if (!(back.north && y < 10 && x === 7)) ground(x, y, x === 7 ? PAVE2 : TAR);
+    }
+  }
+  var CAR_COLS2 = ["#c8202f", "#f4f3ee", "#1f4fb8", "#f2c230", "#1f8a4c", "#7fb8e6"];
+  function traffic(w, c) {
+    [4, 22, 52, 66].forEach((x, i) => car2(w, x, STREET.y + (i % 2 ? 1 : 5), true, CAR_COLS2[i]));
+    [6, 24, 46, 60].forEach((y, i) => car2(w, STREET.x + (i % 2 ? 1 : 5), y, false, CAR_COLS2[(i + 2) % 6]));
+    for (let a = 0; a < 7; a++) for (let b = 0; b < 2; b++) {
+      const x = 74 + a, y = STREET.y + 4 + b;
+      w.add(x, y, 0, 0.6, "#222222");
+      w.add(x, y, 0.6, 1.6, c.seat);
+      w.add(x, y, 1.6, 2.9, "#2b3440");
+      w.add(x, y, 2.9, 3.5, WHITE2);
+    }
+  }
+  function streetLamps(w) {
+    for (let x = 3; x < STREET.x; x += 11) if (Math.abs(x - BACK - (IW >> 1)) > 6) lamp(w, x, STREET.y);
+    for (let y = 5; y < STREET.y; y += 11) lamp(w, STREET.x, y);
+  }
+  function people(w, c) {
+    const y0 = BACK + IH + (c.southConstruction ? STAND_SITE_DEPTH : expandedStandDepth("south", c.south)), shirts = [c.seat, "#f4f3ee", "#1f4fb8", "#f2c230", c.seat];
+    for (let y = y0 + 1; y < STREET.y; y++) for (let x = 8; x < STREET.x - 9; x++) {
+      const h = hash(x * 5 + 2, y * 9 + 4);
+      if (h % 23 || w.cells[y * w.W + x].length) continue;
+      w.add(x, y, 0, 0.8, "#2a2d38");
+      w.add(x, y, 0.8, 1.6, shirts[(h >>> 6) % 5]);
+      w.add(x, y, 1.6, 2, "#d9a77c");
+    }
+  }
+  function forecourt(w, x0, y0, x1, y1, a, b) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (clearGround(w, x, y)) w.ground(x, y, (x + y) % 2 ? a : b, null);
+  }
+  var ICONS = {
+    shirt: [".##.##.", "#######", "#######", ".#####.", ".#####.", ".#####.", ".#####."],
+    parking: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."]
+  };
+  function billboard(w, x, y, z, icon, bg, fg, alongY = false) {
+    var _a;
+    const g = ICONS[icon], n = g[0].length;
+    for (let a = -1; a <= n; a++) for (let j = -1; j <= g.length; j++) {
+      const col = ((_a = g[j]) == null ? void 0 : _a[a]) === "#" ? fg : bg, zz = z + g.length - j;
+      w.add(alongY ? x : x + a, alongY ? y - a : y, zz, zz + 1, col, col, "glow");
+    }
+  }
+  function shop(w, c, lot) {
+    const L = c.shopLevel, bw = Math.round(9 + L * 0.8), d = lot.d, floors = L >= 7 ? 3 : L >= 4 ? 2 : 1, h = floors * 4, x0 = lot.x + (lot.w - bw >> 1), front = lot.y + d;
+    forecourt(w, lot.x - 1, lot.y - 1, lot.x + lot.w, front, "#e5dfd2", "#d3ccbd");
+    for (let a = 0; a < bw; a++) for (let b = 0; b < d; b++) {
+      const x = x0 + a, y = lot.y + b;
+      if (b < d - 1 && a < bw - 1) {
+        w.add(x, y, 0, h, "#b5afa4", WHITE2);
+        continue;
+      }
+      const pier = (a === 0 || a === bw - 1) && (b === d - 1 || b === 0);
+      for (let f = 0; f < floors; f++) {
+        const z = f * 4;
+        if (pier) {
+          w.add(x, y, z, z + 4, WHITE2);
+          continue;
+        }
+        w.add(x, y, z, z + 0.4, WHITE2);
+        w.add(x, y, z + 0.4, z + 3, "#ffe9b0", f || a % 3 ? "#ffe9b0" : c.seat, "win");
+        w.add(x, y, z + 3, z + 4, c.seat);
+      }
+      w.add(x, y, h, h + 0.8, c.seat);
+    }
+    for (let a = 0; a < bw; a++) w.add(x0 + a, front, 2.7, 3.2, a % 2 ? c.seat : WHITE2);
+    billboard(w, x0 + (bw >> 1) - 3, lot.y + 2, h, "shirt", "#fbfaf6", c.seat);
+  }
+  function museum(w, c, lot) {
+    const L = c.museumLevel, bw = Math.round(9 + L * 0.8) | 1, d = 5, h = 5 + Math.round(L * 0.5), x0 = lot.x + (lot.w - bw >> 1), y0 = lot.y, yf = y0 + d;
+    const stone = "#e6dcc3", light = "#fbf6e8", roof = "#cbbd9a", dome = "#e2b13c";
+    forecourt(w, lot.x - 1, y0 - 1, lot.x + lot.w, yf + 1, "#efe7d2", "#ddd2b6");
+    for (let a = 0; a < bw; a++) {
+      const x = x0 + a, e = Math.min(a, bw - 1 - a);
+      for (let b = 0; b < d; b++) w.add(x, y0 + b, 0, h, b && b < d - 1 && e ? roof : light, b === d - 1 ? "#6a5a40" : stone);
+      w.add(x, yf, 0, 0.8, light);
+      if (a % 2 === 0) w.add(x, yf, 0.8, h - 1, light);
+      w.add(x, yf, h - 1, h, light);
+      w.add(x, yf + 1, 0, 0.4, light);
+      if (e) w.add(x, yf, h, h + Math.min(3, e * 0.5), light, e >= 3 ? c.seat : light);
+    }
+    let z = h;
+    for (const [r, t] of L >= 5 ? [[2.7, 1.4], [2.5, 1], [1.9, 1], [1.1, 0.8]] : [[1.7, 1], [1.1, 0.8]]) {
+      for (const k of discMask(x0 + bw / 2, y0 + 2.5, r)) w.add(k % 4096, k / 4096 | 0, z, z + t, dome, z === h ? light : dome);
+      z += t;
+    }
+    if (L >= 8) w.add(x0 + (bw >> 1), y0 + 2, z, z + 3, c.seat);
+  }
+  function carpark(w, c, lot) {
+    const L = c.carparkLevel, d = Math.round(12 + L), decks = L >= 9 ? 4 : L >= 7 ? 3 : L >= 4 ? 2 : 1, tar = "#5d6068", wall = "#d8d3c7", { x: x0, y: y0, w: bw } = lot;
+    for (let k = 0; k < decks; k++) {
+      const z = k * 3;
+      for (let a = 0; a < bw; a++) for (let b = 0; b < d; b++) {
+        const x = x0 + a, y = y0 + b, top2 = b % 3 === 0 && a > 1 ? LINE : tar;
+        if (!k) {
+          w.ground(x, y, top2, null);
+          continue;
+        }
+        w.add(x, y, z - 0.6, z, top2, wall);
+        if (a === bw - 1 && b % 6 === 0 || b === d - 1 && a % 5 === 0) w.add(x, y, z - 3, z - 0.6, wall);
+        if (a === bw - 1 || b === d - 1) w.add(x, y, z, z + 0.7, wall);
+      }
+      for (let b = 1; b < d - 1; b += 3) if ((b + k * 2) % 5 !== 3) {
+        const col = CAR_COLS2[(b + k * 3) % 6];
+        for (let a = 2; a < 5; a++) for (let q = 0; q < 2; q++) {
+          w.add(x0 + a, y0 + b + q, z, z + 1, col);
+          if (a === 3) w.add(x0 + a, y0 + b + q, z + 1, z + 1.6, col, "#2b3440");
+        }
+      }
+    }
+    const top = (decks - 1) * 3;
+    w.add(x0 + 5, y0 + d + 3, 0, top + 3, "#9aa0a6");
+    billboard(w, x0 + 5, y0 + d + 5, top + 2, "parking", "#1f5fc8", "#ffffff", true);
+  }
+  function media(w, c, lot) {
+    const L = c.mediaLevel, s = Math.min(lot.w, 6 + Math.round(L * 0.5)), floors = 1 + Math.floor((L + 1) / 3), x = lot.x + lot.w - s, y = lot.y + lot.d - s;
+    forecourt(w, lot.x - 1, lot.y - 1, lot.x + lot.w, lot.y + lot.d, "#cfd6de", "#bfc8d2");
+    const h = volume(w, rectMask(x, y, s, s), 0, floors, { wall: "#2c3350", glass: "#4fd0e8", ribbon: true, fh: 3.4, lo: 1, hi: 0.5, roof: "#7d879c", trim: c.seat });
+    for (let a = 2; a < s - 2; a++) for (let z = 0; z < Math.min(4, h - 2); z++) w.add(x + a, y + s, h - 1 - z, h - z, "#10131c", (a + z) % 5 === 0 ? c.seat : (a * 3 + z) % 4 ? "#5da53e" : "#7cc45a", "glow");
+    dish(w, x + 1, y + 1, h);
+    if (L >= 4) dish(w, x + s - 4, y + 1, h);
+    if (L >= 7) dish(w, x + 1, y + s - 5, h);
+    const m = s >> 1, mh = 6 + L;
+    for (let z = 0; z < mh; z++) w.add(x + m, y + m, h + z, h + z + 1, z % 4 < 2 ? "#e23b3b" : WHITE2);
+    w.add(x + m, y + m, h + mh, h + mh + 1, "#ff6a6a", "#ff6a6a", "glow");
+  }
+  var BUILDINGS = { shop, museum, carpark, media };
+  function buildings(w, v, ax, a0, a1, c0, front) {
+    if (!isBuiltUp(v)) return;
+    const draw = { terraces: terrace, suburban: house, city: cityBlock, industrial: works }[v], gap = v === "terraces" ? 2 : 1;
+    const lens = { terraces: [9, 12, 15], suburban: [5, 6], city: [6, 7, 8, 9], industrial: [10, 11, 4] }[v];
+    const c1 = c0 + 4, b = { ax, a0, a1, c0, c1, face: 1, back: c0 - 1, front };
+    for (let p = a0; p <= a1; ) {
+      const len = lens[hash(p * 31 + c0, 18) % lens.length], e = p + len - 1;
+      const R = ax === "x" ? { x: p, y: c0, w: len, d: 5 } : { x: c0, y: p, w: 5, d: len };
+      if (e <= a1 && w.free(R.x, R.y, R.x + R.w - 1, R.y + R.d - 1)) {
+        draw(w, R, b, p, len, gap);
+        p = e + 1 + gap;
+      } else p++;
+    }
+  }
+  function carnivalSite(c) {
+    const stands = SIDES.map((side) => {
+      const level = c[`${side}Construction`] ? 0 : c[side], depth = expandedStandDepth(side, level);
+      return { side, level, depth, top: level >= 4 ? wallTop(side, level, c.boxes[side]) + 1 : level === 3 ? depth + 2 : depth, frame: frame(side) };
+    });
+    const gateY = BACK + IH + (c.southConstruction ? STAND_SITE_DEPTH : Math.max(1, expandedStandDepth("south", c.south)));
+    return { stands, pitch: { x: BACK + 2, y: BACK + 2 }, cx: BACK + (IW >> 1), gateY, street: STREET };
+  }
+  function neighbourhood(w, c, v, back) {
+    if (!c.carnival) traffic(w, c);
+    if (back.north) buildings(w, v, "x", 0, STREET.x - 1, 1, 6);
+    if (back.west) buildings(w, v, "y", back.north ? 11 : 0, STREET.y - 1, 1, 6);
+    const row = STREET.y - 6;
+    if (!c.shop) buildings(w, v, "x", 11, 28, row, STREET.y - 1);
+    if (!c.museum) buildings(w, v, "x", 51, 69, row, STREET.y - 1);
+    if (!c.media) buildings(w, v, "x", 71, 84, row, STREET.y - 1);
+    if (!c.carpark && expandedStandDepth("east", c.east) < 17) buildings(w, v, "y", 14, 58, STREET.x - 6, STREET.x - 1);
+    people(w, c);
+    scatterTreesThinned(w, isBuiltUp(v) ? 0.75 : 1);
+  }
+  function buildExpandedGround(c0, surrounds, groundOnly = false) {
+    const c = normalise(c0), w = makeWorld(G.W, G.H);
+    bowl(w, c);
+    w.owner = null;
+    if (c.carnival) dressBowl(w, c, carnivalSite(c));
+    if (groundOnly) return finalize(trimWorld(w), c.base);
+    const houses = c.trees && isBuiltUp(surrounds), back = { north: houses && c.north <= 10, west: houses && c.west <= 10 };
+    roads2(w, c, back);
+    for (const id of Object.keys(BUILDINGS)) {
+      if (!c[id]) continue;
+      const lot = EXPANDED_LOTS[id];
+      w.owner = id;
+      if (c[`${id}Construction`]) plotConstruction(w, lot.x, lot.y, lot.w, lot.d);
+      else BUILDINGS[id](w, c, lot);
+    }
+    w.owner = null;
+    streetLamps(w);
+    if (c.carnival) streetParty(w, c, carnivalSite(c));
+    if (c.trees) neighbourhood(w, c, surrounds, back);
+    return finalize(w, c.base);
+  }
+  function buildExpandedFacility(id, c0) {
+    const w = makeWorld(G.W, G.H);
+    BUILDINGS[id](w, normalise(c0), EXPANDED_LOTS[id]);
+    return finalize(trimWorld(w), c0.base);
+  }
+
   // stadiumConfig.ts (from the shared assets, see header)
   var DEFAULT_STADIUM_CONFIG = {
     north: 7,
@@ -861,6 +1584,14 @@
     eastConstruction: false,
     southConstruction: false,
     westConstruction: false,
+    northBoxes: false,
+    eastBoxes: false,
+    southBoxes: false,
+    westBoxes: false,
+    northBoxesConstruction: false,
+    eastBoxesConstruction: false,
+    southBoxesConstruction: false,
+    westBoxesConstruction: false,
     seat: "#c8202f",
     roof: "#f4f3ee",
     floodlights: true,
@@ -874,11 +1605,18 @@
     carparkLevel: 2,
     home: 2,
     away: 1,
+    media: false,
+    mediaLevel: 1,
+    carnival: false,
+    shopConstruction: false,
+    museumConstruction: false,
+    carparkConstruction: false,
+    mediaConstruction: false,
     pitch: "stripes",
     base: "concrete"
   };
   var STAND_SIDES = ["north", "east", "south", "west"];
-  var STADIUM_FACILITIES = ["floodlights", "scoreboard", "shop", "museum", "carpark", "trees"].map((id) => ({ id, labelKey: `facilities.stadium.${id}` }));
+  var STADIUM_FACILITIES = ["floodlights", "scoreboard", "shop", "museum", "carpark", "media", "trees"].map((id) => ({ id, labelKey: `facilities.stadium.${id}` }));
   var STADIUM_SLUGS = {
     north_stand: "north",
     east_stand: "east",
@@ -886,7 +1624,13 @@
     west_stand: "west",
     club_shop: "shop",
     museum: "museum",
-    car_park: "carpark"
+    car_park: "carpark",
+    media_centre: "media",
+    // Boxes are part of their stand, so picking them picks the stand out.
+    north_boxes: "north",
+    east_boxes: "east",
+    south_boxes: "south",
+    west_boxes: "west"
   };
   var STADIUM_COST = {
     north: 25e6,
@@ -901,18 +1645,6 @@
   var SCOREBOARD_STAND = { 0: "north", 1: "west", 2: "south", 3: "east" };
   var STADIUM_GEOMETRY = { M: 23, FW: 37, FH: 25, IW: 41, IH: 29, W: 87, H: 75, ZMAX: 34, THUMB_ZMAX: 20 };
   var S = STADIUM_GEOMETRY;
-  var GLYPHS = {
-    0: "111101101101111",
-    1: "010110010010111",
-    2: "110001010100111",
-    3: "110001010001110",
-    4: "101101111001001",
-    5: "111100110001110",
-    6: "011100111101111",
-    7: "111001010010010",
-    8: "111101111101111",
-    9: "111101111001110"
-  };
   var STANDS_SET = ["north", "east", "south", "west"];
   var BUILDINGS_SET = ["shop", "museum", "carpark"];
   function sizeFactor(id) {
@@ -920,71 +1652,11 @@
     return Math.sqrt(STADIUM_COST[id] / Math.max(...g.map((k) => STADIUM_COST[k])));
   }
   var standDepth = (id, L) => Math.max(2, Math.round((L + 1) * sizeFactor(id)));
-  function isLine(px, py) {
-    const FW = S.FW, FH = S.FH;
-    if (px === 0 || px === FW - 1 || py === 0 || py === FH - 1 || px === 18) return true;
-    if (Math.abs(Math.hypot(px - 18, py - 12) - 4) < 0.5) return true;
-    const q = px < 18 ? px : FW - 1 - px;
-    if (q === 6 && py >= 5 && py <= 19 || (py === 5 || py === 19) && q <= 6) return true;
-    if (q === 2 && py >= 9 && py <= 15 || (py === 9 || py === 15) && q <= 2) return true;
-    return q === 4 && py === 12;
-  }
   function standFrame(side) {
-    const M = S.M, IW = S.IW, IH = S.IH;
-    const len = side === "north" || side === "south" ? IW : IH;
-    const pos = (i, r) => side === "north" ? [M + i, M - 1 - r] : side === "south" ? [M + i, M + IH + r] : side === "west" ? [M - 1 - r, M + i] : [M + IW + r, M + i];
+    const M = S.M, IW2 = S.IW, IH2 = S.IH;
+    const len = side === "north" || side === "south" ? IW2 : IH2;
+    const pos = (i, r) => side === "north" ? [M + i, M - 1 - r] : side === "south" ? [M + i, M + IH2 + r] : side === "west" ? [M - 1 - r, M + i] : [M + IW2 + r, M + i];
     return { len, pos };
-  }
-  function standConstruction(w, side) {
-    const { len, pos } = standFrame(side), D = 8, solid = /* @__PURE__ */ new Set();
-    const at2 = (i, r, z0, z1, top2, sd, flag) => {
-      if (i < 0 || i >= len || r < 0 || r >= D) return;
-      const [x, y] = pos(i, r);
-      w.add(x, y, z0, z1, top2, sd, flag);
-      if (z0 < 1) solid.add(i + "," + r);
-    };
-    const P = "#9aa0a6", Wd = "#c9a063", Cn = "#b8b3a8", Y = "#f2c230", Yd = "#b88a12", Dk = "#3b3831", glass = "#a9d6e6";
-    for (let i = 0; i < len; i++) for (let r = 0; r < D; r++) {
-      const [x, y] = pos(i, r);
-      w.ground(x, y, (i * 73 + r * 151) % 7 === 0 ? "#8a6c48" : "#9c7d56", null);
-    }
-    for (let i = 0; i < len; i++) if (i % 6 !== 5) at2(i, 0, 0, 1.2, Math.floor(i / 2) % 2 ? "#f07a1a" : "#f4f3ee");
-    const s0 = Math.round(len * 0.3), s1 = s0 + (len > 30 ? 14 : 11);
-    for (let i = s0; i <= s1; i++) {
-      at2(i, 4, 0, 1, Cn, "#8f8a80");
-      at2(i, 5, 0, 4, Cn, "#8f8a80");
-      for (const r of [3, 6]) {
-        if ((i - s0) % 3 === 0) at2(i, r, 0, 9.5, P, P);
-        else for (const z of [3, 6, 9]) at2(i, r, z, z + 0.5, Wd, Wd);
-      }
-    }
-    const ic = Math.min(len - 2, s1 + 3), top = 22, hi = Math.min(len - 1, ic + 8);
-    for (let z = 0; z < top; z += 2) at2(ic, 5, z, z + 2, Y, z / 2 % 2 ? Yd : Y);
-    at2(ic, 4, top - 2, top, Y, glass);
-    for (let i = ic - 3; i <= Math.min(len - 1, ic + 9); i++) at2(i, 5, top, top + 1, Y, Y);
-    at2(ic - 3, 5, top - 1.5, top, Cn, Cn);
-    at2(ic - 2, 5, top - 1.5, top, Cn, Cn);
-    at2(hi, 5, 12, top, Dk, Dk);
-    at2(hi, 5, 10.5, 12, Wd, Wd);
-    const di = 2;
-    for (let dx = 0; dx < 3; dx++) for (let r = 5; r <= 6; r++) {
-      at2(di + dx, r, 0, 0.5, Dk, Dk);
-      at2(di + dx, r, 0.5, 2, Y, Y);
-    }
-    at2(di, 6, 2, 3.5, Y, glass);
-    at2(di + 1, 4, 2, 2.5, Y, Y);
-    at2(di + 1, 3, 1.5, 2.5, Y, Y);
-    at2(di + 1, 2, 0.5, 1.5, Dk, Dk);
-    for (let dx = 0; dx < 3; dx++) for (let r = 2; r <= 3; r++) at2(len - 5 + dx, r, 0, 1.5, "#8f8a80", "#f07a1a");
-    const piles = [[Math.round(len * 0.2), 2, 2.5], [Math.round(len * 0.55), 1.5, 2], [len - 8, 5, 2.2]];
-    const rub = ["#8f8a80", "#a3927a", "#77705f"];
-    for (let i = 0; i < len; i++) for (let r = 1; r < D; r++) {
-      if (solid.has(i + "," + r)) continue;
-      let h = 0;
-      for (const [pi, pr, ph] of piles) h = Math.max(h, ph - Math.hypot(i - pi, (r - pr) * 1.3) * 0.7);
-      h = Math.round(h * 2) / 2;
-      if (h > 0) at2(i, r, 0, h, rub[(i * 31 + r * 17) % 3], "#6f675c");
-    }
   }
   function backWall(w, x, y, hb, L) {
     const Wl = "#e9e6df";
@@ -994,7 +1666,7 @@
       w.add(x, y, hb - 1.4, hb, Wl, Wl);
     } else w.add(x, y, 0, hb, Wl, Wl);
   }
-  function stand(w, side, L, c, ends) {
+  function stand2(w, side, L, c, ends) {
     const D = standDepth(side, L), { len, pos } = standFrame(side);
     const roofed = L >= 4, rs = L >= 8 ? 1 : Math.floor(D * 0.4), k = L >= 5 ? Math.min(D - 1, 2 + (L >> 1)) : 0;
     for (let i = 0; i < len; i++) {
@@ -1012,7 +1684,7 @@
       }
     }
   }
-  function corner(w, sx, sy, Dc, L, c) {
+  function corner2(w, sx, sy, Dc, L, c) {
     const M = S.M, ox = sx < 0 ? M - 1 : M + S.IW, oy = sy < 0 ? M - 1 : M + S.IH, rs = L >= 8 ? 1 : Math.floor(Dc * 0.4), hb = Dc + 2;
     for (let a = 0; a < Dc; a++) for (let b = 0; b < Dc; b++) {
       const rr = Math.hypot(a + 0.5, b + 0.5);
@@ -1023,43 +1695,7 @@
       if (r >= rs) w.add(x, y, hb, hb + 1, c.roof, c.roof);
     }
   }
-  function scoreCols(home, away) {
-    const digits = (n) => {
-      const out = [];
-      String(n).split("").forEach((chr, i) => {
-        if (i) out.push(null);
-        out.push([chr, 0], [chr, 1], [chr, 2]);
-      });
-      return out;
-    };
-    return [null, ...digits(home), null, "dash", null, ...digits(away), null];
-  }
-  var scoreboardWidth = (home, away) => scoreCols(home, away).length;
-  function scoreboard(w, x0, y0, home, away, zb = 0, lift = 5, rev = false, alongY = false) {
-    const B = "#17181c", Y = "#ffd23a", G = "#8a9096";
-    const cols = scoreCols(home, away), n = cols.length, at2 = (c) => alongY ? [x0, y0 + c] : [x0 + c, y0];
-    if (rev) cols.reverse();
-    w.add(...at2(1), zb, zb + lift, G, G);
-    w.add(...at2(n - 2), zb, zb + lift, G, G);
-    for (let c = 0; c < n; c++) for (let z = zb + lift; z < zb + lift + 7; z++) {
-      const j = zb + lift + 5 - z, cc = cols[c];
-      let lit = false;
-      if (j >= 0 && j < 5 && cc) lit = cc === "dash" ? j === 2 : GLYPHS[cc[0]][j * 3 + cc[1]] === "1";
-      w.add(...at2(c), z, z + 1, B, lit ? Y : B, lit ? "glow" : null);
-    }
-  }
-  function archMast(w, x, y, dx, dy, h, reach) {
-    let pk = 0;
-    for (let z = 0; z < h; z++) {
-      const k = reach ? Math.round(reach * ((z + 1) / h) ** 2) : 0;
-      w.add(x + dx * k, y + dy * k, z, z + 1, "#a3a8ae", "#a3a8ae");
-      if (k !== pk) w.add(x + dx * pk, y + dy * pk, z, z + 0.5, "#a3a8ae", "#a3a8ae");
-      pk = k;
-    }
-    const hx = x + dx * pk, hy = y + dy * pk;
-    for (const [a, b] of [[0, 0], [dx, 0], [0, dy], [dx, dy]]) w.add(hx + a, hy + b, h, h + (reach ? 1.5 : 2), "#d9dde2", "#fff3b0", "glow");
-  }
-  function shop(w, ax, ay, seat, L) {
+  function shop2(w, ax, ay, seat, L) {
     const s = sizeFactor("shop"), Bw = Math.round(17 * s), Bd = Math.round(10 * s);
     const M = massing(w, { x: ax, y: ay - Bd, w: Bw, d: Bd }, L, { wall: "#ece8df", trim: seat, roof: "#a8a49b", ribbon: true, ax: "l", ay: "b", canopy: false, fh: 3.5, floors: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3] });
     for (let dx = 0; dx < M.main.w; dx++) {
@@ -1071,7 +1707,7 @@
       for (let dx = -1; dx <= 1; dx++) w.add(mid + dx, M.front - 1, M.h + 0.5, M.h + 2, seat, "#f4f3ee");
     }
   }
-  function museum(w, ax, ay, L) {
+  function museum2(w, ax, ay, L) {
     const Sd = "#dcd3bd", Lt = "#efe9da", R = "#bfb49a", door = "#4a3f33", dome = "#8fb3a4", s = sizeFactor("museum");
     const bw = Math.min(17, Math.round((5 + L * 1.2) * s)) | 1, d = Math.min(8, Math.round((3 + L * 0.5) * s)), h = 3 + Math.round(L * 0.55), mid = bw >> 1;
     const pw = L >= 6 ? Math.min(4, 2 + (L - 6 >> 1)) : 0, x0 = ax - bw + 1, y0 = ay, fp = /* @__PURE__ */ new Map();
@@ -1107,7 +1743,7 @@
     }
     if (L >= 10) volume(w, discMask(x0 - 2.4, y0 + d / 2, 2.3), 0, 2, { wall: "#e8ecef", glass: "#a9d6e6", ribbon: true, lo: 0.4, hi: 0.4, roof: "#cfd4d8", trim: "#9aa0a6" });
   }
-  function carpark(w, ax, ay, L) {
+  function carpark2(w, ax, ay, L) {
     const T = "#56585d", Ln = "#e8e6df", Cn = "#b8b3a8", s = sizeFactor("carpark");
     const cols = ["#c8202f", "#f4f3ee", "#1f4fb8", "#1a1a1a", "#f2c230", "#1f8a4c", "#7fb8e6"];
     const bays = Math.min(Math.round(5 * s), [2, 3, 3, 4, 4, 4, 5, 5, 5, 5][L - 1]), rows = L === 1 ? 1 : 2, decks = [1, 1, 1, 2, 2, 3, 3, 3, 4, 4][L - 1];
@@ -1151,13 +1787,19 @@
     const cf = (a, b) => live(a) && live(b) && c[a] >= 9 && c[b] >= 9 ? Math.min(D(a), D(b)) : 0;
     return { nw: cf("north", "west"), ne: cf("north", "east"), sw: cf("south", "west"), se: cf("south", "east") };
   }
-  function buildStadium(c, o = {}) {
-    var _a, _b, _c, _d;
-    const rot = (_a = o.rotation) != null ? _a : 0;
-    const { M, W, H, IW, IH } = S, w = makeWorld(W, H);
+  var isClassic = (o) => {
+    var _a;
+    return ((_a = o.ground) != null ? _a : STADIUM_RENDER_DEFAULTS.ground) === "classic";
+  };
+  function buildStadium(c0, o = {}) {
+    var _a, _b, _c, _d, _e;
+    if (!isClassic(o)) return buildExpandedGround(c0, (_a = o.surrounds) != null ? _a : "parkland", o.groundOnly);
+    const c = o.groundOnly ? __spreadProps(__spreadValues({}, c0), { shop: false, museum: false, carpark: false, trees: false }) : c0;
+    const rot = (_b = o.rotation) != null ? _b : 0;
+    const { M, W, H, IW: IW2, IH: IH2 } = S, w = makeWorld(W, H);
     const fx = M + 2, fy = M + 2;
     w.owner = "pitch";
-    for (let y = M; y < M + IH; y++) for (let x = M; x < M + IW; x++) {
+    for (let y = M; y < M + IH2; y++) for (let x = M; x < M + IW2; x++) {
       const px = x - fx, py = y - fy;
       let col = "#4a8531";
       if (px >= 0 && py >= 0 && px < S.FW && py < S.FH) {
@@ -1179,45 +1821,46 @@
     let maxL = 1;
     for (const id of STAND_SIDES) {
       w.owner = id;
-      if (c[`${id}Construction`]) standConstruction(w, id);
-      else stand(w, id, c[id], c, ends[id].map((v) => v > 0));
+      if (c[`${id}Construction`]) standConstruction(w, standFrame(id));
+      else stand2(w, id, c[id], c, ends[id].map((v) => v > 0));
       maxL = Math.max(maxL, c[id]);
     }
     w.owner = "corners";
-    for (const [k, sx, sy] of CORNERS) if (K[k]) corner(w, sx, sy, K[k], Math.min(c[sy < 0 ? "north" : "south"], c[sx < 0 ? "west" : "east"]), c);
+    for (const [k, sx, sy] of CORNERS) if (K[k]) corner2(w, sx, sy, K[k], Math.min(c[sy < 0 ? "north" : "south"], c[sx < 0 ? "west" : "east"]), c);
     if (c.floodlights) {
       w.owner = "floodlights";
-      const arch = ((_b = o.floodlightStyle) != null ? _b : "arch") === "arch", A = FLOODLIGHT_ARCH;
+      const arch = ((_c = o.floodlightStyle) != null ? _c : "arch") === "arch", A = FLOODLIGHT_ARCH;
       const h = arch ? Math.round(A.base + maxL * A.perLevel) : Math.round((14 + maxL * 1.6) * 0.7);
       for (const [k, sx, sy] of CORNERS) {
-        const off = K[k] ? Math.ceil(K[k] * 0.75) + 1 : 1, x = sx < 0 ? M - 1 - off : M + IW + off, y = sy < 0 ? M - 1 - off : M + IH + off;
+        const off = K[k] ? Math.ceil(K[k] * 0.75) + 1 : 1, x = sx < 0 ? M - 1 - off : M + IW2 + off, y = sy < 0 ? M - 1 - off : M + IH2 + off;
         if (arch) archMast(w, x, y, -sx, -sy, h, A.reach);
         else mast(w, x, y, -sx, -sy, h);
       }
     }
     w.owner = "scoreboard";
     if (c.scoreboard) {
-      if (((_c = o.scoreboardPlacement) != null ? _c : "stand") === "corner") scoreboard(w, 5, 1, c.home, c.away);
+      if (((_d = o.scoreboardPlacement) != null ? _d : "stand") === "corner") scoreboard(w, 5, 1, c.home, c.away);
       else {
         const side = SCOREBOARD_STAND[rot], L = c[side], con = c[`${side}Construction`], alongY = rot % 2 === 1;
         const D = con ? 8 : standDepth(side, L), r = con ? D : D - 1, n = scoreboardWidth(c.home, c.away);
-        const zb = con ? 0 : L >= 4 ? D + 3 : L >= 3 ? D + 2 : D, { pos } = standFrame(side), [x, y] = pos((alongY ? IH : IW) - n >> 1, r);
+        const zb = con ? 0 : L >= 4 ? D + 3 : L >= 3 ? D + 2 : D, { pos } = standFrame(side), [x, y] = pos((alongY ? IH2 : IW2) - n >> 1, r);
         scoreboard(w, x, y, c.home, c.away, zb, con ? 5 : 1, rot === 1 || rot === 2, alongY);
       }
     }
     w.owner = "museum";
-    if (c.museum) museum(w, W - 2, 1, c.museumLevel);
+    if (c.museum) museum2(w, W - 2, 1, c.museumLevel);
     w.owner = "shop";
-    if (c.shop) shop(w, 2, H - 2, c.seat, c.shopLevel);
+    if (c.shop) shop2(w, 2, H - 2, c.seat, c.shopLevel);
     w.owner = "carpark";
-    if (c.carpark) carpark(w, W - 2, H - 2, c.carparkLevel);
+    if (c.carpark) carpark2(w, W - 2, H - 2, c.carparkLevel);
     w.owner = null;
-    if (c.trees) drawSurrounds(w, (_d = o.surrounds) != null ? _d : "parkland");
-    return finalize(w, c.base);
+    if (c.trees) drawSurrounds(w, (_e = o.surrounds) != null ? _e : "parkland");
+    return finalize(o.groundOnly ? trimWorld(w) : w, c.base);
   }
   function buildStadiumFacility(id, c, o = {}) {
     var _a, _b;
     if (id === "trees") return buildSurroundThumb((_a = o.surrounds) != null ? _a : "parkland", c.base);
+    if (id === "media" || !isClassic(o) && (id === "shop" || id === "museum" || id === "carpark")) return buildExpandedFacility(id, c);
     const w = makeWorld(26, 24);
     switch (id) {
       case "floodlights":
@@ -1228,13 +1871,13 @@
         scoreboard(w, 1, 10, c.home, c.away);
         break;
       case "shop":
-        shop(w, 1, 22, c.seat, c.shopLevel);
+        shop2(w, 1, 22, c.seat, c.shopLevel);
         break;
       case "museum":
-        museum(w, 24, 1, c.museumLevel);
+        museum2(w, 24, 1, c.museumLevel);
         break;
       case "carpark":
-        carpark(w, 24, 22, c.carparkLevel);
+        carpark2(w, 24, 22, c.carparkLevel);
         break;
     }
     return finalize(trimWorld(w), c.base);
@@ -1243,22 +1886,28 @@
     if (!s || s === "none") return null;
     return STADIUM_SLUGS[s] || s;
   }
-  function renderStadium(c, opts = {}) {
+  var STADIUM_HERO_TRIM = { expanded: 20, classic: 34 };
+  var STADIUM_RENDER_DEFAULTS = { ground: "expanded", rotation: 0, time: "day", surrounds: "parkland", floodlightStyle: "arch", scoreboardPlacement: "stand" };
+  function stadiumPixels(c, opts = {}) {
     var _a;
-    const rot = (_a = opts.rotation) != null ? _a : 0, night = opts.time === "night";
-    if (opts.facility) return paint(buildStadiumFacility(opts.facility, c, opts), rot, S.THUMB_ZMAX, night, false, true);
-    return paint(buildStadium(c, opts), rot, S.ZMAX, night, c.floodlights, false, { selected: resolveStadiumSelected(opts.selected), backdrop: opts.backdrop });
+    const rot = (_a = opts.rotation) != null ? _a : 0, night = opts.time === "night", geo = isClassic(opts) ? S : EXPANDED_GEOMETRY;
+    if (opts.facility) return paintPixels(buildStadiumFacility(opts.facility, c, opts), rot, geo.THUMB_ZMAX, night, false, true);
+    return paintPixels(buildStadium(c, opts), rot, geo.ZMAX, night, c.floodlights, !!opts.groundOnly, { selected: resolveStadiumSelected(opts.selected), backdrop: opts.backdrop, snow: opts.snow });
+  }
+  function renderStadium(c, opts = {}) {
+    const b = stadiumPixels(c, opts);
+    return toImage(opts.facility || opts.groundOnly ? b : trimTopRows(b, STADIUM_HERO_TRIM[isClassic(opts) ? "classic" : "expanded"]));
   }
 
   // plotSite.ts (from the shared assets, see header)
   var FACILITY_ZMAX = 30;
   var rec = (c) => c;
   function layoutPlots(def) {
-    const [IW, IH] = def.site, m = def.margin, out = {};
+    const [IW2, IH2] = def.site, m = def.margin, out = {};
     let rest = def.facilities.map((f) => ({ id: f.id, v: f.cost, a: 0 })).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
     const tot = rest.reduce((s, e) => s + e.v, 0);
     rest.forEach((e) => {
-      e.a = e.v * IW * IH / tot;
+      e.a = e.v * IW2 * IH2 / tot;
     });
     const worst = (r, side) => {
       const s = r.reduce((q, e) => q + e.a, 0);
@@ -1269,7 +1918,7 @@
       }
       return Math.max(side * side * mx / (s * s), s * s / (side * side * mn));
     };
-    let x = 0, y = 0, W = IW, H = IH;
+    let x = 0, y = 0, W = IW2, H = IH2;
     while (rest.length) {
       const side = Math.min(W, H), row = [rest[0]];
       let i = 1;
@@ -1392,11 +2041,14 @@
     return f ? f.id : null;
   }
   function renderPlotSite(def, c, opts = {}) {
-    var _a;
+    var _a, _b;
     const rot = (_a = opts.rotation) != null ? _a : 0, night = opts.time === "night";
     if (opts.facility) return paint(buildPlotFacility(def, opts.facility, c), rot, FACILITY_ZMAX, night, false, true);
     const sel = resolveSelected(def, opts.selected);
-    return paint(buildPlotSite(def, c), rot, def.zmax, night, def.lit(c), false, { selected: sel, selectedRect: sel ? plotsFor(def)[sel] : null, backdrop: opts.backdrop });
+    return toImage(trimTopRows(
+      paintPixels(buildPlotSite(def, c), rot, def.zmax, night, def.lit(c), false, { selected: sel, selectedRect: sel ? plotsFor(def)[sel] : null, backdrop: opts.backdrop, snow: opts.snow }),
+      (_b = def.heroTrim) != null ? _b : 0
+    ));
   }
 
   // trainingGroundConfig.ts (from the shared assets, see header)
@@ -1508,6 +2160,7 @@
     site: [64, 48],
     margin: 3,
     zmax: 26,
+    heroTrim: 20,
     lit: (c) => c.pitches && c.pitchesLevel >= 5 && !c.pitchesConstruction,
     facilities: [
       { id: "pitches", slug: "training_pitch", cost: 55e5, draw: pitches },
@@ -1672,6 +2325,7 @@
     site: [64, 44],
     margin: 3,
     zmax: 26,
+    heroTrim: 18,
     lit: () => false,
     facilities: [
       { id: "physio", slug: "physio_clinic", cost: 25e5, draw: physio },
@@ -1720,17 +2374,17 @@
     if (L >= 8) roofGarden(w, M.roof, M.roofZ);
   }
   function data(w, P, L, c) {
-    const { B, Y } = zones(P, 0.34), D0 = "#5d6268", G = "#3dd6a0";
+    const { B, Y } = zones(P, 0.34), D0 = "#5d6268", G2 = "#3dd6a0";
     if (L === 1) {
       const x = B.x + (B.w - 3 >> 1), y = B.y + B.d - 2;
       for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 2; dy++) {
         w.add(x + dx, y + dy, 0, 1, D0);
-        w.add(x + dx, y + dy, 1, 1.6, D0, G, "glow");
+        w.add(x + dx, y + dy, 1, 1.6, D0, G2, "glow");
         w.add(x + dx, y + dy, 1.6, 3, D0);
       }
       return;
     }
-    const M = massing(w, B, L, { wall: "#c9ccd0", roof: "#8f949a", trim: "#9aa0a6", glass: G, flag: "glow", ribbon: true, lo: 1.4, hi: 1, floors: [1, 1, 1, 1, 1, 2, 2, 2, 2, 3] });
+    const M = massing(w, B, L, { wall: "#c9ccd0", roof: "#8f949a", trim: "#9aa0a6", glass: G2, flag: "glow", ribbon: true, lo: 1.4, hi: 1, floors: [1, 1, 1, 1, 1, 2, 2, 2, 2, 3] });
     if (L >= 7) for (let ux = 0; ux + 1 < M.roof.w; ux += 3) for (let dy = 0; dy < 2 && dy < M.roof.d; dy++) for (let dx = 0; dx < 2; dx++) w.add(M.roof.x + ux + dx, M.roof.y + dy, M.roofZ, M.roofZ + 1, "#b8bcc2", "#9aa0a6");
     for (let k = 0; k < (L >= 6 ? 2 : L >= 4 ? 1 : 0); k++) dish(w, Y.x + 1 + k * 4, Y.y, 0);
     if (L >= 9) {
@@ -1784,6 +2438,7 @@
     site: [60, 52],
     margin: 3,
     zmax: 26,
+    heroTrim: 20,
     lit: (c) => c.trial && c.trialLevel >= 5 && !c.trialConstruction || c.academy && c.academyLevel >= 6 && !c.academyConstruction,
     facilities: [
       { id: "hq", slug: "scouting_center", cost: 42e5, draw: hq },
@@ -1810,6 +2465,7 @@
     const carried = merged.surrounds;
     delete merged.surrounds;
     const options = __spreadValues(__spreadValues({
+      ground: "expanded",
       floodlightStyle: "arch",
       scoreboardPlacement: "stand"
     }, typeof carried === "string" ? { surrounds: carried } : {}), opts != null ? opts : {});
@@ -1843,7 +2499,8 @@
     stadium: {
       ids: STADIUM_FACILITIES.map((f) => f.id),
       labels: Object.fromEntries(STADIUM_FACILITIES.map((f) => [f.id, f.labelKey])),
-      slugs: __spreadValues({}, STADIUM_SLUGS)
+      // STADIUM_SLUGS sends boxes to their stand, for highlighting. Here each slug needs an id of its own.
+      slugs: Object.fromEntries(Object.entries(STADIUM_SLUGS).map(([slug, id]) => [slug, slug.endsWith("_boxes") ? `${id}Boxes` : id]))
     }
   };
   window.composeStadiumSvg = composeStadiumSvg;

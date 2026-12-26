@@ -187,7 +187,7 @@ class OwnerSpotlightPayloadTest extends TestCase
         );
 
         $this->assertIsArray($board[0]['stadiumConfig']);
-        $this->assertSame(6, $board[0]['stadiumConfig']['north'], 'built through the shared builder, so levels are doubled');
+        $this->assertSame(3, $board[0]['stadiumConfig']['north'], 'built through the shared builder');
         $this->assertTrue($board[0]['stadiumConfig']['shop']);
 
         $this->assertNull($board[1]['stadiumConfig'], 'four extra ClubFacility queries for cards that never draw one');

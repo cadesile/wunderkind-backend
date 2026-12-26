@@ -97,13 +97,13 @@ class FacilitySpriteMapTest extends KernelTestCase
         }
     }
 
-    /** 22 facilities across four sites — the number the game actually seeds. */
+    /** 27 facilities across four sites — the number the game actually seeds. */
     public function testTheMapIsNotEmptyOrPartial(): void
     {
-        $this->assertCount(22, FacilitySpriteMap::knownSlugs());
+        $this->assertCount(27, FacilitySpriteMap::knownSlugs());
         $this->assertCount(4, FacilitySpriteMap::SITES['training']);
         $this->assertCount(6, FacilitySpriteMap::SITES['medical']);
         $this->assertCount(5, FacilitySpriteMap::SITES['scouting']);
-        $this->assertCount(7, FacilitySpriteMap::SITES['stadium']);
+        $this->assertCount(12, FacilitySpriteMap::SITES['stadium']);
     }
 }

@@ -83,7 +83,7 @@ class CompetitionSpoofEntrantService
         if ($this->cardDefinitionRepository === null) {
             return [];
         }
-        $limit = $activeCompetition->getTemplate()->getCardLimit();
+        $limit = $activeCompetition->getCardSlots();
         if ($limit <= 0) {
             return [];
         }

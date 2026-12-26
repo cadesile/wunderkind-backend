@@ -216,6 +216,26 @@ class ClubSetupControllerTest extends WebTestCase
         self::assertSame('unknown_facility', $this->json()['error']);
     }
 
+    /** Executive boxes need a level 11 stand, which no club in setup has. */
+    public function testAFacilityThatNeedsAnotherFirstIsRefused(): void
+    {
+        $this->accountWithClub(creditPence: 1_000_000);
+
+        $pitch = $this->em->getRepository(FacilityTemplate::class)->findOneBy(['slug' => 'training_pitch']);
+        $pitch->setRequiredFacilitySlug('strength_suite');
+        $pitch->setRequiredFacilityLevel(3);
+        $this->em->flush();
+
+        try {
+            $this->authedRequest('POST', '/api/club/facilities/training', ['levels' => ['training_pitch' => 1]]);
+
+            self::assertResponseStatusCodeSame(422);
+            self::assertSame('unknown_facility', $this->json()['error']);
+        } finally {
+            $this->connection->executeStatement("UPDATE facility_template SET required_facility_slug = NULL, required_facility_level = NULL WHERE slug = 'training_pitch'");
+        }
+    }
+
     public function testALevelAboveTheTemplateMaximumIsRefused(): void
     {
         $this->accountWithClub(creditPence: 100_000_000);
@@ -471,12 +491,10 @@ class ClubSetupControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $projection = $this->json()['projection'];
 
-        // weeklyUpkeepBase is 1000 on the seeded template, and upkeep is `base x 1.5^level`
-        // — so a level-1 facility runs at 1500, not 1000. That is 50% more than this test
-        // asserted before 2026-11-12, when the server was aligned to the charge the app
-        // actually makes; see FacilityCostCalculator::weeklyUpkeep().
-        self::assertSame(1500, $projection['facilityUpkeepPerWeekPence']);
-        self::assertSame(1500 * $projection['weeks'], $projection['facilityUpkeepPence']);
+        // 1000 base x 1.5 at level 1, at the 7% the lowest of eight divisions pays. A club with
+        // no country is priced at parity. See FacilityUpkeepResolver.
+        self::assertSame(105, $projection['facilityUpkeepPerWeekPence']);
+        self::assertSame(105 * $projection['weeks'], $projection['facilityUpkeepPence']);
         self::assertFalse($projection['wagesIncluded']);
     }
 
