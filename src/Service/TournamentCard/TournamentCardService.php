@@ -14,7 +14,6 @@ use App\Entity\TournamentCard\CompetitionResultCard;
 use App\Entity\TournamentCard\OwnerTournamentCard;
 use App\Entity\TournamentCard\TournamentCardDefinition;
 use App\Entity\User;
-use App\Enum\TournamentCard\CardDuration;
 use App\Enum\TournamentCard\CardEffectType;
 use App\Enum\TournamentCard\CardFamily;
 use App\Enum\TournamentCard\CardPackStatus;
@@ -120,22 +119,25 @@ final class TournamentCardService
 
     /**
      * Play cards into a new entry, inside register()'s transaction and under its competition
-     * lock. Every id must be the owner's and READY; at most $limit of them and one per effect.
-     * The UPDATE's own WHERE is the guard, so a card raced into another cup is caught here.
+     * lock. Every id must be the owner's and READY. Each card is played in ONE round (Courtney,
+     * 2026-12-25): $cardRounds says which; a client that does not send it (older apps) gets its
+     * cards spread over the rounds from the first one. The UPDATE's own WHERE is the guard, so
+     * a card raced into another cup is caught here.
      *
-     * @param list<string> $cardIds
-     * @throws \DomainException cards_not_allowed | too_many_cards | duplicate_card_effect | card_unavailable
+     * @param list<string>      $cardIds
+     * @param array<mixed>      $cardRounds card id => 1-based round index, or empty
+     * @throws \DomainException cards_not_allowed | too_many_cards | duplicate_card_effect | card_wrong_round | card_unavailable
      */
-    public function enterCards(Connection $connection, User $owner, string $entrantId, array $cardIds, int $limit): void
+    public function enterCards(Connection $connection, User $owner, string $entrantId, array $cardIds, array $cardRounds, int $perRound, int $rounds): void
     {
         $cardIds = array_values(array_unique(array_filter(array_map('strval', $cardIds), static fn (string $id) => $id !== '')));
         if ($cardIds === []) {
             return;
         }
-        if ($limit <= 0) {
+        if ($perRound <= 0) {
             throw new \DomainException('cards_not_allowed');
         }
-        if (count($cardIds) > $limit) {
+        if (count($cardIds) > $perRound * $rounds) {
             throw new \DomainException('too_many_cards');
         }
         foreach ($cardIds as $id) {
@@ -144,7 +146,7 @@ final class TournamentCardService
             }
         }
 
-        $rows = $connection->fetchAllAssociative(
+        $rows = $connection->fetchAllKeyValue(
             'SELECT c.id, d.effect_type FROM owner_tournament_card c
                JOIN tournament_card_definition d ON d.id = c.definition_id
           LEFT JOIN card_pack p ON p.id = c.pack_id
@@ -154,50 +156,79 @@ final class TournamentCardService
             ['ids' => $cardIds, 'owner' => (string) $owner->getId(), 'ready' => OwnerCardStatus::READY->value, 'opened' => CardPackStatus::OPENED->value],
             ['ids' => \Doctrine\DBAL\ArrayParameterType::STRING],
         );
-        if (count($rows) !== count($cardIds)) {
-            throw new \DomainException('card_unavailable');
-        }
-        $effects = array_column($rows, 'effect_type');
-        if (count(array_unique($effects)) !== count($effects)) {
-            throw new \DomainException('duplicate_card_effect');
+        $effects = [];
+        foreach ($cardIds as $id) {
+            $effects[$id] = $rows[strtolower($id)] ?? throw new \DomainException('card_unavailable');
         }
 
-        $connection->executeStatement(
-            'UPDATE owner_tournament_card SET status = :entered, entrant_id = :entrant, entered_at = NOW()
-              WHERE id IN (:ids) AND owner_id = :owner AND status = :ready',
-            ['entered' => OwnerCardStatus::ENTERED->value, 'entrant' => $entrantId, 'ids' => $cardIds, 'owner' => (string) $owner->getId(), 'ready' => OwnerCardStatus::READY->value],
-            ['ids' => \Doctrine\DBAL\ArrayParameterType::STRING],
-        );
+        foreach (CardRoundPlan::assign($effects, $cardRounds, $perRound, $rounds) as $id => $round) {
+            $connection->executeStatement(
+                'UPDATE owner_tournament_card SET status = :entered, entrant_id = :entrant, round_index = :round, entered_at = NOW()
+                  WHERE id = :id AND owner_id = :owner AND status = :ready',
+                ['entered' => OwnerCardStatus::ENTERED->value, 'entrant' => $entrantId, 'round' => $round, 'id' => $id, 'owner' => (string) $owner->getId(), 'ready' => OwnerCardStatus::READY->value],
+            );
+        }
     }
 
     /** Withdrawal or a cancelled cup: the entry's unplayed cards go back to the collection. */
     public function releaseCards(Connection $connection, string $entrantId): int
     {
         return (int) $connection->executeStatement(
-            'UPDATE owner_tournament_card SET status = :ready, entrant_id = NULL, entered_at = NULL
+            'UPDATE owner_tournament_card SET status = :ready, entrant_id = NULL, round_index = NULL, entered_at = NULL
               WHERE entrant_id = :entrant AND status = :entered',
             ['ready' => OwnerCardStatus::READY->value, 'entrant' => $entrantId, 'entered' => OwnerCardStatus::ENTERED->value],
         );
     }
 
-    /** The entry's run is over without a tie to record (walkover, end of cup): spend what is left. */
-    public function spendAll(CompetitionEntrant $entrant): void
+    /** A round this entry got through without playing (walkover, bye): its card was never used. */
+    public function releaseRound(CompetitionEntrant $entrant, int $roundIndex): void
     {
         $this->em->getConnection()->executeStatement(
-            'UPDATE owner_tournament_card SET status = :spent, spent_at = NOW() WHERE entrant_id = :entrant AND status = :entered',
+            'UPDATE owner_tournament_card SET status = :ready, entrant_id = NULL, round_index = NULL, entered_at = NULL
+              WHERE entrant_id = :entrant AND status = :entered AND round_index = :round',
+            ['ready' => OwnerCardStatus::READY->value, 'entrant' => (string) $entrant->getId(), 'entered' => OwnerCardStatus::ENTERED->value, 'round' => $roundIndex],
+        );
+    }
+
+    /**
+     * The entry's run is over. Cards set for $fromRound or later were never played and go back
+     * to the collection. Cards entered under the old rules (no round, or 0 = the whole cup) are
+     * spent with the run, as they always were.
+     */
+    public function closeRun(CompetitionEntrant $entrant, int $fromRound): void
+    {
+        $connection = $this->em->getConnection();
+        $connection->executeStatement(
+            'UPDATE owner_tournament_card SET status = :ready, entrant_id = NULL, round_index = NULL, entered_at = NULL
+              WHERE entrant_id = :entrant AND status = :entered AND round_index >= :from',
+            ['ready' => OwnerCardStatus::READY->value, 'entrant' => (string) $entrant->getId(), 'entered' => OwnerCardStatus::ENTERED->value, 'from' => max(1, $fromRound)],
+        );
+        $connection->executeStatement(
+            'UPDATE owner_tournament_card SET status = :spent, spent_at = NOW()
+              WHERE entrant_id = :entrant AND status = :entered AND COALESCE(round_index, 0) = 0',
             ['spent' => OwnerCardStatus::SPENT->value, 'entrant' => (string) $entrant->getId(), 'entered' => OwnerCardStatus::ENTERED->value],
         );
     }
 
     /**
-     * The cards an entry holds for its NEXT tie: every entered card (a match card is spent
-     * after its first tie, so whatever is still entered is live).
+     * The cards an entry plays in one round: those assigned to it, plus any card entered under
+     * the old rules (see OwnerTournamentCard::$roundIndex) that is still live.
      *
      * @return list<OwnerTournamentCard>
      */
-    public function enteredCards(CompetitionEntrant $entrant): array
+    public function enteredCards(CompetitionEntrant $entrant, int $roundIndex): array
     {
-        return $this->cardRepository->findBy(['entrant' => $entrant, 'status' => OwnerCardStatus::ENTERED], ['id' => 'ASC']);
+        // Refreshed: cards are entered and released with raw SQL, which managed copies don't see.
+        return $this->cardRepository->createQueryBuilder('c')
+            ->where('c.entrant = :entrant AND c.status = :entered')
+            ->andWhere('c.roundIndex IS NULL OR c.roundIndex IN (:rounds)')
+            ->setParameter('entrant', $entrant)
+            ->setParameter('entered', OwnerCardStatus::ENTERED)
+            ->setParameter('rounds', [OwnerTournamentCard::WHOLE_CUP, $roundIndex])
+            ->orderBy('c.id', 'ASC')
+            ->getQuery()
+            ->setHint(\Doctrine\ORM\Query::HINT_REFRESH, true)
+            ->getResult();
     }
 
     /** Viewer-only block for the owner's own entry: never put in a shared or cached document. */
@@ -317,9 +348,9 @@ final class TournamentCardService
                     $this->rewardApplier->applyCardBonus($entrant, $activeCompetition, 'card_fee_back', $amount, 'fee_back');
                 }
 
-                // Spent: a match card after its tie; every card once the run is over.
+                // Spent after its tie; a whole-cup card from the old rules once the run is over.
                 $runOver = !$won || $isFinal;
-                if ($played->duration === CardDuration::MATCH || $runOver) {
+                if ($card->getRoundIndex() !== OwnerTournamentCard::WHOLE_CUP || $runOver) {
                     $card->markSpent();
                 }
             }
@@ -381,6 +412,6 @@ final class TournamentCardService
 
     public function activeCompetitionHasCards(ActiveCompetition $competition): bool
     {
-        return $competition->getTemplate()->getCardLimit() > 0;
+        return $competition->getCardSlots() > 0;
     }
 }

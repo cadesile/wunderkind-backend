@@ -152,6 +152,9 @@ class NarrativeFacilityTemplateRoundTripTest extends KernelTestCase
         $template->setMatchdayIncomeMultiplier(1.75);
         $template->setReputationBonus(3.5);
         $template->setMaxLevel(7);
+        $template->setRequiredFacilitySlug('north_stand');
+        $template->setRequiredFacilityLevel(11);
+        $template->setMinClientApiVersion(3);
         $template->setBaseConstructionWeeks(11);
         $template->setDecayBase(4.25);
         $template->setGameplayEffects(['trainingSpeed' => 1.4]);

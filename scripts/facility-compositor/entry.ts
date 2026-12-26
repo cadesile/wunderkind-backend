@@ -97,6 +97,10 @@ function merge<T>(defaults: T, config: Partial<T> | null | undefined): T {
  * changing. Every backend stadium comes through here — the Club Spotlight, the
  * Rich List leader card and the Facilities section — so this is that seam.
  *
+ * `expanded` is the larger ground of 2026-12-25, the one the app draws: stands to
+ * level 20, boxes, a media centre and a road in. `classic` is the v3 ground, and
+ * the two below only apply to that one.
+ *
  * `arch` + `stand` are v3's own defaults, deliberately restated rather than
  * inherited. They are a VISIBLE change from the previous drop: the floodlights
  * curve in over the corners and are shorter, and the scoreboard moves from the
@@ -129,6 +133,7 @@ function composeStadiumSvg(
   delete merged.surrounds;
 
   const options: ComposeOptions = {
+    ground: 'expanded',
     floodlightStyle: 'arch',
     scoreboardPlacement: 'stand',
     ...(typeof carried === 'string' ? { surrounds: carried } : {}),
@@ -193,7 +198,8 @@ const FACILITY_SITES = {
   stadium: {
     ids: STADIUM_FACILITIES.map((f) => f.id),
     labels: Object.fromEntries(STADIUM_FACILITIES.map((f) => [f.id, f.labelKey])),
-    slugs: { ...STADIUM_SLUGS },
+    // STADIUM_SLUGS sends boxes to their stand, for highlighting. Here each slug needs an id of its own.
+    slugs: Object.fromEntries(Object.entries(STADIUM_SLUGS).map(([slug, id]) => [slug, slug.endsWith('_boxes') ? `${id}Boxes` : id])),
   },
 };
 

@@ -25,6 +25,9 @@ use Symfony\Component\Uid\UuidV7;
 #[ORM\Index(columns: ['entrant_id'], name: 'idx_owner_tournament_card_entrant')]
 class OwnerTournamentCard
 {
+    /** $roundIndex of a whole-cup card entered before cards were tied to a round (2026-12-25). */
+    public const WHOLE_CUP = 0;
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid', unique: true)]
     // Uuid, not UuidV7: the migration seeds rows with gen_random_uuid() (v4).
@@ -51,6 +54,13 @@ class OwnerTournamentCard
     #[ORM\JoinColumn(name: 'entrant_id', nullable: true, onDelete: 'SET NULL')]
     private ?CompetitionEntrant $entrant = null;
 
+    /**
+     * The round it is played in, 1-based. Only cards entered before 2026-12-25 have anything
+     * else: null = the entry's next tie, WHOLE_CUP = every tie of the run.
+     */
+    #[ORM\Column(type: 'smallint', nullable: true)]
+    private ?int $roundIndex = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
@@ -75,6 +85,7 @@ class OwnerTournamentCard
     public function getPack(): ?CardPack { return $this->pack; }
     public function getStatus(): OwnerCardStatus { return $this->status; }
     public function getEntrant(): ?CompetitionEntrant { return $this->entrant; }
+    public function getRoundIndex(): ?int { return $this->roundIndex; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getEnteredAt(): ?\DateTimeImmutable { return $this->enteredAt; }
     public function getSpentAt(): ?\DateTimeImmutable { return $this->spentAt; }
@@ -95,6 +106,8 @@ class OwnerTournamentCard
             'status'    => $this->status->value,
             'def'       => $this->definition->toArray(),
             'entrantId' => $this->entrant !== null ? (string) $this->entrant->getId() : null,
+            // The round it plays in (1-based); null when not entered, or entered under the old rules.
+            'roundIndex' => $this->roundIndex !== null && $this->roundIndex > 0 ? $this->roundIndex : null,
         ];
     }
 }

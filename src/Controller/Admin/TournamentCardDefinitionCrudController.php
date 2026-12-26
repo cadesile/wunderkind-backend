@@ -6,7 +6,6 @@ namespace App\Controller\Admin;
 
 use App\Entity\TournamentCard\TournamentCardDefinition;
 use App\Enum\TournamentCard\CardBand;
-use App\Enum\TournamentCard\CardDuration;
 use App\Enum\TournamentCard\CardEffectType;
 use App\Form\Type\CardArtType;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -74,11 +73,6 @@ final class TournamentCardDefinitionCrudController extends AbstractCrudControlle
             ->setFormTypeOptions(['class' => CardBand::class, 'choice_label' => static fn (CardBand $c) => $c->label()])
             ->formatValue(static fn ($v) => $v?->label())
             ->setHelp('Strength: Low, Mid or High. Players only ever see these words, never a figure.');
-        yield ChoiceField::new('duration')
-            ->setFormType(\Symfony\Component\Form\Extension\Core\Type\EnumType::class)
-            ->setFormTypeOptions(['class' => CardDuration::class, 'choice_label' => static fn (CardDuration $c) => $c->value])
-            ->formatValue(static fn ($v) => $v?->value)
-            ->setHelp('Match = the next tie only. Cup = every tie of the run.');
         yield TextField::new('name')->setRequired(false)->setHelp('Optional. Blank = the app\'s default name for the effect.');
         yield TextField::new('description')->setRequired(false)->hideOnIndex()->setHelp('Optional one-liner. Blank = the app\'s default.');
         yield IntegerField::new('weight', 'Pack weight')->setHelp('How often a pack rolls this card among its band\'s active cards. 0 = never.');

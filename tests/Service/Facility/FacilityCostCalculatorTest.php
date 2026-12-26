@@ -105,40 +105,11 @@ class FacilityCostCalculatorTest extends TestCase
         self::assertSame(0, $this->calculator->nextUpgradeCost($template, 4));
     }
 
-    /**
-     * Upkeep is `base x 1.5^level`, so level 1 is 1.5x the stored base.
-     *
-     * THIS ASSERTION WAS THE OTHER WAY ROUND UNTIL 2026-11-12, and the flip is the point: the
-     * column carried two contradictory readings ("cost at level 1" and `1.5^level`) and the
-     * server had picked the one that made its figure 1.5x cheaper than what the app charges.
-     * The app is the game engine and therefore the tie-breaker. Levels 0-5 are pinned here so
-     * the alignment cannot drift back by one power unnoticed.
-     */
-    public function testUpkeepCompoundsFromLevelOne(): void
-    {
-        $template = $this->template(baseCost: 100, maxLevel: 5, upkeep: 1000);
-
-        self::assertSame(0, $this->calculator->weeklyUpkeep($template, 0), 'an unbuilt facility costs nothing to run');
-        self::assertSame(1500, $this->calculator->weeklyUpkeep($template, 1));
-        self::assertSame(2250, $this->calculator->weeklyUpkeep($template, 2));
-        self::assertSame(3375, $this->calculator->weeklyUpkeep($template, 3));
-        self::assertSame(5063, $this->calculator->weeklyUpkeep($template, 4));
-        self::assertSame(7594, $this->calculator->weeklyUpkeep($template, 5));
-    }
-
-    public function testFacilityWithNoUpkeepCostsNothingToRun(): void
-    {
-        $template = $this->template(baseCost: 100, maxLevel: 5, upkeep: 0);
-
-        self::assertSame(0, $this->calculator->weeklyUpkeep($template, 5));
-    }
-
-    private function template(int $baseCost, int $maxLevel, int $upkeep = 0): FacilityTemplate
+    private function template(int $baseCost, int $maxLevel): FacilityTemplate
     {
         $template = new FacilityTemplate();
         $template->setBaseCost($baseCost);
         $template->setMaxLevel($maxLevel);
-        $template->setWeeklyUpkeepBase($upkeep);
 
         return $template;
     }

@@ -27,8 +27,12 @@ final class FacilityConfigBuilder
      */
     private const STADIUM_FACILITY_SLUGS = [
         'north_stand', 'east_stand', 'south_stand', 'west_stand',
-        'club_shop', 'museum', 'car_park',
+        'club_shop', 'museum', 'car_park', 'media_centre',
+        'north_boxes', 'east_boxes', 'south_boxes', 'west_boxes',
     ];
+
+    /** Top level the stadium sprite draws a stand at. Everything else stops at 10. */
+    private const STAND_LEVEL_MAX = 20;
 
     public function __construct(
         private readonly ClubFacilityRepository $clubFacilityRepository,
@@ -88,13 +92,14 @@ final class FacilityConfigBuilder
         }
 
         $config['surrounds'] = self::surroundsFor($club);
+        $config['carnival']  = $club->isFanEventBooked();
 
         return $config;
     }
 
     /**
-     * The stand, shop, museum and car park part of the stadium config, from a slug => template
-     * level map (1-5) and a home kit. Shared by buildStadium() and by clubs that hold their
+     * The stands, boxes and buildings part of the stadium config, from a slug => facility level map
+     * and a home kit. Shared by buildStadium() and by clubs that hold their
      * levels as a plain map rather than as ClubFacility rows: NPC clubs on the homepage's
      * country panel (CountryClubShowcaseService). No scoreboard or surrounds here; the caller
      * decides those.
@@ -106,34 +111,23 @@ final class FacilityConfigBuilder
      */
     public static function stadiumFromLevels(array $levelBySlug, ?array $homeKit): array
     {
-        // FacilityTemplate levels run 1-5; every StadiumConfig level field runs
-        // 1-10, so each level is doubled, with a floor of 1 so an unbuilt stand
-        // still renders rather than vanishing.
-        //
-        // The stands always ran 1-10. The shop/museum/car park ran 1-5 in the v1
-        // sprite and were passed through raw; v2 redrew all three for 10 levels
-        // with size proportional to sqrt(cost), so an un-doubled level 5 shop
-        // would now draw at roughly half the size it used to.
-        // Clamped as well as doubled now — see spriteLevel()'s own note on why a
-        // raw doubling could hand the renderer a level past the end of its table.
-        $spriteLevel = static fn (string $slug): int => self::spriteLevel((int) ($levelBySlug[$slug] ?? 0));
-        $isBuilt     = static fn (string $slug): bool => (int) ($levelBySlug[$slug] ?? 0) > 0;
+        // Game levels ARE sprite levels (see spriteLevel()), so the website draws the ground the app draws.
+        $isBuilt = static fn (string $slug): bool => (int) ($levelBySlug[$slug] ?? 0) > 0;
+        $config  = [];
 
-        $config = [
-            'north' => $spriteLevel('north_stand'),
-            'east'  => $spriteLevel('east_stand'),
-            'south' => $spriteLevel('south_stand'),
-            'west'  => $spriteLevel('west_stand'),
-            'shopLevel'     => $spriteLevel('club_shop'),
-            'museumLevel'   => $spriteLevel('museum'),
-            'carparkLevel'  => $spriteLevel('car_park'),
-            // The levels are floored at 1 above so the renderer never indexes a
-            // size table out of range, which is exactly why these booleans have
-            // to carry "not built at all" on their own.
-            'shop'          => $isBuilt('club_shop'),
-            'museum'        => $isBuilt('museum'),
-            'carpark'       => $isBuilt('car_park'),
-        ];
+        foreach (['north', 'east', 'south', 'west'] as $side) {
+            $config[$side] = self::spriteLevel((int) ($levelBySlug[$side . '_stand'] ?? 0), self::STAND_LEVEL_MAX);
+            // The level is floored at 1, so an unbuilt stand and a level 1 stand draw alike. The page's
+            // "built" counts read this instead; the sprite ignores keys it does not know.
+            $config[$side . 'Built'] = $isBuilt($side . '_stand');
+            $config[$side . 'Boxes'] = $isBuilt($side . '_boxes');
+        }
+
+        foreach (['shop' => 'club_shop', 'museum' => 'museum', 'carpark' => 'car_park', 'media' => 'media_centre'] as $id => $slug) {
+            // Same floor, so the on/off boolean has to carry "not built at all" on its own.
+            $config[$id]           = $isBuilt($slug);
+            $config[$id . 'Level'] = self::spriteLevel((int) ($levelBySlug[$slug] ?? 0));
+        }
 
         $kit = $homeKit ?? [];
         // shade() indexes a 7-char #rrggbb directly, so a 3-digit shorthand or a
@@ -258,27 +252,22 @@ final class FacilityConfigBuilder
     }
 
     /**
-     * A FacilityTemplate level (1-5) as the sprite's own level (1-10).
+     * A club's facility level as the level its sprite is drawn at: the same number, kept in the sprite's range.
      *
-     * Doubling is the mapping the stadium has always used; the three plot sites
-     * document the same 1-10 range, so they get the same treatment rather than a
-     * second convention.
+     * It used to be doubled, from when a facility stopped at level 5 and the sprite went to 10. Facilities have
+     * gone to 10 since the v2 sprites and the app has drawn them one for one, so a level 5 stand was a level 10
+     * ground on the website. Stands go to 20 since the stadium expansion (2026-12-25).
      *
-     * **The upper clamp is not defensive padding.** club_facility.level is written
-     * from the client's `facilityLevels` sync payload and is not validated against
-     * the template's 1-5 range: live rows reach 11 for training, 10 for medical,
-     * 7 for scouting. Doubled, an 11 becomes 22 and indexes a size table that stops
-     * at 10. The stadium escapes this today only because its own levels happen to
-     * sit at 5 or below — the same bug was always latent there, and routing it
-     * through here fixes it rather than leaving one caller exposed.
+     * **The upper clamp is not defensive padding.** club_facility.level is written from the client's
+     * `facilityLevels` sync payload and is not validated against the template's range (live rows reach 11 for
+     * training), and the sprites index size tables that stop at their maximum.
      *
-     * Floor of 1 so an unbuilt facility still renders a plot rather than vanishing;
-     * "not built at all" is carried by the explicit on/off boolean beside it,
-     * which is why that boolean cannot be inferred from the level.
+     * Floor of 1 so an unbuilt facility still renders a plot rather than vanishing; "not built at all" is
+     * carried by the explicit on/off boolean beside it.
      */
-    private static function spriteLevel(int $templateLevel): int
+    private static function spriteLevel(int $level, int $max = 10): int
     {
-        return max(1, min(10, $templateLevel * 2));
+        return max(1, min($max, $level));
     }
 
     private static function isHexColor(mixed $value): bool

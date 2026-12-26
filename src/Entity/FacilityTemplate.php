@@ -36,14 +36,8 @@ class FacilityTemplate
     private int $baseCost;
 
     /**
-     * Weekly upkeep base in pence. Charge at a given level is `weeklyUpkeepBase × 1.5^level`.
-     *
-     * THE "AT LEVEL 1" THIS USED TO SAY WAS THE HALF THAT WAS WRONG. This comment carried both
-     * readings — "cost at level 1" and `1.5^level`, one power of 1.5 apart — and
-     * FacilityCostCalculator::weeklyUpkeep() picked the first, making the server's projection
-     * 1.5x cheaper than what the app actually charges. Resolved in favour of the formula, which
-     * is what the device does; see that method's docblock. Its stray `baseCost` (a different
-     * column) is corrected here too.
+     * Weekly upkeep base in pence: what the level curve, the country factor and the division
+     * rate multiply. The formula is FacilityUpkeepResolver's; level 1 already pays 1.5x this.
      */
     #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
     private int $weeklyUpkeepBase = 0;
@@ -65,6 +59,26 @@ class FacilityTemplate
 
     #[ORM\Column(type: 'smallint', options: ['unsigned' => true, 'default' => 5])]
     private int $maxLevel = 5;
+
+    /**
+     * Another facility this one needs first, and the level it must have reached. Null = no requirement.
+     *
+     * Executive boxes use it (Courtney, 2026-12-25): `north_boxes` needs `north_stand` at 11, so boxes only
+     * come once a stand is past level 10. The app applies the rule; the server leaves a facility with a
+     * requirement out of club setup and out of generated NPC clubs, where nothing can have met it yet.
+     */
+    #[ORM\Column(length: 60, nullable: true)]
+    private ?string $requiredFacilitySlug = null;
+
+    #[ORM\Column(type: 'smallint', nullable: true, options: ['unsigned' => true])]
+    private ?int $requiredFacilityLevel = null;
+
+    /**
+     * The oldest app that understands this facility, as its `X-Client-Api-Version`. Null = every app.
+     * Older apps are not sent it at all: see ClientFacilityCatalogue.
+     */
+    #[ORM\Column(type: 'smallint', nullable: true, options: ['unsigned' => true])]
+    private ?int $minClientApiVersion = null;
 
     /** Weekly condition decay base. Frontend formula: decayBase + level */
     #[ORM\Column(type: 'float', options: ['default' => 2.0])]
@@ -170,6 +184,19 @@ class FacilityTemplate
     public function getMaxLevel(): int { return $this->maxLevel; }
     public function setMaxLevel(int $maxLevel): void { $this->maxLevel = max(1, $maxLevel); }
 
+    public function getRequiredFacilitySlug(): ?string { return $this->requiredFacilitySlug; }
+    public function setRequiredFacilitySlug(?string $slug): void
+    {
+        $slug = $slug !== null ? trim($slug) : '';
+        $this->requiredFacilitySlug = $slug !== '' ? $slug : null;
+    }
+
+    public function getRequiredFacilityLevel(): ?int { return $this->requiredFacilityLevel; }
+    public function setRequiredFacilityLevel(?int $level): void { $this->requiredFacilityLevel = $level !== null ? max(1, $level) : null; }
+
+    public function getMinClientApiVersion(): ?int { return $this->minClientApiVersion; }
+    public function setMinClientApiVersion(?int $version): void { $this->minClientApiVersion = $version !== null ? max(1, $version) : null; }
+
     public function getBaseConstructionWeeks(): int { return $this->baseConstructionWeeks; }
     public function setBaseConstructionWeeks(int $v): void { $this->baseConstructionWeeks = max(0, $v); }
 
@@ -223,6 +250,9 @@ class FacilityTemplate
             'matchdayIncomeMultiplier' => $this->matchdayIncomeMultiplier,
             'reputationBonus'          => $this->reputationBonus,
             'maxLevel'                 => $this->maxLevel,
+            'requiredFacilitySlug'     => $this->requiredFacilitySlug,
+            'requiredFacilityLevel'    => $this->requiredFacilitySlug !== null ? ($this->requiredFacilityLevel ?? 1) : null,
+            'minClientApiVersion'      => $this->minClientApiVersion,
             'baseConstructionWeeks'    => $this->baseConstructionWeeks,
             'decayBase'                => $this->decayBase,
             'gameplayEffects'          => $this->gameplayEffects,

@@ -60,7 +60,7 @@ class CompetitionResponseBuilder
      *    competitions, whose state never moves again, so without it a damaged document would
      *    be served from cache forever.
      */
-    private const DOCUMENT_SCHEMA_VERSION = 4; // 4: `branding` (tournament colours + logo), 2026-12-15
+    private const DOCUMENT_SCHEMA_VERSION = 5; // 5: `cardsPerRound`, 2026-12-25
 
     public function __construct(
         private readonly CompetitionEntrantRepository $entrantRepository,
@@ -344,7 +344,9 @@ class CompetitionResponseBuilder
             'durationHours'         => $instance->getDurationOption()->toHours(),
             'entryConditions'       => $this->serializeEntryConditions($template),
             'entryFeePence'         => $entryFeePence,
-            'cardLimit'             => $template->getCardLimit(),
+            // cardLimit = every card slot in the cup; cardsPerRound null = running since before 2026-12-25.
+            'cardLimit'             => $instance->getCardSlots(),
+            'cardsPerRound'         => $instance->getCardsPerRound(),
             'entryFeePerRound'      => $entryFeePence,
             'entryFeePerRoundPence' => $entryFeePence,
             'prizes'                => $this->serializePrizes($template),
@@ -429,7 +431,8 @@ class CompetitionResponseBuilder
             'nextMatchId' => $nextMatchId,
             'snapshot'    => $snapshot,
             'cards'       => $cards,
-            'cardLimit'   => $instance->getTemplate()->getCardLimit(),
+            'cardLimit'   => $instance->getCardSlots(),
+            'cardsPerRound' => $instance->getCardsPerRound(),
         ];
     }
 

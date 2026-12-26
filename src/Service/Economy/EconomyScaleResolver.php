@@ -75,7 +75,7 @@ final class EconomyScaleResolver
     private const BP = 10_000;
 
     /** Matches every other tier cap in this codebase; the config tables are eight rows. */
-    private const MAX_TIERS = 8;
+    public const MAX_TIERS = 8;
 
     /**
      * Resolved factors memoised per (country, tier) for the life of the request.

@@ -43,12 +43,23 @@ class CompetitionRegisterRequest
     /**
      * Owner tournament card ids to play into this entry (server-issued, from the hub
      * collection). Beside the snapshot, never inside it: the snapshot is the device's word,
-     * cards are the server's. At most the cup template's cardLimit, one per effect.
+     * cards are the server's. At most cardsPerRound for each round, one per effect in a round.
      *
      * @var list<string>
      */
     #[Assert\Type('array')]
-    #[Assert\Count(max: 10)]
+    #[Assert\Count(max: 30)]
     #[Assert\All([new Assert\Type('string')])]
     public array $cards = [];
+
+    /**
+     * Which round each card is played in: card id => 1-based round index. Left out by app
+     * versions from before 2026-12-25, whose cards are spread over the rounds in order.
+     *
+     * @var array<string, int>
+     */
+    #[Assert\Type('array')]
+    #[Assert\Count(max: 30)]
+    #[Assert\All([new Assert\Type('integer')])]
+    public array $cardRounds = [];
 }

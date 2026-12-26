@@ -456,11 +456,23 @@ class NpcClubGenerationService
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    /** @return string[] active facility slugs from DB */
+    /**
+     * The facilities a generated club is given levels in.
+     *
+     * Not the ones that need another facility first (executive boxes), nor the ones older apps do not know
+     * (the media centre): a world pack goes to every app version, and these would be running costs for a
+     * building that app has never heard of. NPC clubs build them in the game like the player does.
+     *
+     * @return string[]
+     */
     private function getActiveFacilitySlugs(): array
     {
-        $templates = $this->facilityTemplateRepo->findBy(['isActive' => true]);
-        return array_map(fn(FacilityTemplate $t) => $t->getSlug(), $templates);
+        $templates = array_filter(
+            $this->facilityTemplateRepo->findBy(['isActive' => true]),
+            static fn (FacilityTemplate $t): bool => $t->getRequiredFacilitySlug() === null && $t->getMinClientApiVersion() === null,
+        );
+
+        return array_values(array_map(fn(FacilityTemplate $t) => $t->getSlug(), $templates));
     }
 
     /**

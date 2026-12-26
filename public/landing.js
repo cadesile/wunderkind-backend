@@ -181,7 +181,7 @@ function mountWhenVisible(el, mount) {
 //
 // Shared by the Club Spotlight's Facilities panel (one real club's build-out,
 // from ClubSpotlight.facilities) and the Facilities section's four sector cards
-// (seeded random, decorative). Both draw the same 22 facilities through the same
+// (seeded random, decorative). Both draw the same 23 facilities through the same
 // compositor, so they cannot disagree about what a facility looks like — only
 // about whose facilities they are.
 var FacilitySites = (function () {
@@ -212,7 +212,7 @@ var FacilitySites = (function () {
     //
     // window.FACILITY_SITES.labels holds i18n KEYS (facilities.training.
     // training_pitch), not display text, so they are not usable here. Rather
-    // than hand-maintain 22 names, the slug is title-cased and only the ones
+    // than hand-maintain 23 names, the slug is title-cased and only the ones
     // that read wrong are overridden — so a new facility in the sprite drop gets
     // a reasonable label with no edit here, and a wrong one is one line.
     var LABEL_OVERRIDES = {
@@ -254,7 +254,11 @@ var FacilitySites = (function () {
     // map is STADIUM_SLUGS, already inverted into this shape by the compositor
     // entry, so all four sites read the same way here.
     function slugMap(site) {
-        return (window.FACILITY_SITES[site] || {}).slugs || {};
+        var all = (window.FACILITY_SITES[site] || {}).slugs || {};
+        var out = {};
+        // Executive boxes are part of their stand: they show on its tile rather than having one of their own.
+        Object.keys(all).forEach(function (slug) { if (!/_boxes$/.test(slug)) out[slug] = all[slug]; });
+        return out;
     }
 
     /**
@@ -262,27 +266,25 @@ var FacilitySites = (function () {
      *
      * Three shapes have to be read, and the asymmetry is the sprite's, not ours:
      *   - the three plot sites carry `<id>` (bool) and `<id>Level` (1-10);
-     *   - the stadium's shop/museum/car park carry `<id>` (bool) and
+     *   - the stadium's shop/museum/car park/media centre carry `<id>` (bool) and
      *     `<id>Level` (1-10);
-     *   - the stadium's four stands carry ONLY `<id>` (1-10), no boolean.
+     *   - the stadium's four stands carry `<id>` (1-20) and `<id>Built` (bool).
      *
-     * For the stands, level 1 is "unbuilt": FacilityConfigBuilder::spriteLevel()
-     * is max(1, min(10, gameLevel * 2)), so a game level of 0 yields exactly 1
-     * and any real level yields at least 2. That makes `>= 2` a lossless test,
-     * and it is the only reason reading built-ness off a level is sound here —
-     * the backend's own docblock warns against doing it in general, because the
-     * floor would otherwise collide with a real level.
+     * A stand's level is floored at 1 so an unbuilt one still draws, which is why
+     * it cannot say "not built" itself. The decorative sites roll no `<id>Built`,
+     * and there every stand counts from level 2.
      *
-     * The level is reported as the GAME's level (1-5), halving the sprite's
-     * 1-10, because that is the number a player recognises from their own
-     * facilities screen. `null` means not built, which renders as L–.
+     * Levels are the game's own, the number a player sees in the app. `null`
+     * means not built, which renders as L–.
      */
     function stateOf(site, config, spriteId) {
         var built, spriteLevel;
 
         if (site === 'stadium' && STANDS[spriteId]) {
             spriteLevel = config[spriteId];
-            built = typeof spriteLevel === 'number' && spriteLevel >= 2;
+            built = config[spriteId + 'Built'] != null
+                ? config[spriteId + 'Built'] === true
+                : typeof spriteLevel === 'number' && spriteLevel >= 2;
         } else {
             built = config[spriteId] === true;
             spriteLevel = config[spriteId + 'Level'];
@@ -292,7 +294,7 @@ var FacilitySites = (function () {
             return { built: false, level: null };
         }
 
-        return { built: true, level: Math.max(1, Math.round(spriteLevel / 2)) };
+        return { built: true, level: spriteLevel };
     }
 
     /**
@@ -411,11 +413,13 @@ var FacilitySites = (function () {
             northConstruction: false, eastConstruction: false,
             southConstruction: false, westConstruction: false,
             floodlights: false, scoreboard: false,
-            shop: false, museum: false, carpark: false, trees: false
+            shop: false, museum: false, carpark: false, media: false, trees: false,
+            northBoxes: false, eastBoxes: false, southBoxes: false, westBoxes: false
         });
 
         cfg[side] = config[side];
         cfg[side + 'Construction'] = config[side + 'Construction'] === true;
+        cfg[side + 'Boxes'] = config[side + 'Boxes'] === true;
 
         return cfg;
     }
@@ -437,7 +441,7 @@ var FacilitySites = (function () {
      */
     function tileSvg(site, config, spriteId, scale) {
         if (isStand(site, spriteId)) {
-            return tightSvg(compose('stadium', standOnly(config, spriteId), { rotation: 0, time: 'day' }, scale || 3));
+            return tightSvg(compose('stadium', standOnly(config, spriteId), { rotation: 0, time: 'day', groundOnly: true }, scale || 3));
         }
 
         return tightSvg(compose(site, config, { facility: spriteId, rotation: 0, time: 'day' }, scale || 3));
@@ -1788,8 +1792,8 @@ var Scenes = (function () {
             southConstruction: r.chance(0.15), westConstruction: r.chance(0.15),
             seat: seat, roof: roof,
             floodlights: r.chance(0.6), scoreboard: r.chance(0.6),
-            shop: r.chance(0.6), museum: r.chance(0.6), carpark: r.chance(0.6), trees: r.chance(0.6),
-            shopLevel: r.int(1, 5), museumLevel: r.int(1, 5), carparkLevel: r.int(1, 5),
+            shop: r.chance(0.6), museum: r.chance(0.6), carpark: r.chance(0.6), media: r.chance(0.6), trees: r.chance(0.6),
+            shopLevel: r.int(1, 5), museumLevel: r.int(1, 5), carparkLevel: r.int(1, 5), mediaLevel: r.int(1, 5),
             home: r.int(0, 4), away: r.int(0, 4),
             pitch: r.pick(['stripes', 'checks', 'plain']),
             base: r.pick(['concrete', 'grass'])
@@ -1830,7 +1834,7 @@ var Scenes = (function () {
     function siteConfig(kind, key) {
         var r = rng(key);
         return kind === 'stadium'
-            ? stadium(r, { museum: true, shop: true, carpark: true })
+            ? stadium(r, { museum: true, shop: true, carpark: true, media: true })
             : site(kind, r);
     }
 

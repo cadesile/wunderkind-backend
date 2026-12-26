@@ -153,8 +153,8 @@ Any positive amount up to the whole balance — "a partial sum or 100%". Respons
   "minimumPence": 0,
   "projection": {
     "weeks": 13,
-    "facilityUpkeepPerWeekPence": 1000,
-    "facilityUpkeepPence": 13000,
+    "facilityUpkeepPerWeekPence": 105,
+    "facilityUpkeepPence": 1365,
     "wagesIncluded": false
   }
 }
