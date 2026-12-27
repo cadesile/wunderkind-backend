@@ -118,7 +118,7 @@
                             <div class="ospot-step ospot-step--kit">
                                 <span class="ospot-kit-slot" aria-hidden="true"></span>
                                 <div class="ospot-plate">
-                                    <span class="ospot-plate-role vt">{{ leader.clubCount > 1 ? 'TOP CLUB PLAYS IN' : 'PLAYS IN' }}</span>
+                                    <span class="ospot-plate-role vt">{{ top.tier ? (leader.clubCount > 1 ? 'TOP CLUB PLAYS IN' : 'PLAYS IN') : 'LEAGUE' }}</span>
                                     <span class="ospot-plate-name pixel">{{ top.division|upper }}</span>
                                 </div>
                             </div>
