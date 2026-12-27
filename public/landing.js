@@ -706,7 +706,7 @@ var FacilitySites = (function () {
     function isStrongColour(hex) {
         if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false;
         var v = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
-        return Math.min.apply(null, v) < 170;
+        return Math.max.apply(null, v) - Math.min.apply(null, v) >= 48;
     }
 
     Array.prototype.forEach.call(rows, function (row) {
@@ -714,7 +714,7 @@ var FacilitySites = (function () {
 
         var topClub = jsonAttr(row, 'data-owner-club', null);
         var home = (topClub && topClub.home) || {};
-        // A white or pale kit says little as a band, so its second colour stands in.
+        // A white, grey or black kit says little as a band, so its second colour stands in.
         var band = [home.primary, home.secondary].filter(function (c) { return isStrongColour(c); })[0] || home.primary;
         var colour = panelColour(band, null);
         if (colour) row.style.setProperty('--owner-band', colour);
