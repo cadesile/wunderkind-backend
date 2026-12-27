@@ -106,7 +106,7 @@ class CupResultsBoardServiceTest extends KernelTestCase
         // The home lineup holds a 9.9 — higher than anyone away — so reading the wrong side
         // names Home Star instead.
         self::assertSame('Away Match Winner', $player['name'], 'the best player on the WINNING side, not the best on the pitch');
-        self::assertSame('2 GOALS · 8.4', $player['stat']);
+        self::assertSame('2 GOALS · RATED 8.4', $player['stat']);
         self::assertSame('#112233', $player['sprite']['primary'], "the winner's home kit is merged into the appearance");
         self::assertSame('stripes', $player['sprite']['kit']);
         self::assertSame('bald', $player['sprite']['hair'], 'the stored appearance survives the kit merge');
@@ -117,6 +117,41 @@ class CupResultsBoardServiceTest extends KernelTestCase
         self::assertNull($figures[0]['sprite']);
         self::assertSame('—', $figures[1]['name']);
         self::assertSame('4-4-2', $figures[1]['stat'], "the manager slot carries the winner's frozen formation");
+    }
+
+    /** The stadium's own config carries a decorative 2-0; the board must show the final's score. */
+    public function testTheStadiumScoreboardShowsTheFinalsRealScore(): void
+    {
+        $this->playedCup($this->em, winnerExtras: ['stadium' => ['north' => 3, 'home' => 2, 'away' => 0]]);
+
+        $stadium = $this->service->getBoard()['latest']['winner']['stadium'];
+        self::assertSame(3, $stadium['north'], 'the rest of the stadium is untouched');
+        self::assertSame([1, 1], [$stadium['home'], $stadium['away']]);
+    }
+
+    /** Scorers come from the match report by side, so they need the same away-winner swap as the score. */
+    public function testScorersAreListedUnderTheRightClub(): void
+    {
+        $this->playedCup($this->em, report: ['version' => 2, 'events' => [
+            ['type' => 'goal', 'side' => 'home', 'minute' => 12, 'addedTime' => 0, 'player' => 'Home Star'],
+            ['type' => 'yellow_card', 'side' => 'away', 'minute' => 30, 'addedTime' => 0, 'player' => 'Away Also Played'],
+            ['type' => 'goal', 'side' => 'away', 'minute' => 40, 'addedTime' => 0, 'player' => 'Away Match Winner'],
+            ['type' => 'goal', 'side' => 'away', 'minute' => 90, 'addedTime' => 2, 'player' => 'Away Match Winner'],
+            ['type' => 'goal', 'side' => 'away', 'minute' => 104, 'addedTime' => 0, 'player' => null],
+        ]]);
+
+        $latest = $this->service->getBoard()['latest'];
+        self::assertSame([['name' => 'Away Match Winner', 'minutes' => "40', 90+2'"]], $latest['winner']['scorers']);
+        self::assertSame([['name' => 'Home Star', 'minutes' => "12'"]], $latest['runnerUp']['scorers']);
+    }
+
+    public function testAFinalWithoutAMatchReportHasNoScorers(): void
+    {
+        $this->playedCup($this->em);
+
+        $latest = $this->service->getBoard()['latest'];
+        self::assertSame([], $latest['winner']['scorers']);
+        self::assertSame([], $latest['runnerUp']['scorers']);
     }
 
     /**

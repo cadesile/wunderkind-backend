@@ -461,13 +461,15 @@ filename alone.
   row for the two keys a row keeps. Contract: `docs/api/competition-champions-history.md`.
 - **`App\Service\Competition\CupResultsBoardService`** — the landing page's
   `#cup-results` board: the latest completed knockout cup in full (frozen winner and
-  runner-up, road to the final, four caption figures) plus up to `EARLIER_LIMIT` = 4
+  runner-up, road to the final, player of the final) plus up to `EARLIER_LIMIT` = 4
   earlier finals. Club identity is read **only** from `CompetitionResult::$homeClubJson`
   / `$awayClubJson`, copied at the final whistle — never off the live `Club` — so a
   purged or rebranded club still renders as it was on the day, the same rule
   `PeriodAwardsBoardService` follows. No cache and no snapshot row, for that service's
   reasons. Returns `null` until a cup has a resolved final, which hides both the section
-  and its nav link. Reads through
+  and its nav link. Each finalist carries `scorers` (from the final's
+  `CompetitionResult` report; `[]` when there is none), and the winner's stadium config
+  is overridden with the final's score so its scoreboard shows the real result. Reads through
   `ActiveCompetitionRepository::findRecentlyCompletedWithKnownCompletion()` rather than
   `findRecentlyCompleted()`: Postgres orders `completed_at DESC` **NULLS FIRST**, and
   `status`/`completedAt` are independent fields on the admin form, so the looser query
@@ -660,7 +662,8 @@ filename alone.
   ledger entries are absent rather than listed at zero, so the panel is sparse
   (production held **one** ledger entry across 162 owners at the time of the
   switch) and fills in as clients report `dividend_draw`. See
-  `docs/api/user-ledger.md`.
+  `docs/api/user-ledger.md`. `OWNER_LIMIT` is 6 because the page lays the board out as
+  1 full width, 2 at half and 3 at a third; change the two together.
 - **`ReputationDecayService`** — pure arithmetic for dormancy-based reputation
   decay (5 points per whole day a club doesn't sync); `app:reputation:decay`
   owns iteration and persistence. Decay is **transient by design** — reputation

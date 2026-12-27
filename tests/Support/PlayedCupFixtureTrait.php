@@ -64,6 +64,9 @@ trait PlayedCupFixtureTrait
      * `$settleFinal = false` stops at a final with no winner — a genuinely completed instance
      * whose result never landed, which the history keeps with a null champion.
      *
+     * `$winnerExtras` adds to (or overrides) the champion's frozen club block, and `$report` is
+     * the final's stored match report, null as on every result from before reports existed.
+     *
      * Only the TEMPLATE name carries a unique suffix. The three club names are fixed, so a
      * test can assert on them directly; pass `$winnerName` when a test needs to tell several
      * cups' champions apart, which a Hall of Fame test does and a single-cup test does not.
@@ -74,6 +77,8 @@ trait PlayedCupFixtureTrait
         ?\DateTimeImmutable $completedAt = new \DateTimeImmutable('2026-05-01 18:00:00'),
         ?string $templateId = null,
         bool $settleFinal = true,
+        array $winnerExtras = [],
+        ?array $report = null,
     ): PlayedCup {
         $suffix     = uniqid('', true);
         $winnerName ??= 'Away Winners FC';
@@ -108,7 +113,7 @@ trait PlayedCupFixtureTrait
         // The winner's own identity is the one every reader must freeze and draw: a
         // distinctive home kit (merged into the player sprite) and a country that keys a real
         // flag file.
-        $winner = $this->playedCupEntrant($em, $competition, $winnerName, 1, [
+        $winner = $this->playedCupEntrant($em, $competition, $winnerName, 1, $winnerExtras + [
             'country'       => 'ES',
             'formation'     => '4-4-2',
             // Conditional keys of the display block (CompetitionRegistrationService only
@@ -146,6 +151,7 @@ trait PlayedCupFixtureTrait
 
         // Home 3, away 5 — the away side wins the shootout, so a reader has to swap them.
         $finalResult->setShootoutInfo(true, true, 3, 5);
+        $finalResult->setReport($report);
 
         $em->flush();
 

@@ -3455,87 +3455,91 @@ button:focus-visible,
 
 .ospot-leader-list, .ospot-grid { list-style: none; margin: 0; padding: 0; }
 
-/* The leader card: a pitch scene on one side, the figures on the other. */
-.ospot-leader {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
-    background: var(--panel);
-    border: 4px solid var(--gold);
-    box-shadow: 10px 10px 0 var(--border);
-    margin-bottom: 24px;
-}
-.ospot-leader-scene {
-    position: relative;
+/* --owner-band is the band and podium colour, set per card by landing.js from the owner's
+   top club's kit so white text reads on it. */
+.ospot-leader, .ospot-card { background: var(--panel); min-width: 0; }
+.ospot-leader { border: 4px solid var(--gold); box-shadow: 10px 10px 0 var(--border); margin-bottom: 34px; }
+.ospot-band {
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
+    align-items: center;
     gap: 20px;
-    padding: 28px 20px 0;
-    min-height: 240px;
+    padding: 16px 20px;
+    background: var(--owner-band, var(--card));
+    border-bottom: 4px solid var(--border);
+}
+.ospot-band .ospot-identity { flex: 1 1 auto; }
+.ospot-band .ospot-owner-name { margin: 0; font-weight: 400; line-height: 1.5; color: #fff; }
+.ospot-band .ospot-owner-meta { margin-top: 4px; color: #fff; }
+
+.ospot-rank-chip { flex: none; background: var(--gold); color: var(--border); border: 4px solid var(--border); font-size: 9px; line-height: 1; padding: 8px 10px; }
+.ospot-leader .ospot-owner-name { font-size: clamp(13px, 1.9vw, 21px); }
+.ospot-leader .ospot-balance { flex: none; text-align: right; }
+.ospot-leader .ospot-balance-val { font-size: clamp(14px, 2.2vw, 24px); line-height: 1.3; color: #fff; }
+.ospot-leader .ospot-balance-lbl, .ospot-leader .ospot-balance-sub { color: #fff; opacity: 1; }
+
+/* The pitch: the top club's boards, then stadium, owner and kit on one podium. */
+.ospot-scene {
     background: repeating-linear-gradient(90deg, #6b9a3e 0, #6b9a3e 56px, #608f37 56px, #608f37 112px);
-    border-right: 4px solid var(--border);
+    border-bottom: 4px solid var(--border);
     overflow: hidden;
 }
-.ospot-rank-chip {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    background: var(--gold);
-    color: var(--border);
+.ospot-boards { display: flex; height: 46px; background: var(--owner-band, var(--card)); border-bottom: 4px solid var(--border); overflow: hidden; }
+.ospot-boards span { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 18px; border-right: 4px solid var(--border); }
+.ospot-boards svg { display: block; height: 28px; width: auto; }
+.ospot-boards b { font-size: 9px; line-height: 1; font-weight: 400; color: #fff; white-space: nowrap; }
+.ospot-podium { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; min-height: 320px; padding: 16px 28px 22px; }
+.ospot-step { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ospot-stadium-slot { position: relative; z-index: 1; margin-bottom: -14px; max-width: 100%; }
+.ospot-stadium-slot svg { display: block; width: 282px; max-width: 100%; height: auto; }
+.ospot-leader .ospot-avatar-slot svg { height: 180px; }
+.ospot-kit-slot { margin-bottom: 8px; }
+.ospot-kit-slot svg { display: block; height: 156px; width: auto; image-rendering: pixelated; }
+.ospot-block, .ospot-plate {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     border: 4px solid var(--border);
-    font-size: 9px;
-    line-height: 1;
-    padding: 8px 10px;
+    border-bottom-width: 8px;
 }
-.ospot-leader-scene .ospot-avatar-slot svg { height: 190px; width: auto; }
-.ospot-leader-scene .ospot-stadium-slot { display: flex; align-items: flex-end; }
-.ospot-leader-scene .ospot-stadium-slot svg { height: 160px; width: auto; max-width: 100%; }
+.ospot-block { min-height: 112px; background: var(--owner-band, var(--card)); }
+.ospot-mark svg { display: block; height: 76px; width: auto; image-rendering: pixelated; }
+.ospot-plate { min-height: 78px; gap: 4px; padding: 6px 10px; background: var(--bg); text-align: center; }
+.ospot-step--stadium .ospot-plate { border-right: 0; }
+.ospot-step--kit .ospot-plate { border-left: 0; }
+.ospot-plate-role { font-size: 16px; line-height: 1; color: var(--text-muted); }
+.ospot-plate-name { font-size: 9px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 
-.ospot-leader-body {
-    padding: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-width: 0;
-}
-.ospot-leader .ospot-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px 20px;
-}
-.ospot-leader .ospot-owner-name { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.ospot-leader .ospot-balance { text-align: right; }
-.ospot-leader .ospot-balance-val { font-size: clamp(14px, 2.2vw, 20px); line-height: 1.3; }
+.ospot-body { display: flex; flex-wrap: wrap; gap: 20px 26px; padding: 20px 28px 26px; }
+.ospot-body-col { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 
-/* Ranks 2-5. */
-.ospot-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-    gap: 20px;
-}
-.ospot-card {
-    background: var(--panel);
-    border: 4px solid var(--text-muted);
-    box-shadow: 6px 6px 0 var(--border);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-}
+/* Ranks 2-3 at half width, ranks 4-6 at a third (--span, in sixths, is set in the template). */
+.ospot-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
+.ospot-card { grid-column: span var(--span, 2); display: flex; flex-direction: column; border: 4px solid var(--border); box-shadow: 6px 6px 0 var(--border); }
 /* Rank 2 keeps a dimmed gold ring, so the podium is readable without colour
    being the only cue — the rank glyph is right there in the markup. */
-.ospot-grid li:first-child { border-color: var(--gold-dim); }
-.ospot-grid li:first-child .ospot-rank { color: var(--gold-dim); }
-.ospot-card .ospot-head { display: flex; align-items: center; gap: 12px; }
-.ospot-card .ospot-rank { font-size: 13px; line-height: 1; color: var(--text-muted); }
-.ospot-card .ospot-avatar-slot { flex: none; }
-.ospot-card .ospot-avatar-slot svg { height: 52px; width: auto; }
-.ospot-card .ospot-identity { min-width: 0; flex: 1 1 auto; }
-.ospot-card .ospot-owner-name { display: block; font-size: 9px; line-height: 1.6; overflow-wrap: anywhere; }
-.ospot-balance-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ospot-grid > li:first-child { border-color: var(--gold-dim); }
+.ospot-card .ospot-band { gap: 14px; padding: 12px 16px 0; min-height: 84px; }
+.ospot-card .ospot-rank { font-size: 16px; line-height: 1; color: #fff; }
+.ospot-card .ospot-avatar-slot { flex: none; align-self: flex-end; }
+.ospot-card .ospot-avatar-slot svg { height: 60px; }
+.ospot-card .ospot-identity { padding-bottom: 12px; }
+.ospot-card .ospot-owner-name { font-size: 10px; }
+.ospot-card--half .ospot-owner-name { font-size: 13px; }
+.ospot-card--half .ospot-avatar-slot svg { height: 72px; }
+.ospot-card--half .ospot-band { min-height: 96px; }
+.ospot-money { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--dark); border-bottom: 4px solid var(--border); }
+.ospot-balance-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.ospot-card .ospot-balance-val { font-size: 14px; line-height: 1.4; }
+.ospot-card--half .ospot-balance-val { font-size: 18px; }
+.ospot-card .ospot-balance-sub { margin: 0; opacity: 1; }
+.ospot-card-body { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+
+@media (max-width: 900px) {
+    .ospot-card { grid-column: span 3; }
+    .ospot-card--third:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 /* Share of the leader's total. role="img" with the percentage in its
    aria-label, since a bar with no number is nothing to a screen reader. */
@@ -3545,7 +3549,6 @@ button:focus-visible,
     border: 2px solid var(--border);
 }
 .ospot-share-fill { display: block; height: 100%; background: var(--mint); }
-.ospot-leader .ospot-share-fill { background: var(--gold); }
 
 /*
    Club rows, two lines: badge + kit + name, then tier chip + division.
@@ -3770,10 +3773,6 @@ button:focus-visible,
         border-top: 2px solid var(--panel);
     }
 
-    /* The leader card's pitch scene is two sprites side by side; below this it
-       loses its border-right partner and the stadium gets too small to read. */
-    .ospot-leader-scene { border-right: 0; border-bottom: 4px solid var(--border); }
-
     .spotlight-fact,
     .spotlight-col { border-right: 0; border-bottom: 2px solid var(--border); }
 
@@ -3796,6 +3795,23 @@ button:focus-visible,
     .ospot-grid,
     .spotlight-sectors,
     .sector-grid { grid-template-columns: 1fr; }
+    .ospot-card, .ospot-card--third:last-child:nth-child(odd) { grid-column: auto; }
+
+    /* The leader's band stacks, and the podium goes two up with the stadium beneath. */
+    .ospot-leader .ospot-band { flex-wrap: wrap; gap: 10px 14px; padding: 14px; }
+    .ospot-rank-chip-tag { display: none; }
+    .ospot-leader .ospot-identity { flex: 1 1 0; }
+    .ospot-leader .ospot-balance { width: 100%; text-align: left; }
+    .ospot-podium { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; min-height: 0; padding: 14px 14px 16px; }
+    .ospot-step--stadium { order: 3; grid-column: 1 / -1; }
+    .ospot-step--stadium .ospot-plate { border-right: 4px solid var(--border); }
+    .ospot-stadium-slot svg { width: 204px; }
+    .ospot-leader .ospot-avatar-slot svg { height: 128px; }
+    .ospot-kit-slot svg { height: 112px; }
+    .ospot-block { min-height: 92px; }
+    .ospot-mark svg { height: 60px; }
+    .ospot-plate { min-height: 72px; }
+    .ospot-body { padding: 18px 14px 20px; }
 
     .nptw-band { padding: 24px; }
 
@@ -3853,244 +3869,203 @@ button:focus-visible,
     margin-bottom: 40px;
 }
 
-/* Title bar: the winner, then the champions chip pushed to the right. */
-.cupr-topbar {
+/* --cup-board is the band, board and podium colour, set per cup by landing.js from the
+   cup's own colour so white text and the outlined logo both read on it. */
+.cupr-lock, .cupr-mark, .cupr-badge, .cupr-figure, .cupr-stadium-slot { display: block; flex: none; }
+.cupr-lock svg, .cupr-mark svg, .cupr-badge svg, .cupr-figure svg, .cupr-stadium-slot svg, .cupr-boards svg {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    image-rendering: pixelated;
+}
+.cupr-lock { flex: 0 1 auto; min-width: 0; }
+.cupr-flag { flex: none; display: block; }
+
+/* The cup: logo sprite with its name, trophy beside it. */
+.cupr-band {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 10px 12px;
-    padding: 10px 16px;
-    background: var(--bg);
+    gap: 20px;
+    padding: 14px 20px;
+    background: var(--cup-board, var(--card));
     border-bottom: 4px solid var(--border);
 }
-.cupr-topbar .cupr-badge svg { height: 32px; }
-.cupr-topbar-name { font-size: clamp(10px, 1.4vw, 13px); line-height: 1.5; color: var(--gold); overflow-wrap: anywhere; }
-.cupr-chip {
-    margin-left: auto;
-    background: var(--gold);
-    color: var(--border);
-    border: 3px solid var(--border);
-    font-size: 8px;
-    line-height: 1;
-    padding: 7px 9px;
-    white-space: nowrap;
-}
+.cupr-band .cupr-lock { min-height: 66px; }
+.cupr-band .cupr-lock svg { height: 66px; }
+.cupr-band-trophy svg { height: 76px; }
+.cupr-band-meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; color: #fff; }
+.cupr-band-meta .pixel { font-size: 11px; line-height: 1.4; }
+.cupr-band-meta .vt { font-size: 20px; line-height: 1.1; }
 
-/* Scene: stadium on the left, the cast standing on the grass line to the right. */
+/* The score. Markup order is winner, runner-up, score; the grid puts the score between them. */
+.cupr-score {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+    padding: 26px 28px 22px;
+    background: var(--dark);
+    border-bottom: 4px solid var(--border);
+}
+.cupr-side { display: flex; align-items: center; gap: 18px; min-width: 0; grid-row: 1; grid-column: 1; }
+.cupr-side--lost { grid-column: 3; flex-direction: row-reverse; text-align: right; }
+.cupr-mid { grid-row: 1; grid-column: 2; text-align: center; }
+.cupr-side .cupr-badge svg { height: 84px; }
+.cupr-side-text { min-width: 0; }
+.cupr-club { font-size: clamp(11px, 1.4vw, 15px); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.cupr-side--won .cupr-club { color: var(--gold); }
+.cupr-side-sub { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 19px; line-height: 1.2; color: var(--text-muted); white-space: nowrap; }
+.cupr-side--lost .cupr-side-sub { flex-direction: row-reverse; }
+.cupr-chip { background: var(--gold); color: var(--border); font-size: 8px; line-height: 1; padding: 6px 8px; }
+.cupr-scorers { list-style: none; margin: 4px 0 0; padding: 0; font-size: 20px; line-height: 1.2; color: var(--text); }
+.cupr-nums { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 46px; line-height: 1; color: var(--text); }
+.cupr-nums b { font-weight: 400; color: var(--gold); }
+.cupr-nums i { font-style: normal; font-size: 22px; color: var(--text-muted); }
+.cupr-settled { margin-top: 12px; font-size: 19px; line-height: 1.1; color: var(--text-muted); }
+
+/* The pitch: the cup's boards along the back, then stadium, trophy and player on one podium. */
 .cupr-scene {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-evenly;
-    gap: 16px 32px;
-    padding: 24px 28px 0;
-    min-height: 280px;
     background: repeating-linear-gradient(90deg, #6b9a3e 0, #6b9a3e 56px, #608f37 56px, #608f37 112px);
     border-bottom: 4px solid var(--border);
     overflow: hidden;
 }
-.cupr-stadium-slot { flex: 0 1 auto; align-self: center; min-width: 0; padding-bottom: 20px; }
-.cupr-stadium-slot svg { display: block; height: 210px; width: auto; max-width: 100%; image-rendering: pixelated; }
-
-.cupr-cast {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    align-items: flex-end;
-    gap: 18px;
-}
-.cupr-cast-member { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.cupr-figure { display: flex; justify-content: center; align-items: flex-end; min-width: 0; }
-.cupr-figure svg { display: block; height: 150px; width: auto; max-width: 100%; image-rendering: pixelated; }
-.cupr-figure--trophy svg { height: 104px; }
-/* The trophy has no plate; this keeps its base on the same line as everyone's feet. */
-.cupr-cast-member--trophy { padding-bottom: 76px; }
-
-/* Each person's name plate, a fixed height so feet line up whether or not a stat shows. */
-.cupr-tag {
+.cupr-boards { display: flex; height: 46px; background: var(--cup-board, var(--card)); border-bottom: 4px solid var(--border); overflow: hidden; }
+.cupr-boards span { flex: 1 0 auto; min-width: 176px; padding: 0 10px; display: flex; align-items: center; justify-content: center; border-right: 4px solid var(--border); }
+.cupr-podium { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; padding: 16px 28px 22px; min-height: 306px; }
+.cupr-step { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.cupr-stadium-slot { position: relative; z-index: 1; margin-bottom: -14px; max-width: 100%; }
+.cupr-stadium-slot svg { width: 282px; height: auto; }
+.cupr-podium-trophy svg { height: 156px; }
+.cupr-figure--player svg { height: 186px; }
+.cupr-block, .cupr-plate {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    height: 64px;
-    margin: 6px 0 6px;
-    padding: 0 10px;
-    min-width: 120px;
-    max-width: 170px;
-    background: var(--bg);
-    border: 3px solid var(--border);
-    box-shadow: 3px 3px 0 var(--border);
-    text-align: center;
+    border: 4px solid var(--border);
+    border-bottom-width: 8px;
 }
-.cupr-tag-role { font-size: 14px; line-height: 1; color: var(--text-muted); }
-.cupr-tag-name { font-size: 8px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-.cupr-tag-stat { font-size: 15px; line-height: 1; color: var(--mint); min-height: 15px; }
+.cupr-block { min-height: 112px; background: var(--cup-board, var(--card)); }
+.cupr-mark svg { height: 76px; }
+.cupr-plate { min-height: 78px; gap: 4px; padding: 6px 10px; background: var(--bg); text-align: center; }
+.cupr-step--stadium .cupr-plate { border-right: 0; }
+.cupr-step--player .cupr-plate { border-left: 0; }
+.cupr-plate-role { font-size: 16px; line-height: 1; color: var(--text-muted); }
+.cupr-plate-name { font-size: 9px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.cupr-plate-stat { font-size: 18px; line-height: 1; color: var(--mint); }
 
-/* Body */
-.cupr-body { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.cupr-body-head { display: flex; flex-direction: column; gap: 6px; }
-.cupr-titlerow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.cupr-name { font-size: 13px; line-height: 1.6; font-weight: 400; color: var(--text); margin: 0; overflow-wrap: anywhere; }
-.cupr-meta { font-size: 18px; line-height: 1.1; color: var(--text-muted); }
-.cupr-prize {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 10px;
-    padding: 5px 10px 4px;
+/* How they won it: every tie in order, then the prize. */
+.cupr-run { padding: 20px 28px 26px; }
+.cupr-run-title { margin: 0 0 10px; font-size: 19px; line-height: 1.1; font-weight: 400; color: var(--text-muted); }
+.cupr-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 26px; }
+.cupr-steps li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 1 210px;
+    min-width: 0;
+    padding: 12px 14px;
     background: var(--bg);
-    border: 2px solid var(--gold-dim);
+    border: 2px solid var(--border);
 }
-.cupr-prize-lbl { font-size: 16px; line-height: 1.1; color: var(--text-muted); }
-.cupr-prize-val { font-size: 12px; line-height: 1.3; color: var(--gold); }
-
-/* Road → final, read left to right like a bracket. */
-.cupr-bracket {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
-    align-items: stretch;
-}
-.cupr-bracket--final-only { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
-.cupr-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.cupr-col-head { font-size: 18px; line-height: 1.1; color: var(--text-muted); }
-/* A pixel elbow from the middle of the road list into the final. */
-.cupr-connector { position: relative; }
-.cupr-connector span {
-    position: absolute;
-    top: calc(50% + 6px);
-    left: 4px;
-    right: 4px;
-    height: 4px;
-    background: var(--gold-dim);
-}
-.cupr-connector span::after {
+.cupr-steps li > div { flex: 1; min-width: 0; }
+.cupr-steps li + li::before {
     content: '';
     position: absolute;
-    right: -4px;
-    top: -6px;
-    border-left: 8px solid var(--gold-dim);
+    left: -20px;
+    top: 50%;
+    margin-top: -8px;
+    border-left: 12px solid var(--gold-dim);
     border-top: 8px solid transparent;
     border-bottom: 8px solid transparent;
 }
-
-.cupr-badge { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.cupr-badge svg { display: block; height: 28px; width: auto; image-rendering: pixelated; }
-
-.cupr-final { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.cupr-final-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    background: var(--bg);
-    border: 2px solid var(--border);
-    min-width: 0;
-}
-.cupr-final-row--won { border-color: var(--gold-dim); }
-.cupr-final-name {
-    min-width: 0;
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    line-height: 1.3;
-    color: var(--text);
-}
-.cupr-final-club { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cupr-final-score { flex: none; font-size: 20px; line-height: 1; color: var(--text); }
-.cupr-final-row--won .cupr-final-score { color: var(--gold); }
-.cupr-settled { font-size: 17px; line-height: 1.2; color: var(--text-muted); }
-.cupr-flag { flex: none; }
-
-.cupr-road { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.cupr-road-row {
-    display: grid;
-    grid-template-columns: 36px auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 10px;
-    background: var(--bg);
-    border: 2px solid var(--border);
-    border-left: 4px solid var(--gold-dim);
-    padding: 4px 10px;
-}
-.cupr-road-round { font-size: 8px; line-height: 1; color: var(--text-muted); }
-.cupr-road-row .cupr-badge svg { height: 24px; }
-.cupr-road-name { font-size: 13px; line-height: 1.3; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cupr-road-score { font-size: 20px; line-height: 1; color: var(--text); }
-/* Same W chip as .spotlight-result-badge.is-w — the letter is the content. */
-.cupr-result {
-    font-size: 8px;
-    line-height: 1;
-    padding: 5px 6px;
-    border: 2px solid var(--border);
-    background: var(--mint);
-    color: var(--border);
-}
+.cupr-steps .cupr-badge svg { height: 36px; }
+.cupr-round { font-size: 8px; line-height: 1.5; color: var(--text-muted); }
+.cupr-opponent { font-size: 13px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.cupr-leg-score { font-size: 26px; line-height: 1; color: var(--text); white-space: nowrap; }
+.cupr-leg-score abbr { text-decoration: none; font-size: 18px; color: var(--text-muted); }
+.cupr-steps .cupr-steps-prize { border-color: var(--gold-dim); }
+.cupr-prize { font-size: 15px; line-height: 1.5; color: var(--gold); }
 
 /* Earlier finals */
 .cupr-earlier-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-bottom: 20px; }
 .cupr-earlier-head .pixel { font-size: 11px; line-height: 1.6; font-weight: 400; color: var(--text); margin: 0; }
 .cupr-earlier-head .vt { font-size: 18px; line-height: 1.1; color: var(--text-muted); }
 
-.cupr-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-    gap: 20px;
-}
-.cupr-card {
-    background: var(--panel);
-    border: 4px solid var(--text-muted);
-    box-shadow: 6px 6px 0 var(--border);
-    padding: 16px;
+.cupr-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+.cupr-card { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 4px solid var(--border); box-shadow: 6px 6px 0 var(--border); }
+.cupr-card-head {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-}
-.cupr-card-head { display: flex; align-items: center; gap: 12px; }
-.cupr-card-trophy { flex: none; }
-.cupr-card-trophy svg { height: 56px; }
-.cupr-card-name { font-size: 9px; line-height: 1.6; color: var(--gold); overflow-wrap: anywhere; }
-.cupr-card-meta { font-size: 17px; line-height: 1.1; color: var(--text-muted); }
-.cupr-card-winner {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 6px 10px;
-    background: var(--bg);
-    border: 2px solid var(--gold-dim);
-    padding: 8px 10px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--cup-board, var(--card));
+    border-bottom: 4px solid var(--border);
 }
-.cupr-card-winner .cupr-badge svg { height: 26px; }
-.cupr-card-club { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--text); min-width: 0; overflow-wrap: break-word; }
-.cupr-card-beat { grid-column: 1 / -1; font-size: 17px; line-height: 1.1; color: var(--text-muted); }
-.cupr-card-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 17px; line-height: 1.1; color: var(--text-muted); }
+.cupr-card-head .cupr-lock svg { height: 44px; }
+.cupr-card-trophy svg { height: 56px; }
+.cupr-card-rows { flex: 1; padding: 6px 16px; background: var(--bg); }
+.cupr-card-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 9px 0; color: var(--text-muted); }
+.cupr-card-row + .cupr-card-row { border-top: 2px solid var(--border); }
+.cupr-card-row .cupr-badge svg { height: 32px; }
+.cupr-card-club { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.cupr-card-score { font-size: 16px; line-height: 1; }
+.cupr-card-row--won { color: var(--text); }
+.cupr-card-row--won .cupr-card-score { color: var(--gold); }
+.cupr-card-foot { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 4px solid var(--border); font-size: 19px; line-height: 1.1; color: var(--text-muted); }
 .cupr-card-prize { color: var(--gold); }
 
 .cupr-note { margin-top: 28px; font-size: 13px; line-height: 1.6; color: var(--text-muted); max-width: 760px; }
 
+@media (max-width: 900px) {
+    .cupr-score { gap: 18px; padding-inline: 18px; }
+    .cupr-side { gap: 12px; }
+    .cupr-side .cupr-badge svg { height: 60px; }
+    .cupr-club { font-size: 10px; }
+}
+
 @media (max-width: 640px) {
-    /* Same rule as .ospot-/.lbaw- rows: the badge is the identifier, the kit goes. */
-    .cupr-badge svg + svg { display: none; }
-    .cupr-scene { padding: 16px 12px 0; justify-content: center; }
-    .cupr-stadium-slot { flex-basis: 100%; display: flex; justify-content: center; padding-bottom: 0; }
-    .cupr-stadium-slot svg { height: 130px; }
-    .cupr-cast { margin: 0 auto; gap: 8px; }
-    .cupr-figure svg { height: 96px; }
-    .cupr-figure--trophy svg { height: 64px; }
-    .cupr-cast-member--trophy { padding-bottom: 70px; }
-    .cupr-tag { min-width: 0; max-width: 120px; height: 58px; padding: 0 6px; }
-    .cupr-tag-role { font-size: 12px; }
-    .cupr-tag-name { font-size: 6px; }
-    .cupr-chip { margin-left: 0; }
-    .cupr-body { padding: 20px 16px; }
-    .cupr-bracket { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .cupr-connector { display: none; }
+    .cupr-band { flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; }
+    .cupr-band .cupr-lock { flex: 1 1 0; min-height: 44px; }
+    .cupr-band .cupr-lock svg, .cupr-card-head .cupr-lock svg { height: auto; max-height: 44px; }
+    .cupr-band-trophy svg { height: 64px; }
+    .cupr-band-meta { width: 100%; margin: 0; flex-direction: row; justify-content: space-between; align-items: center; }
+    .cupr-band-meta .pixel { font-size: 9px; }
+    .cupr-score { align-items: start; gap: 8px; padding: 20px 8px 18px; }
+    .cupr-side, .cupr-side--lost { flex-direction: column; gap: 10px; text-align: center; }
+    .cupr-side .cupr-badge svg { height: 60px; }
+    .cupr-side-text { max-width: 100%; }
+    .cupr-club { font-size: 8px; overflow-wrap: break-word; }
+    .cupr-side-sub, .cupr-side--lost .cupr-side-sub { flex-direction: column; gap: 6px; }
+    .cupr-scorers { font-size: 18px; }
+    .cupr-nums { gap: 8px; margin-top: 18px; font-size: 28px; }
+    .cupr-nums i { font-size: 16px; }
+    .cupr-settled { font-size: 17px; max-width: 100px; margin-inline: auto; }
+    /* Trophy and player side by side, the stadium on its own row under them. */
+    .cupr-podium { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; min-height: 0; padding: 14px 14px 16px; }
+    .cupr-step--stadium { order: 3; grid-column: 1 / -1; }
+    .cupr-step--stadium .cupr-plate { border-right: 4px solid var(--border); }
+    .cupr-stadium-slot svg { width: 204px; }
+    .cupr-podium-trophy svg { height: 112px; }
+    .cupr-figure--player svg { height: 128px; }
+    .cupr-block { min-height: 92px; }
+    .cupr-mark svg { height: 60px; }
+    .cupr-plate { min-height: 72px; }
+    .cupr-run { padding: 18px 14px 20px; }
+    .cupr-steps { flex-direction: column; gap: 22px; }
+    .cupr-steps li { flex: none; }
+    .cupr-steps li + li::before {
+        left: 50%;
+        top: -16px;
+        margin: 0 0 0 -8px;
+        border-top: 10px solid var(--gold-dim);
+        border-right: 8px solid transparent;
+        border-bottom: 0;
+        border-left: 8px solid transparent;
+    }
 }
 
 /* ── Fix: Period Awards footer ───────────────────────────────────────────────
@@ -4592,10 +4567,6 @@ button:focus-visible,
 .tcup-logo--sm svg { height: 24px; }
 .cup-pair--sm { gap: 4px; }
 .terminal-feed-line .cup-pair { vertical-align: middle; }
-.cupr-logo { position: absolute; left: -46px; bottom: 76px; }
-.cupr-logo svg { height: 44px; }
-.cupr-cast-member--trophy { position: relative; }
-.cupr-card-head .tcup-logo svg { height: 40px; }
 .tcup-card, .tcup-final { border-left-color: var(--cup-colour, var(--panel)); }
 .tcup-card[style*="--cup-colour"] { border-left-width: 5px; }
 

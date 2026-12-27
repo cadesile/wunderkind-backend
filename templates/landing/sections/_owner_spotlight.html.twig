@@ -9,12 +9,13 @@
    than as chapter furniture. Owners are avatars, not real people, and the data is
    the game's own.
 
-   Two layouts, per the design, because rank 1 is the only row with room for a
-   scene: a full-width gold leader card (full-body owner sprite + that owner's
-   own stadium) and a 4-up grid of head-avatar cards for ranks 2-5. Both share
-   the .ospot-* namespace, distinct from the Club Spotlight's .spotlight-* it
-   borrows its visual family from, so restyling one never silently restyles the
-   other.
+   One, two, three (Courtney, 2026-12-27, matching the Cup Results redesign): rank 1 has
+   the full width, ranks 2-3 half each, ranks 4-6 a third each. Every card opens with a band
+   in the owner's top club's colour. The leader also gets the pitch: that club's boards along
+   the back, and a podium with the stadium, the owner on the top step, and the kit. A short
+   board stretches its last row to fill the width. All of it is in the .ospot-* namespace,
+   distinct from the Club Spotlight's .spotlight-* and Cup Results' .cupr-*, so restyling one
+   never silently restyles another.
 
    Club rows use the TWO-LINE layout — badge + kit + name on line one, tier chip
    and division on line two. The single-line version collapses a long club name
@@ -55,8 +56,9 @@
    reflow as flags decode.
 
    The JS hooks are load-bearing: landing.js walks `.ospot-row`, then
-   `.ospot-avatar-slot` / `.ospot-stadium-slot` / `.ospot-club`'s
-   `.ospot-club-badge` within it. `.ospot-row` is one owner's CARD, in both
+   `.ospot-avatar-slot` / `.ospot-stadium-slot` / `.ospot-kit-slot` / `.ospot-mark` /
+   `.ospot-boards` / `.ospot-club`'s `.ospot-club-badge` within it, and data-owner-club
+   for the band colour. `.ospot-row` is one owner's CARD, in both
    layouts — keep the class on whatever element wraps a single owner.
 #}
 {% import _self as ui %}
@@ -77,103 +79,116 @@
            markup rather than only in the rendered rank glyph. The second list
            carries start="2" so ranks 2-7 are numbered correctly on their own. #}
         <ol class="ospot-leader-list">
+            {% set top = leader.clubs|first|default(null) %}
             <li class="ospot-row ospot-leader"
                 data-ospot-crop="full"
+                data-owner-club="{{ ui.clubIdentity(top) }}"
                 data-owner-appearance="{{ leader.ownerAppearance|json_encode|e('html_attr') }}"
                 data-stadium-config="{{ leader.stadiumConfig|json_encode|e('html_attr') }}">
 
-                <div class="ospot-leader-scene">
-                    <span class="ospot-rank-chip pixel">
-                        <span class="visually-hidden">Rank </span>01 · TOP DRAWER
-                    </span>
-                    <span class="ospot-avatar-slot" aria-hidden="true"></span>
-                    <span class="ospot-stadium-slot" aria-hidden="true"></span>
+                <div class="ospot-band">
+                    <span class="ospot-rank-chip pixel"><span class="visually-hidden">Rank </span>01<span class="ospot-rank-chip-tag"> · TOP DRAWER</span></span>
+                    {{ ui.identity(leader, landing_v) }}
+                    <div class="ospot-balance">
+                        <div class="ospot-balance-val pixel">£{{ (leader.drawnPence / 100)|round(0, 'floor')|number_format }}</div>
+                        <div class="ospot-balance-lbl vt">DIVIDENDS DRAWN</div>
+                        <div class="ospot-balance-sub vt">Balance £{{ (leader.balancePence / 100)|round(0, 'floor')|number_format }}</div>
+                    </div>
                 </div>
 
-                <div class="ospot-leader-body">
-                    <div class="ospot-head">
-                        <div class="ospot-identity">
-                            <div class="ospot-owner-name pixel">{% if leader.userId is defined %}<a href="{{ owner_url(leader.userId, leader.ownerName) }}">{{ leader.ownerName }}</a>{% else %}{{ leader.ownerName }}{% endif %}</div>
-                            <div class="ospot-owner-meta vt">
-                                {% if leader.ownerCountryCode %}
-                                    <img class="ospot-flag"
-                                         src="{{ asset('assets/flags/' ~ leader.ownerCountryCode|lower ~ '.svg') }}?v={{ landing_v }}"
-                                         width="18" height="13" loading="lazy" decoding="async"
-                                         alt="{{ leader.ownerNationality }}" title="{{ leader.ownerNationality }}">
-                                {% endif %}
-                                {{ leader.clubCount }} {{ leader.clubCount == 1 ? 'club' : 'clubs' }}
-                            </div>
-                        </div>
-                        <div class="ospot-balance">
-                            <div class="ospot-balance-val pixel">£{{ (leader.drawnPence / 100)|round(0, 'floor')|number_format }}</div>
-                            <div class="ospot-balance-lbl vt">DIVIDENDS DRAWN</div>
-                            <div class="ospot-balance-sub vt">Balance £{{ (leader.balancePence / 100)|round(0, 'floor')|number_format }}</div>
-                        </div>
-                    </div>
-
-                    <div class="ospot-share" role="img" aria-label="Share of the leader's total: {{ leader.sharePct|round }}%">
-                        <span class="ospot-share-fill" style="width:{{ leader.sharePct|round(1) }}%"></span>
-                    </div>
-
-                    {% if leader.clubs is not empty %}
-                        <div class="ospot-clubs-head vt">
-                            <span>CLUBS</span>
-                            {# A plain count, never a toggle: the payload is capped at
-                               CLUBS_PER_OWNER, so the remaining clubs are not on the
-                               page to reveal. #}
-                            {% if leader.clubCount > leader.clubs|length %}
-                                <span>+{{ leader.clubCount - leader.clubs|length }} more</span>
-                            {% endif %}
-                        </div>
-                        {{ ui.clubList(leader.clubs, landing_v) }}
+                <div class="ospot-scene">
+                    {% if top %}
+                        <div class="ospot-boards" aria-hidden="true">{% for i in 1..6 %}<span><b class="pixel">{{ top.name|upper }}</b></span>{% endfor %}</div>
                     {% endif %}
+                    <div class="ospot-podium">
+                        {% if top and leader.stadiumConfig %}
+                            <div class="ospot-step ospot-step--stadium">
+                                <span class="ospot-stadium-slot" aria-hidden="true"></span>
+                                <div class="ospot-plate">
+                                    <span class="ospot-plate-role vt">HOME GROUND</span>
+                                    <span class="ospot-plate-name pixel">{{ top.name|upper }}</span>
+                                </div>
+                            </div>
+                        {% endif %}
+                        <div class="ospot-step ospot-step--owner">
+                            <span class="ospot-avatar-slot" aria-hidden="true"></span>
+                            <div class="ospot-block"><span class="ospot-mark" aria-hidden="true"></span></div>
+                        </div>
+                        {% if top %}
+                            <div class="ospot-step ospot-step--kit">
+                                <span class="ospot-kit-slot" aria-hidden="true"></span>
+                                <div class="ospot-plate">
+                                    <span class="ospot-plate-role vt">{{ leader.clubCount > 1 ? 'TOP CLUB PLAYS IN' : 'PLAYS IN' }}</span>
+                                    <span class="ospot-plate-name pixel">{{ top.division|upper }}</span>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
 
-                    {{ ui.plotList(leader, landing_v) }}
+                <div class="ospot-body">
+                    {% if leader.clubs is not empty %}
+                        <div class="ospot-body-col">
+                            <div class="ospot-clubs-head vt">
+                                <span>{{ leader.clubCount == 1 ? 'CLUB' : 'CLUBS' }}</span>
+                                {# A plain count, never a toggle: the payload is capped at
+                                   CLUBS_PER_OWNER, so the remaining clubs are not on the
+                                   page to reveal. #}
+                                {% if leader.clubCount > leader.clubs|length %}
+                                    <span>+{{ leader.clubCount - leader.clubs|length }} more</span>
+                                {% endif %}
+                            </div>
+                            {{ ui.clubList(leader.clubs, landing_v) }}
+                        </div>
+                    {% endif %}
+                    {% if leader.plots is defined and leader.plots is not empty %}
+                        <div class="ospot-body-col">{{ ui.plotList(leader, landing_v) }}</div>
+                    {% endif %}
                 </div>
             </li>
         </ol>
 
         {% if rest is not empty %}
+            {# Sixths: two cards of three, then three cards of two. A short row shares the width. #}
+            {% set thirds = max(0, rest|length - 2) %}
             <ol class="ospot-grid" start="2">
                 {% for owner in rest %}
-                    <li class="ospot-row ospot-card"
+                    {% set span = loop.index <= 2 ? (rest|length == 1 ? 6 : 3) : (thirds >= 3 ? 2 : 6 // thirds) %}
+                    <li class="ospot-row ospot-card ospot-card--{{ loop.index <= 2 ? 'half' : 'third' }}"
+                        style="--span: {{ span }}"
                         data-ospot-crop="head"
+                        data-owner-club="{{ ui.clubIdentity(owner.clubs|first|default(null)) }}"
                         data-owner-appearance="{{ owner.ownerAppearance|json_encode|e('html_attr') }}">
 
-                        <div class="ospot-head">
-                            <span class="ospot-rank pixel">
-                                <span class="visually-hidden">Rank </span>{{ '%02d'|format(owner.rank) }}
-                            </span>
+                        <div class="ospot-band">
+                            <span class="ospot-rank pixel"><span class="visually-hidden">Rank </span>{{ '%02d'|format(owner.rank) }}</span>
                             <span class="ospot-avatar-slot" aria-hidden="true"></span>
-                            <span class="ospot-identity">
-                                <span class="ospot-owner-name pixel">{% if owner.userId is defined %}<a href="{{ owner_url(owner.userId, owner.ownerName) }}">{{ owner.ownerName }}</a>{% else %}{{ owner.ownerName }}{% endif %}</span>
-                                <span class="ospot-owner-meta vt">
-                                    {% if owner.ownerCountryCode %}
-                                        <img class="ospot-flag"
-                                             src="{{ asset('assets/flags/' ~ owner.ownerCountryCode|lower ~ '.svg') }}?v={{ landing_v }}"
-                                             width="18" height="13" loading="lazy" decoding="async"
-                                             alt="{{ owner.ownerNationality }}" title="{{ owner.ownerNationality }}">
+                            {{ ui.identity(owner, landing_v) }}
+                        </div>
+
+                        <div class="ospot-money">
+                            <div class="ospot-balance-row">
+                                <span class="ospot-balance-val pixel">£{{ (owner.drawnPence / 100)|round(0, 'floor')|number_format }}</span>
+                                <span class="ospot-balance-lbl vt">DIVIDENDS DRAWN</span>
+                            </div>
+                            <div class="ospot-share" role="img" aria-label="Share of the leader's total: {{ owner.sharePct|round }}%">
+                                <span class="ospot-share-fill" style="width:{{ owner.sharePct|round(1) }}%"></span>
+                            </div>
+                            <div class="ospot-balance-sub vt">Balance £{{ (owner.balancePence / 100)|round(0, 'floor')|number_format }}</div>
+                        </div>
+
+                        <div class="ospot-card-body">
+                            {% if owner.clubs is not empty %}
+                                <div class="ospot-clubs-head vt">
+                                    <span>{{ owner.clubCount == 1 ? 'CLUB' : 'CLUBS' }}</span>
+                                    {% if owner.clubCount > owner.clubs|length %}
+                                        <span>+{{ owner.clubCount - owner.clubs|length }} more</span>
                                     {% endif %}
-                                    {{ owner.clubCount }} {{ owner.clubCount == 1 ? 'club' : 'clubs' }}
-                                </span>
-                            </span>
+                                </div>
+                                {{ ui.clubList(owner.clubs, landing_v) }}
+                            {% endif %}
+                            {{ ui.plotList(owner, landing_v) }}
                         </div>
-
-                        <div class="ospot-balance-row">
-                            <span class="ospot-balance-val pixel">£{{ (owner.drawnPence / 100)|round(0, 'floor')|number_format }}</span>
-                            <span class="ospot-balance-lbl vt">DIVIDENDS DRAWN</span>
-                        </div>
-                        <div class="ospot-balance-sub vt">Balance £{{ (owner.balancePence / 100)|round(0, 'floor')|number_format }}</div>
-
-                        <div class="ospot-share" role="img" aria-label="Share of the leader's total: {{ owner.sharePct|round }}%">
-                            <span class="ospot-share-fill" style="width:{{ owner.sharePct|round(1) }}%"></span>
-                        </div>
-
-                        {% if owner.clubs is not empty %}
-                            {{ ui.clubList(owner.clubs, landing_v) }}
-                        {% endif %}
-
-                        {{ ui.plotList(owner, landing_v) }}
                     </li>
                 {% endfor %}
             </ol>
@@ -192,6 +207,27 @@
     </div>
 </section>
 {% endif %}
+
+{# The {home, away, badge} shape every badge and kit renderer in landing.js reads. #}
+{% macro clubIdentity(club) -%}
+    {{ (club ? {home: club.homeKitConfig, away: club.awayKitConfig, badge: club.badgeConfig} : null)|json_encode|e('html_attr') }}
+{%- endmacro %}
+
+{# Owner name (linked to their page), flag and club count: the band of every card. #}
+{% macro identity(owner, landing_v) %}
+    <div class="ospot-identity">
+        <h3 class="ospot-owner-name pixel">{% if owner.userId is defined %}<a href="{{ owner_url(owner.userId, owner.ownerName) }}">{{ owner.ownerName }}</a>{% else %}{{ owner.ownerName }}{% endif %}</h3>
+        <div class="ospot-owner-meta vt">
+            {% if owner.ownerCountryCode %}
+                <img class="ospot-flag"
+                     src="{{ asset('assets/flags/' ~ owner.ownerCountryCode|lower ~ '.svg') }}?v={{ landing_v }}"
+                     width="18" height="13" loading="lazy" decoding="async"
+                     alt="{{ owner.ownerNationality }}" title="{{ owner.ownerNationality }}">
+            {% endif %}
+            {{ owner.clubCount }} {{ owner.clubCount == 1 ? 'club' : 'clubs' }}
+        </div>
+    </div>
+{% endmacro %}
 
 {#
    One club row, shared by both layouts so the two-line structure cannot drift
