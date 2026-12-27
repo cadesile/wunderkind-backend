@@ -126,6 +126,19 @@ final class CupResultsBoardService
         $manager = $this->resolveManager($club);
         $potf    = $this->playerOfTheFinal($result, $winnerIsHome, $summary['winner']['kit']);
 
+        [$winnerSide, $runnerUpSide] = $winnerIsHome ? ['home', 'away'] : ['away', 'home'];
+        $summary['winner']['scorers']   = $this->scorers($result, $winnerSide);
+        $summary['runnerUp']['scorers'] = $this->scorers($result, $runnerUpSide);
+
+        // The stadium sprite's scoreboard reads home/away off its config, whose default is a
+        // decorative 2-0. Show the final's real score, champions first like the score row.
+        if ($summary['winner']['stadium'] !== null) {
+            $summary['winner']['stadium'] = array_merge($summary['winner']['stadium'], [
+                'home' => $summary['winner']['score'],
+                'away' => $summary['runnerUp']['score'],
+            ]);
+        }
+
         $summary['penaltyWinner'] = $penW;
         $summary['penaltyLoser']  = $penL;
         $summary['road']          = $this->roadToFinal($competition, $winnerEntrant);
@@ -137,6 +150,41 @@ final class CupResultsBoardService
         ];
 
         return $summary;
+    }
+
+    /**
+     * Who scored for one side, each player once with every minute they scored in.
+     *
+     * Read from the match report (v2, 2026-12-18), so a final settled before then has no
+     * scorers and the page leaves the line out.
+     *
+     * @return list<array{name: string, minutes: string}>
+     */
+    private function scorers(CompetitionResult $result, string $side): array
+    {
+        $events = $result->getReport()['events'] ?? null;
+        if (!is_array($events)) {
+            return [];
+        }
+
+        $minutes = [];
+        foreach ($events as $event) {
+            if (!is_array($event) || ($event['type'] ?? null) !== 'goal' || ($event['side'] ?? null) !== $side) {
+                continue;
+            }
+            $name = $event['player'] ?? null;
+            if (!is_string($name) || $name === '') {
+                continue;
+            }
+            $added = (int) ($event['addedTime'] ?? 0);
+            $minutes[$name][] = (int) ($event['minute'] ?? 0) . ($added > 0 ? '+' . $added : '') . "'";
+        }
+
+        return array_map(
+            static fn (string|int $name, array $m) => ['name' => (string) $name, 'minutes' => implode(', ', $m)],
+            array_keys($minutes),
+            $minutes,
+        );
     }
 
     /** @return list<array{round: string, opponent: array<string, mixed>, for: int, against: int, pens: bool}> */
@@ -236,7 +284,10 @@ final class CupResultsBoardService
         return [
             'name'       => (string) ($best['name'] ?? ''),
             'appearance' => $appearance,
-            'stat'       => sprintf('%d %s · %.1f', $goals, $goals === 1 ? 'GOAL' : 'GOALS', (float) ($best['rating'] ?? 0)),
+            // A match winner from midfield or defence often has no goals; "0 GOALS" is no accolade.
+            'stat'       => $goals > 0
+                ? sprintf('%d %s · RATED %.1f', $goals, $goals === 1 ? 'GOAL' : 'GOALS', (float) ($best['rating'] ?? 0))
+                : sprintf('MATCH RATING %.1f', (float) ($best['rating'] ?? 0)),
         ];
     }
 

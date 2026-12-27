@@ -177,6 +177,45 @@ function mountWhenVisible(el, mount) {
     observer.observe(el);
 }
 
+// ── Panel colour from a brand colour (Cup Results bands, Rich List bands) ────
+//
+// Turns a cup's or a club's own colour into a band background that text can sit on. A dark
+// colour is lifted a little, so a logo in that same colour stands off it; a colour too light
+// for the text is darkened. White text always reads (4.5:1). So does `ink`, the colour a
+// light-branded logo sets its own name in, or at least 3:1 (large text) where a mid-tone ink
+// cannot reach 4.5 even on black.
+function panelColour(hex, ink) {
+    function parse(h) {
+        return /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }) : null;
+    }
+    function mix(rgb, target, t) {
+        return rgb.map(function (v) { return Math.round(v + (target - v) * t); });
+    }
+    function luminance(rgb) {
+        var l = rgb.map(function (v) {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+    }
+
+    var rgb = parse(hex);
+    if (!rgb) return null;
+    var inkRgb = parse(ink);
+    var inkLum = inkRgb ? luminance(inkRgb) : 1;
+    var inkMin = (inkLum + 0.05) / 0.05 > 5.5 ? 4.5 : 3;
+    function readable(bg) {
+        var l = luminance(bg) + 0.05;
+        return 1.05 / l >= 4.5 && (inkLum + 0.05) / l >= inkMin;
+    }
+
+    for (var step = 0.22; step > -1; step -= 0.02) {
+        var bg = step >= 0 ? mix(rgb, 255, step) : mix(rgb, 0, -step);
+        if (readable(bg)) return 'rgb(' + bg.join(',') + ')';
+    }
+    return null;
+}
+
 // ── Facility sites: the one place a facility tile is drawn ───────────────────
 //
 // Shared by the Club Spotlight's Facilities panel (one real club's build-out,
@@ -642,18 +681,17 @@ var FacilitySites = (function () {
 
 // ── Owner Spotlight / Rich List (owner avatars, the leader's stadium, club badges) ──
 //
-// Same renderers as the Club Spotlight, over a list. Two things differ per row
-// after the redesign:
+// Same renderers as the Club Spotlight, over a list. Two things differ per row:
 //
-//   - the CROP. The leader card has room for a full-body owner standing beside
-//     their stadium; the four grid cards have a 56px slot, where a full body is
-//     an unreadable smudge and the head crop is the whole point. The row says
-//     which it wants via data-ospot-crop rather than this file inferring it from
-//     a class, so restyling the cards cannot silently change what is drawn.
-//   - the STADIUM, which only rank 1 has: OwnerSpotlightService sends
-//     stadiumConfig for the leader alone, because the other four cards never
-//     draw one and resolving them would be four more ClubFacility queries. A
-//     null here means "not the leader", not "no stadium".
+//   - the CROP. The leader stands full-body on the podium; the other cards have a small
+//     slot, where a full body is an unreadable smudge and the head crop is the whole
+//     point. The row says which it wants via data-ospot-crop rather than this file
+//     inferring it from a class, so restyling the cards cannot silently change it.
+//   - the SCENE, which only rank 1 has: their stadium (OwnerSpotlightService sends
+//     stadiumConfig for the leader alone, so null means "not the leader"), their top
+//     club's kit and badge, and the pitch-side boards carrying that club.
+//
+// data-owner-club is the owner's top club; its kit colour tints the card's band.
 //
 // Every club row gets at least a badge (clubBadgeIconsHtml falls back to
 // composeKitSvg's own defaults for a club that has never customized its
@@ -665,8 +703,21 @@ var FacilitySites = (function () {
     var rows = document.querySelectorAll('.ospot-row');
     if (!rows.length) return;
 
+    function isStrongColour(hex) {
+        if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false;
+        var v = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+        return Math.min.apply(null, v) < 170;
+    }
+
     Array.prototype.forEach.call(rows, function (row) {
         var crop = row.getAttribute('data-ospot-crop') === 'full' ? 'full' : 'head';
+
+        var topClub = jsonAttr(row, 'data-owner-club', null);
+        var home = (topClub && topClub.home) || {};
+        // A white or pale kit says little as a band, so its second colour stands in.
+        var band = [home.primary, home.secondary].filter(function (c) { return isStrongColour(c); })[0] || home.primary;
+        var colour = panelColour(band, null);
+        if (colour) row.style.setProperty('--owner-band', colour);
 
         var avatarSlot = row.querySelector('.ospot-avatar-slot');
         if (avatarSlot && typeof composePlayerSpriteSvg === 'function') {
@@ -686,6 +737,16 @@ var FacilitySites = (function () {
                     stadiumSlot.innerHTML = composeStadiumSvg(stadium, { rotation: 0, time: 'day' }, 2);
                 });
             }
+        }
+
+        var markSlot = row.querySelector('.ospot-mark');
+        if (markSlot) markSlot.innerHTML = clubBadgeOnlyHtml(topClub);
+        row.querySelectorAll('.ospot-boards span').forEach(function (slot) {
+            slot.insertAdjacentHTML('afterbegin', clubBadgeOnlyHtml(topClub));
+        });
+        var kitSlot = row.querySelector('.ospot-kit-slot');
+        if (kitSlot && typeof composeKitSvg === 'function') {
+            kitSlot.innerHTML = composeKitSvg(home, 'kit', 'large', 4);
         }
 
         row.querySelectorAll('.ospot-club').forEach(function (clubEl) {
@@ -732,27 +793,81 @@ var FacilitySites = (function () {
 // club draws at least its badge even with no identity configured.
 //
 // Hooks (keep these classes on the template):
-//   .cupr-scene[data-stadium-config]  → .cupr-stadium-slot
-//   .cupr-figure[data-sprite-kind][data-sprite]  kind: owner|manager|player|trophy
-//   [data-club-badge] → .cupr-badge inside it (.cupr-badge--only = badge, no kit)
+//   [data-cup-brand] {logo, name, colour} → --cup-board on itself, and its
+//     .cupr-lock (logo + name), .cupr-mark (logo), .cupr-boards (repeated boards)
+//   .cupr-stadium-slot[data-stadium-config]
+//   .cupr-figure[data-sprite-kind][data-sprite]  kind: player|trophy
+//   [data-club-badge] → .cupr-badge inside it
 //
-// An owner/manager/player with a null appearance leaves its slot empty rather
-// than drawing a default face attributed to a named person — same rule as the
-// Rich List.
+// A player with a null appearance leaves its slot empty rather than drawing a
+// default face attributed to a named person — same rule as the Rich List.
 (function () {
     var section = document.getElementById('cup-results');
     if (!section) return;
 
-    var scene = section.querySelector('.cupr-scene');
-    var stadiumSlot = scene && scene.querySelector('.cupr-stadium-slot');
-    if (stadiumSlot && typeof composeStadiumSvg === 'function') {
-        var stadium = jsonAttr(scene, 'data-stadium-config', null);
-        if (stadium) {
-            mountWhenVisible(stadiumSlot, function () {
-                stadiumSlot.innerHTML = composeStadiumSvg(stadium, { rotation: 0, time: 'day' }, 2);
-            });
-        }
+    // tournament16 sets a dark logo's name in white and a lighter one's in its own colour
+    // (tournamentRamp's `word`), so only the latter has to be readable against the band.
+    function nameInk(hex) {
+        if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+        var v = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+        return (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255 < 0.32 ? null : hex;
     }
+
+    // Sprite grid that lets a name have double-size letters (8 px a character): one line for a
+    // short name, else two, which need a taller grid. Letters fall back to single size past that.
+    function lockupGrid(name) {
+        if (name.length <= 13) return { w: 136, h: 22 };
+        var words = name.split(/\s+/);
+        var longest = name.length;
+        for (var i = 1; i < words.length; i++) {
+            longest = Math.min(longest, Math.max(words.slice(0, i).join(' ').length, words.slice(i).join(' ').length));
+        }
+        return { w: Math.min(190, 48 + longest * 8), h: 36 };
+    }
+
+    // The compositor centres a logo in its grid; crop to the drawn pixels so it lines up.
+    function mountLogo(slot, cfg, w, h, name) {
+        slot.innerHTML = window.composeTournamentLogoSvg(cfg, w, h, 1, name ? { name: name, outline: true } : { outline: true });
+        var svg = slot.querySelector('svg');
+        var box = svg && svg.getBBox();
+        if (!box || !box.width) return;
+        svg.setAttribute('viewBox', [box.x, box.y, box.width, box.height].join(' '));
+        svg.setAttribute('width', box.width * 3);
+        svg.setAttribute('height', box.height * 3);
+    }
+
+    section.querySelectorAll('[data-cup-brand]').forEach(function (el) {
+        var brand = jsonAttr(el, 'data-cup-brand', {}) || {};
+        var name = brand.name || '';
+        var cfg = brand.logo || (typeof window.tournamentLogoFromSeed === 'function' ? window.tournamentLogoFromSeed(name || 'cup', name) : {});
+        var board = panelColour(brand.colour || cfg.colour, nameInk(cfg.colour));
+        if (board) el.style.setProperty('--cup-board', board);
+        if (typeof window.composeTournamentLogoSvg !== 'function') return;
+
+        var grid = lockupGrid(name);
+        el.querySelectorAll('.cupr-lock').forEach(function (slot) {
+            mountWhenVisible(slot, function () {
+                mountLogo(slot, cfg, grid.w, grid.h, name);
+            });
+        });
+        el.querySelectorAll('.cupr-mark').forEach(function (slot) {
+            mountWhenVisible(slot, function () { mountLogo(slot, cfg, 22, 22, ''); });
+        });
+        el.querySelectorAll('.cupr-boards').forEach(function (slot) {
+            mountWhenVisible(slot, function () {
+                var svg = window.composeTournamentLogoSvg(cfg, Math.max(80, 26 + name.length * 4), 16, 2, { name: name, outline: true });
+                slot.innerHTML = new Array(7).join('<span>' + svg + '</span>');
+            });
+        });
+    });
+
+    section.querySelectorAll('.cupr-stadium-slot').forEach(function (slot) {
+        var stadium = jsonAttr(slot, 'data-stadium-config', null);
+        if (!stadium || typeof composeStadiumSvg !== 'function') return;
+        mountWhenVisible(slot, function () {
+            slot.innerHTML = composeStadiumSvg(stadium, { rotation: 0, time: 'day' }, 2);
+        });
+    });
 
     section.querySelectorAll('.cupr-figure').forEach(function (slot) {
         var kind = slot.getAttribute('data-sprite-kind');
@@ -767,10 +882,8 @@ var FacilitySites = (function () {
                 return;
             }
             if (typeof composePlayerSpriteSvg !== 'function') return;
-            // Owner and manager use the 'staff' body shape (AppearanceRole::OWNER
-            // falls into the non-player branch); the player wears the winner's kit,
-            // which the service merges into the appearance config.
-            slot.innerHTML = composePlayerSpriteSvg(cfg, kind === 'player' ? 'player' : 'staff', 'full', 3);
+            // The player wears the winner's kit, which the service merges into the appearance.
+            slot.innerHTML = composePlayerSpriteSvg(cfg, 'player', 'full', 3);
         });
     });
 
@@ -778,10 +891,7 @@ var FacilitySites = (function () {
         var slot = el.querySelector('.cupr-badge');
         if (!slot) return;
         mountWhenVisible(slot, function () {
-            var identity = jsonAttr(el, 'data-club-badge', null);
-            slot.innerHTML = slot.classList.contains('cupr-badge--only')
-                ? clubBadgeOnlyHtml(identity)
-                : clubBadgeIconsHtml(identity);
+            slot.innerHTML = clubBadgeOnlyHtml(jsonAttr(el, 'data-club-badge', null));
         });
     });
 }());

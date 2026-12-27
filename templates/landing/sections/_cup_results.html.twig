@@ -13,11 +13,17 @@
    whistle. Nothing is read off the live Club, so a deleted or rebranded club still
    renders as it was on the day.
 
+   The CUP leads (2026-12-27): its logo sprite draws the cup's name, with its trophy beside
+   it (logo + trophy rule, 2026-12-18), on a band tinted from the cup's own colour. Then the
+   score, the pitch, the winner's run, and the earlier finals as score cards.
+
    Sprites are composed CLIENT-SIDE by landing.js (mountCupResults block) from the
    data-* attributes below. The JS hooks are load-bearing:
-     .cupr-scene        data-stadium-config
-     .cupr-figure       data-sprite-kind (owner|manager|player|trophy) + data-sprite
-     [data-club-badge]  .cupr-badge slot inside it
+     [data-cup-brand]   {logo, name, colour}: sets --cup-board here and fills every
+                        .cupr-lock (logo + name), .cupr-mark (logo) and .cupr-boards inside
+     .cupr-stadium-slot data-stadium-config
+     .cupr-figure       data-sprite-kind (player|trophy) + data-sprite
+     [data-club-badge]  a .cupr-badge slot inside it (badge only)
 
    `completedAt` is nullable on ActiveCompetition, and Twig's `date` filter renders NULL
    as *now* — so both date lines are gated rather than dating an old final today.
@@ -25,6 +31,20 @@
    Renders nothing when cupResults is null — the real state until the first cup
    completes. _nav.html.twig gates its jump link on the same check.
 #}
+{% macro flag(code, v) -%}
+    {% if code %}<img class="cupr-flag" src="{{ asset('assets/flags/' ~ code|lower ~ '.svg') }}?v={{ v }}" width="24" height="17" loading="lazy" decoding="async" alt="{{ code }}" title="{{ code }}">{% endif %}
+{%- endmacro %}
+{% macro brand(cup) -%}
+    data-cup-brand="{{ {logo: cup.branding.logo|default(null), name: cup.name, colour: cup.branding.primaryColour|default(cup.branding.logo.colour|default(null))}|json_encode|e('html_attr') }}"
+{%- endmacro %}
+{% macro badge(club) -%}
+    data-club-badge="{{ club.badge|json_encode|e('html_attr') }}"
+{%- endmacro %}
+{% macro trophy(config, class) -%}
+    <span class="cupr-figure cupr-figure--trophy {{ class }}" data-sprite-kind="trophy" data-sprite="{{ config|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+{%- endmacro %}
+{% macro money(pence) -%}£{{ (pence / 100)|round(0, 'floor')|number_format }}{%- endmacro %}
+{% import _self as c %}
 {% if cupResults is not null %}
 {% set latest = cupResults.latest %}
 <section class="cupr-section" id="cup-results" aria-labelledby="cupr-title">
@@ -35,127 +55,108 @@
             <span class="cupr-header-sub vt">Knockout cups between players' clubs — settled at the final whistle</span>
         </div>
 
-        {#
-           Layout (reworked 2026-11-26): one title bar (winner + champions chip), then the
-           scene with the stadium on the left and the cast standing on the grass line to the
-           right, each person with their own name plate. Cast members with no data are
-           left out rather than shown as "—", and the trophy carries no plate because the
-           cup's name is the body's title. Below, the road (R16 → SF) feeds the final like a
-           bracket, and the prize sits on the title row.
-        #}
-        {% set cast = latest.figures|filter(f => f.kind == 'trophy' or (f.name is not empty and f.name != '—')) %}
-        {% set manager = latest.figures|filter(f => f.kind == 'manager')|first %}
-        {% set formation_shown = manager and manager.name != '—' %}
-        <article class="cupr-leader">
-            <header class="cupr-topbar" data-club-badge="{{ latest.winner.badge|json_encode|e('html_attr') }}">
-                <span class="cupr-badge" aria-hidden="true"></span>
-                <span class="cupr-topbar-name pixel">{{ latest.winner.name|upper }}</span>
-                {% if latest.winner.countryCode %}
-                    <img class="cupr-flag"
-                         src="{{ asset('assets/flags/' ~ latest.winner.countryCode|lower ~ '.svg') }}?v={{ landing_v }}"
-                         width="18" height="13" loading="lazy" decoding="async"
-                         alt="{{ latest.winner.countryCode }}" title="{{ latest.winner.countryCode }}">
-                {% endif %}
-                <span class="cupr-chip pixel">CHAMPIONS · {{ latest.capacity }} CLUBS</span>
+        {% set round_names = {R64: 'ROUND OF 64', R32: 'ROUND OF 32', R16: 'ROUND OF 16', QF: 'QUARTER-FINAL', SF: 'SEMI-FINAL'} %}
+        {% set player = latest.figures|filter(f => f.kind == 'player' and f.name is not empty and f.name != '—')|first %}
+        <article class="cupr-leader" {{ c.brand(latest) }}>
+            <header class="cupr-band">
+                <h3 class="visually-hidden">{{ latest.name }}</h3>
+                <span class="cupr-lock" aria-hidden="true"></span>
+                {{ c.trophy(latest.trophy, 'cupr-band-trophy') }}
+                <div class="cupr-band-meta">
+                    <span class="pixel">THE FINAL</span>
+                    <span class="vt">{% if latest.completedAt %}{{ latest.completedAt|date('j M Y')|upper }} · {% endif %}{{ latest.capacity }} CLUBS</span>
+                </div>
             </header>
 
-            <div class="cupr-scene" data-stadium-config="{{ latest.winner.stadium|json_encode|e('html_attr') }}">
-                <span class="cupr-stadium-slot" aria-hidden="true"></span>
-                <ul class="cupr-cast">
-                    {% for fig in cast %}
-                        <li class="cupr-cast-member cupr-cast-member--{{ fig.kind }}">
-                            <span class="cupr-figure cupr-figure--{{ fig.kind }}"
-                                  data-sprite-kind="{{ fig.kind }}"
-                                  data-sprite="{{ fig.sprite|json_encode|e('html_attr') }}"
-                                  aria-hidden="true"></span>
-                            {% if fig.kind == 'trophy' %}
-                                {# The cup's logo stands with its trophy (logo + trophy rule, 2026-12-18). #}
-                                {% if latest.branding.logo|default(null) %}
-                                    <span class="tcup-logo cupr-logo" data-tournament-logo="{{ {logo: latest.branding.logo, name: latest.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
-                                {% endif %}
-                                <span class="visually-hidden">{{ fig.role }}: {{ fig.name }}</span>
-                            {% else %}
-                                <span class="cupr-tag">
-                                    <span class="cupr-tag-role vt">{{ fig.role }}</span>
-                                    <span class="cupr-tag-name pixel">{{ fig.name|upper }}</span>
-                                    <span class="cupr-tag-stat vt">{{ fig.stat ?? '' }}</span>
-                                </span>
+            <div class="cupr-score">
+                {% for side in [latest.winner, latest.runnerUp] %}
+                    <div class="cupr-side{{ loop.first ? ' cupr-side--won' : ' cupr-side--lost' }}" {{ c.badge(side) }}>
+                        <span class="cupr-badge" aria-hidden="true"></span>
+                        <div class="cupr-side-text">
+                            <div class="cupr-club pixel">{{ side.name|upper }}</div>
+                            <div class="cupr-side-sub vt">
+                                {{ c.flag(side.countryCode, landing_v) }}
+                                {% if loop.first %}<span class="cupr-chip pixel">CHAMPIONS</span>{% else %}<span>RUNNERS-UP</span>{% endif %}
+                            </div>
+                            {% if side.scorers is not empty %}
+                                <ul class="cupr-scorers vt">
+                                    {% for scorer in side.scorers %}<li>{{ scorer.name }} {{ scorer.minutes }}</li>{% endfor %}
+                                </ul>
                             {% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
+                        </div>
+                    </div>
+                {% endfor %}
+                <div class="cupr-mid">
+                    <div class="cupr-nums pixel"><b>{{ latest.winner.score }}</b><i>-</i><span>{{ latest.runnerUp.score }}</span></div>
+                    <div class="cupr-settled vt">
+                        {% if latest.wentToPenalties %}{{ latest.penaltyWinner }}–{{ latest.penaltyLoser }} ON PENALTIES
+                        {% elseif latest.wentToExtraTime %}AFTER EXTRA TIME
+                        {% else %}FULL TIME{% endif %}
+                    </div>
+                </div>
             </div>
 
-            <div class="cupr-body">
-                <div class="cupr-body-head">
-                    <div class="cupr-titlerow">
-                        <h3 class="cupr-name pixel">{{ latest.name|upper }}</h3>
-                        {% if latest.prizePence > 0 %}
-                            <span class="cupr-prize">
-                                <span class="cupr-prize-lbl vt">VICTOR'S PRIZE</span>
-                                <span class="cupr-prize-val pixel">£{{ (latest.prizePence / 100)|round(0, 'floor')|number_format }}</span>
-                            </span>
-                        {% endif %}
-                    </div>
-                    <div class="cupr-meta vt">
-                        FINAL{% if latest.completedAt %} · {{ latest.completedAt|date('j M Y')|upper }}{% endif %}
-                        {%- if latest.winner.stadiumName %} · {{ latest.winner.stadiumName|upper }}{% endif %}
-                    </div>
-                </div>
-
-                <div class="cupr-bracket{{ latest.road is empty ? ' cupr-bracket--final-only' : '' }}">
-                    {% if latest.road is not empty %}
-                        <div class="cupr-col">
-                            <div class="cupr-col-head vt">ROAD TO THE FINAL</div>
-                            <ol class="cupr-road">
-                                {% for leg in latest.road %}
-                                    <li class="cupr-road-row" data-club-badge="{{ leg.opponent.badge|json_encode|e('html_attr') }}">
-                                        <span class="cupr-road-round pixel">{{ leg.round }}</span>
-                                        <span class="cupr-badge cupr-badge--only" aria-hidden="true"></span>
-                                        <span class="cupr-road-name">{{ leg.opponent.name }}</span>
-                                        <span class="cupr-road-score vt">{{ leg.for }}–{{ leg.against }}{% if leg.pens %} P{% endif %}</span>
-                                        <span class="cupr-result pixel">W</span>
-                                    </li>
-                                {% endfor %}
-                            </ol>
+            <div class="cupr-scene">
+                <div class="cupr-boards" aria-hidden="true"></div>
+                {# Equal columns with the trophy between its neighbours. A stadium or player with no data
+                   gives up its column rather than leaving an empty plate. #}
+                <div class="cupr-podium">
+                    {% if latest.winner.stadium %}
+                        <div class="cupr-step cupr-step--stadium">
+                            <span class="cupr-stadium-slot" data-stadium-config="{{ latest.winner.stadium|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                            <div class="cupr-plate">
+                                <span class="cupr-plate-role vt">HOME OF THE CHAMPIONS</span>
+                                <span class="cupr-plate-name pixel">{{ (latest.winner.stadiumName ?: latest.winner.name)|upper }}</span>
+                            </div>
                         </div>
-                        <div class="cupr-connector" aria-hidden="true"><span></span></div>
                     {% endif %}
-
-                    <div class="cupr-col">
-                        <div class="cupr-col-head vt">THE FINAL</div>
-                        <ol class="cupr-final">
-                            {% for side in [latest.winner, latest.runnerUp] %}
-                                <li class="cupr-final-row{{ loop.first ? ' cupr-final-row--won' : '' }}"
-                                    data-club-badge="{{ side.badge|json_encode|e('html_attr') }}">
-                                    <span class="cupr-badge" aria-hidden="true"></span>
-                                    <span class="cupr-final-name">
-                                        <span class="cupr-final-club">{{ side.name }}</span>
-                                        {% if side.countryCode %}
-                                            <img class="cupr-flag"
-                                                 src="{{ asset('assets/flags/' ~ side.countryCode|lower ~ '.svg') }}?v={{ landing_v }}"
-                                                 width="18" height="13" loading="lazy" decoding="async"
-                                                 alt="{{ side.countryCode }}" title="{{ side.countryCode }}">
-                                        {% endif %}
-                                    </span>
-                                    <span class="cupr-final-score pixel">
-                                        <span class="visually-hidden">{{ loop.first ? 'Winner, ' : 'Runner-up, ' }}scored </span>{{ side.score }}
-                                    </span>
-                                </li>
-                            {% endfor %}
-                        </ol>
-                        <div class="cupr-settled vt">
-                            {% if latest.wentToPenalties %}
-                                Level after extra time · won {{ latest.penaltyWinner }} – {{ latest.penaltyLoser }} on penalties
-                            {% elseif latest.wentToExtraTime %}
-                                After extra time
-                            {% else %}
-                                Full time · 90 minutes
-                            {% endif %}
-                            {%- if latest.winner.formation and not formation_shown %} · Winners lined up {{ latest.winner.formation }}{% endif %}
-                        </div>
+                    <div class="cupr-step cupr-step--trophy">
+                        {{ c.trophy(latest.trophy, 'cupr-podium-trophy') }}
+                        <div class="cupr-block"><span class="cupr-mark" aria-hidden="true"></span></div>
                     </div>
+                    {% if player %}
+                        <div class="cupr-step cupr-step--player">
+                            <span class="cupr-figure cupr-figure--player" data-sprite-kind="player" data-sprite="{{ player.sprite|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                            <div class="cupr-plate">
+                                <span class="cupr-plate-role vt">PLAYER OF THE FINAL</span>
+                                <span class="cupr-plate-name pixel">{{ player.name|upper }}</span>
+                                <span class="cupr-plate-stat vt">{{ player.stat }}</span>
+                            </div>
+                        </div>
+                    {% endif %}
                 </div>
+            </div>
+
+            <div class="cupr-run">
+                <h4 class="cupr-run-title vt">HOW THEY WON IT</h4>
+                <ol class="cupr-steps">
+                    {% for leg in latest.road %}
+                        <li {{ c.badge(leg.opponent) }}>
+                            <span class="cupr-badge" aria-hidden="true"></span>
+                            <div>
+                                <div class="cupr-round pixel">{{ round_names[leg.round]|default(leg.round) }}</div>
+                                <div class="cupr-opponent">{{ leg.opponent.name }}</div>
+                            </div>
+                            <span class="cupr-leg-score vt">{{ leg.for }}–{{ leg.against }}{% if leg.pens %} <abbr title="Won on penalties">P</abbr>{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                    <li {{ c.badge(latest.runnerUp) }}>
+                        <span class="cupr-badge" aria-hidden="true"></span>
+                        <div>
+                            <div class="cupr-round pixel">FINAL</div>
+                            <div class="cupr-opponent">{{ latest.runnerUp.name }}</div>
+                        </div>
+                        <span class="cupr-leg-score vt">{{ latest.winner.score }}–{{ latest.runnerUp.score }}{% if latest.wentToPenalties %} <abbr title="Won on penalties">P</abbr>{% endif %}</span>
+                    </li>
+                    {% if latest.prizePence > 0 %}
+                        <li class="cupr-steps-prize">
+                            <div>
+                                <div class="cupr-round pixel">VICTOR'S PRIZE</div>
+                                <div class="cupr-prize pixel">{{ c.money(latest.prizePence) }}</div>
+                            </div>
+                        </li>
+                    {% endif %}
+                </ol>
             </div>
         </article>
 
@@ -166,42 +167,24 @@
             </div>
             <ol class="cupr-grid">
                 {% for cup in cupResults.earlier %}
-                    <li class="cupr-card">
+                    <li class="cupr-card" {{ c.brand(cup) }}>
                         <div class="cupr-card-head">
-                            {% if cup.branding.logo|default(null) %}
-                                <span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo, name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span>
-                            {% endif %}
-                            <span class="cupr-figure cupr-card-trophy" data-sprite-kind="trophy"
-                                  data-sprite="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span>
-                            <div>
-                                <div class="cupr-card-name pixel">{{ cup.name|upper }}</div>
-                                <div class="cupr-card-meta vt">FINAL{% if cup.completedAt %} · {{ cup.completedAt|date('j M Y')|upper }}{% endif %}</div>
-                            </div>
+                            <h4 class="visually-hidden">{{ cup.name }}</h4>
+                            <span class="cupr-lock" aria-hidden="true"></span>
+                            {{ c.trophy(cup.trophy, 'cupr-card-trophy') }}
                         </div>
-                        <div class="cupr-card-winner" data-club-badge="{{ cup.winner.badge|json_encode|e('html_attr') }}">
-                            <span class="cupr-badge" aria-hidden="true"></span>
-                            <span class="cupr-card-club">
-                                {{ cup.winner.name }}
-                                {% if cup.winner.countryCode %}
-                                    <img class="cupr-flag"
-                                         src="{{ asset('assets/flags/' ~ cup.winner.countryCode|lower ~ '.svg') }}?v={{ landing_v }}"
-                                         width="18" height="13" loading="lazy" decoding="async"
-                                         alt="{{ cup.winner.countryCode }}" title="{{ cup.winner.countryCode }}">
-                                {% endif %}
-                            </span>
-                            <span class="cupr-card-beat vt">
-                                {% if cup.wentToPenalties %}
-                                    Beat {{ cup.runnerUp.name }} on penalties ({{ cup.winner.score }} – {{ cup.runnerUp.score }} AET)
-                                {% else %}
-                                    Beat {{ cup.runnerUp.name }} {{ cup.winner.score }} – {{ cup.runnerUp.score }}{{ cup.wentToExtraTime ? ' AET' : '' }}
-                                {% endif %}
-                            </span>
+                        <div class="cupr-card-rows">
+                            {% for side in [cup.winner, cup.runnerUp] %}
+                                <div class="cupr-card-row{{ loop.first ? ' cupr-card-row--won' : '' }}" {{ c.badge(side) }}>
+                                    <span class="cupr-badge" aria-hidden="true"></span>
+                                    <span class="cupr-card-club"><span class="visually-hidden">{{ loop.first ? 'Winner:' : 'Runner-up:' }}</span> {{ side.name }} {{ c.flag(side.countryCode, landing_v) }}</span>
+                                    <span class="cupr-card-score pixel">{{ side.score }}</span>
+                                </div>
+                            {% endfor %}
                         </div>
                         <div class="cupr-card-foot vt">
-                            <span>{{ cup.capacity }} CLUBS</span>
-                            {% if cup.prizePence > 0 %}
-                                <span class="cupr-card-prize">£{{ (cup.prizePence / 100)|round(0, 'floor')|number_format }}</span>
-                            {% endif %}
+                            <span>{% if cup.completedAt %}{{ cup.completedAt|date('j M Y')|upper }} · {% endif %}{{ cup.capacity }} CLUBS{% if cup.wentToPenalties %} · WON ON PENALTIES{% elseif cup.wentToExtraTime %} · AFTER EXTRA TIME{% endif %}</span>
+                            {% if cup.prizePence > 0 %}<span class="cupr-card-prize">{{ c.money(cup.prizePence) }}</span>{% endif %}
                         </div>
                     </li>
                 {% endfor %}

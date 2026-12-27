@@ -57,17 +57,16 @@ class OwnerSpotlightService
 
     // v2: payload gained balancePence and ranks on dividends (2026-11-30); a new key so a
     // cached v1 board without balancePence is never rendered by the new template.
-    private const CACHE_KEY = 'owner_spotlight_v3';
+    // v4: six owners, not seven (2026-12-27).
+    private const CACHE_KEY = 'owner_spotlight_v4';
 
     /**
      * How many owners the board lists.
      *
-     * Seven, not five, for the shape it makes: rank 1 takes the full-width leader
-     * card on its own, leaving the remainder to a grid that lays out three across
-     * at the section's width. Six fills two complete rows; four left a single
-     * orphaned card hanging under the first row.
+     * Six, for the shape it makes (Courtney, 2026-12-27): rank 1 across the full width,
+     * ranks 2-3 at half width, ranks 4-6 three across, so every row is full.
      */
-    public const OWNER_LIMIT = 7;
+    public const OWNER_LIMIT = 6;
 
     /**
      * How many clubs are listed per owner. An owner with more than this still has
@@ -204,7 +203,7 @@ class OwnerSpotlightService
                     : 0.0,
                 'clubCount'        => count($allClubs),
                 // Rank 1 only: the leader's card is the one the design draws a stadium on,
-                // and building it for every listed owner would be six unused ClubFacility
+                // and building it for every listed owner would be five unused ClubFacility
                 // queries.
                 // Reuses the Club Spotlight's own builder — same levels, same clamping,
                 // same explicit on/off — rather than a second copy of that logic.
