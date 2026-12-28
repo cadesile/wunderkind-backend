@@ -1766,6 +1766,9 @@ class GameConfig
     #[ORM\Column(type: 'string', length: 500, nullable: true)]
     private ?string $iosDownloadUrl = null;
 
+    /** The live Google Play listing. The public site uses it whenever the admin link is blank. */
+    public const ANDROID_STORE_URL = 'https://play.google.com/store/apps/details?id=com.buildmyclub';
+
     public function getAndroidDownloadUrl(): ?string { return $this->androidDownloadUrl; }
     public function setAndroidDownloadUrl(?string $v): static { $this->androidDownloadUrl = $v ?: null; return $this; }
 
