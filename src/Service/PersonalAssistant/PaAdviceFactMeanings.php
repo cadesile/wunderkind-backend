@@ -29,6 +29,7 @@ final class PaAdviceFactMeanings
         'tier'     => 'the league tier the club plays in; 1 is the top division',
         'gameDate' => 'the date in the game',
         'currency' => 'the currency every money value is in',
+        'timeOfDay' => 'the real time of day where the owner is, right now (not a time in the game)',
 
         // money (minor units of context.currency)
         'currentBalance'              => 'money: the club\'s bank balance now',
