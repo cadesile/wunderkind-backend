@@ -2,6 +2,7 @@
 
 namespace App\Controller\Api;
 
+use App\Entity\GameConfig;
 use App\Repository\GameConfigRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -20,7 +21,7 @@ class AppLinksController extends AbstractController
         $config = $this->gameConfigRepository->getConfig();
 
         return $this->json([
-            'android'          => $config->getAndroidDownloadUrl(),
+            'android'          => $config->getAndroidDownloadUrl() ?? GameConfig::ANDROID_STORE_URL,
             'ios'              => $config->getIosDownloadUrl(),
             'recaptchaSiteKey' => $config->getRecaptchaSiteKey(),
             'facebook'         => $config->getFacebookPageUrl(),

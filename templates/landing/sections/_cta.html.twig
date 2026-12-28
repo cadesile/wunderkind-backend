@@ -3,13 +3,13 @@
    PLAY NOW at the hero's #get instead — older inbound links and the privacy/beta
    modals' own copy point here, and an id costs nothing to keep.
 
-   #download-note is written by landing.js from /api/app-links: it names whichever
-   platforms are not yet available, and otherwise states the three things that are
-   true on both (free, offline, no gameplay ads).
+   #download-note is written by landing.js from /api/app-links: it says iOS is
+   in TestFlight while there is no iOS link, then the three things that are true on
+   both platforms (free, offline, no gameplay ads).
 #}
 {# 2026-12-18: the separate Testers Wanted section (_testers.html.twig, kept on disk) was
-   folded in here, now the game is live: its two store fallbacks (android-missing and
-   ios-fallback, see landing.js) and the email line moved into this section. #}
+   folded in here, now the game is live: its iOS fallback
+   (ios-fallback, see landing.js) and the email line moved into this section. #}
 <section class="cta-section" id="download">
     <div class="cta-glow" aria-hidden="true"></div>
     <div class="wrap">
@@ -17,11 +17,10 @@
         <p class="cta-sub">Buy the land. Build the club. Win the cup.</p>
 
         <div class="cta-actions" id="download-buttons">
-            <a href="#" class="btn btn-gold btn-lg" data-store-link="android" style="display:none">GET IT ON GOOGLE PLAY</a>
+            <a href="{{ constant('App\\Entity\\GameConfig::ANDROID_STORE_URL') }}" class="btn btn-gold btn-lg" data-store-link="android">GET IT ON GOOGLE PLAY</a>
             <a href="#" class="btn btn-outline btn-lg" data-store-link="ios" style="display:none">JOIN ON TESTFLIGHT</a>
             <button type="button" class="btn btn-outline btn-lg" data-store-link="ios-fallback" style="display:none" onclick="openBetaModal()">REQUEST TESTFLIGHT ACCESS</button>
         </div>
-        <p class="testers-pending" data-store-link="android-missing" style="display:none">Android not yet available — <button type="button" class="link-button" onclick="openBetaModal()">ask us for access</button>.</p>
 
         <p id="download-note" class="cta-note"></p>
         <p class="cta-testers vt">Found a bug or have an idea? Email <a href="mailto:admin@buildmyclub.co.uk">admin@buildmyclub.co.uk</a> with your device. We read every one.</p>

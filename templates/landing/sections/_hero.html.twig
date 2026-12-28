@@ -9,11 +9,9 @@
    of naming five element ids (there are six store CTAs now: two here, two in
    #testers, two in the closing CTA).
 
-   Every store CTA ships hidden and is revealed by that same pass once it knows
-   which platforms have a URL — the buttons are never rendered pointing at "#".
-   data-store-link="pending" is the one shown when NEITHER platform resolves, so
-   the row is never empty, and #testers carries the fallbacks that work without
-   a store URL (see landing.js's five roles).
+   Google Play is live, so the Android button is always shown with the listing's
+   URL and landing.js only swaps in the admin's own link. The iOS button ships
+   hidden and is revealed once a URL exists; the closing CTA carries its fallback.
 
    #get is on the button row, not the section, because the header's PLAY NOW
    targets it and the design anchors it there.
@@ -54,11 +52,8 @@
             </ul>
 
             <div class="hero-actions" id="get">
-                <a href="#" class="btn btn-gold btn-lg" data-store-link="android" style="display:none">GET IT ON GOOGLE PLAY</a>
+                <a href="{{ constant('App\\Entity\\GameConfig::ANDROID_STORE_URL') }}" class="btn btn-gold btn-lg" data-store-link="android">GET IT ON GOOGLE PLAY</a>
                 <a href="#" class="btn btn-outline btn-lg" data-store-link="ios" style="display:none">JOIN ON TESTFLIGHT</a>
-                {# Shown only when neither store link resolves, so the row is never
-                   empty — including when /api/app-links fails outright. #}
-                <a href="#download" class="btn btn-gold btn-lg" data-store-link="pending" style="display:none">GET THE GAME</a>
             </div>
 
             <p class="hero-release vt">Live on Google Play. iOS available through TestFlight.</p>

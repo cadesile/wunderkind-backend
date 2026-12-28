@@ -5,8 +5,8 @@
 
   ONE FORM, ONE STICKY SAVE BAR. Seven fields, all of them text, all posting together.
 
-  EVERY FIELD IS data-blank="ok" AND THAT IS THE FEATURE. Blank is what hides a platform's
-  button, a social link or the CAPTCHA widget — so "Required" would be exactly the wrong
+  EVERY FIELD IS data-blank="ok" AND THAT IS THE FEATURE. Blank is what hides the iOS
+  button (Android falls back to its Google Play listing), a social link or the CAPTCHA widget — so "Required" would be exactly the wrong
   validation here, and data-kind="text" keeps the numeric check off a URL.
 
   THE RECAPTCHA SECRET IS RENDERED IN PLAIN TEXT, as it was before. The page is behind
@@ -21,7 +21,7 @@
         meta: 'shown on the landing page and returned by GET /api/app-links',
         fields: [
             {name: 'androidDownloadUrl', label: 'ANDROID', placeholder: 'https://play.google.com/store/apps/… or APK URL',
-             help: 'Google Play listing or a direct APK link.'},
+             help: 'Google Play listing or a direct APK link. Blank uses the live Google Play listing.'},
             {name: 'iosDownloadUrl', label: 'IOS', placeholder: 'https://apps.apple.com/app/…',
              help: 'App Store listing URL.'},
         ],
@@ -53,7 +53,7 @@
 ] %}
 
 {% set live = [
-    {label: 'ANDROID',  url: config.androidDownloadUrl},
+    {label: 'ANDROID',  url: config.androidDownloadUrl ?? constant('App\\Entity\\GameConfig::ANDROID_STORE_URL')},
     {label: 'IOS',      url: config.iosDownloadUrl},
     {label: 'FACEBOOK', url: config.facebookPageUrl},
     {label: 'X',        url: config.xProfileUrl},
@@ -82,7 +82,7 @@
                     <div class="bmc-setting__text">
                         <span class="bmc-setting__label">{{ f.label }}</span>
                         <span class="bmc-setting__help">{{ f.help }}</span>
-                        <span class="bmc-setting__hint" data-bmc-hint data-default="{{ v is empty ? 'Not set — hidden' : 'Live' }}"></span>
+                        <span class="bmc-setting__hint" data-bmc-hint data-default="{{ v is not empty ? 'Live' : (f.name == 'androidDownloadUrl' ? 'Not set — using the Google Play listing' : 'Not set — hidden') }}"></span>
                     </div>
                     <div class="bmc-setting__ctl" style="flex:1 1 340px;min-width:0">
                         <label class="bmc-textbox">
@@ -123,7 +123,7 @@
         </div>
     </section>
 
-    <div class="bmc-savebar" data-bmc-savebar data-idle="A blank field hides that link rather than clearing it.">
+    <div class="bmc-savebar" data-bmc-savebar data-idle="A blank field hides that link, except Android, which uses the Google Play listing.">
         <span class="bmc-savebar__dot"></span>
         <span class="bmc-savebar__title">ALL SAVED</span>
         <span class="bmc-savebar__sub"></span>

@@ -7,9 +7,9 @@
    it is a real number and the only concrete incentive on the page.
 
    The store links carry data-store-link, like every other store CTA (see
-   landing.js for why that replaced hardcoded element ids, and for the five
-   roles). This section carries both "missing" fallbacks: android-missing and
-   ios-fallback appear only for a platform with no URL, so the cards always
+   landing.js for why that replaced hardcoded element ids, and for the three
+   roles). This section carries the iOS fallback:
+   ios-fallback appears only when there is no iOS URL, so the cards always
    offer a route even before the store listings exist.
 #}
 <section class="testers-section" id="testers" aria-labelledby="testers-title">
@@ -22,8 +22,7 @@
             <article class="pillar-card">
                 <h3 class="pillar-title">ANDROID</h3>
                 <p>Live on Google Play now.</p>
-                <a href="#" class="btn btn-gold" data-store-link="android" style="display:none">GET IT ON GOOGLE PLAY</a>
-                <p class="testers-pending" data-store-link="android-missing" style="display:none">Not yet available — <button type="button" class="link-button" onclick="openBetaModal()">ask us for access</button>.</p>
+                <a href="{{ constant('App\\Entity\\GameConfig::ANDROID_STORE_URL') }}" class="btn btn-gold" data-store-link="android">GET IT ON GOOGLE PLAY</a>
             </article>
 
             <article class="pillar-card">

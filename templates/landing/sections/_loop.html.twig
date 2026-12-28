@@ -5,9 +5,10 @@
    → prize money → cards and bigger land → back to the club.
 
    Each step's picture is drawn by landing.js (Scenes, data-scene="loop-*") with the game's
-   own sprites: an empty plot and a built stadium (facility compositor), a cup logo always
+   own sprites: a built stadium (facility compositor), a cup logo always
    paired with its trophy (tournament + trophy compositors), coins and a pack of cards (card
-   compositor). The pictures are decorative and seeded, like the Journey scenes; the copy is
+   compositor). Step 01 is the exception: since 2026-12-28 it is the game's plot map, drawn on
+   the server for a random live country and plot (RandomPlotMapService). The pictures are decorative and seeded, like the Journey scenes; the copy is
    what states the facts.
 
    The last arrow points back to step 02, which is the message: cup money goes back into the
@@ -22,9 +23,14 @@
 
         <ol class="loop-strip">
             <li class="loop-step">
-                <div class="scene loop-scene" data-scene="loop-land">
-                    <img alt="An empty pixel plot of land ready to build on" width="260" height="200" decoding="async">
-                </div>
+                {# Always the plot map; the sprite is only for a database with no LIVE country. #}
+                {% if landMap|default(null) %}
+                    {% include 'landing/sections/_loop_land_map.html.twig' with {map: landMap} only %}
+                {% else %}
+                    <div class="scene loop-scene" data-scene="loop-land">
+                        <img alt="An empty pixel plot of land ready to build on" width="260" height="200" decoding="async">
+                    </div>
+                {% endif %}
                 <div class="pillar-index pixel">01</div>
                 <h3 class="pillar-title">BUY THE LAND</h3>
                 <p>Pick a country and a town, hold a plot and pay from owner money. The land is yours, not the save's.</p>

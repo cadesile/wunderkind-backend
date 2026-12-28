@@ -1192,11 +1192,11 @@ var FacilitySites = (function () {
 // one threw a TypeError that killed the whole block, taking the social links
 // down with it.
 //
-// Five roles, all hidden until this resolves:
-//   android / ios        the real store links
-//   android-missing      shown only when there is no Android link
-//   ios-fallback         shown only when there is no iOS link (opens the beta form)
-//   pending              shown only when NEITHER platform has a link
+// Three roles:
+//   android        always visible: the game is on Google Play, so the page ships with the
+//                  listing's URL and this only swaps in the link saved in the admin
+//   ios            hidden until there is an iOS link
+//   ios-fallback   shown only when there is no iOS link (opens the beta form)
 (function () {
     function show(role, href) {
         document.querySelectorAll('[data-store-link="' + role + '"]').forEach(function (el) {
@@ -1215,12 +1215,9 @@ var FacilitySites = (function () {
         var ios = data && data.ios;
 
         if (android) show('android', android);
-        else show('android-missing');
 
         if (ios) show('ios', ios);
         else show('ios-fallback');
-
-        if (!android && !ios) show('pending');
 
         // Social links are hidden until a URL exists for them, same as the store
         // buttons; the ids are unique per link so a loop buys nothing here.
@@ -1233,27 +1230,18 @@ var FacilitySites = (function () {
             el.style.display = '';
         });
 
-        var missing = [];
-        if (!android) missing.push('Android');
-        if (!ios) missing.push('iOS');
-
-        setNote(missing.length
-            ? missing.join(' & ') + ' version' + (missing.length > 1 ? 's' : '')
-                + ' not yet available. Free to play. Works fully offline. No ads in gameplay.'
-            : 'Free to play. Works fully offline. No ads in gameplay.');
+        setNote((ios ? '' : 'Live on Google Play. iOS is in TestFlight. ')
+            + 'Free to play. Works fully offline. No ads in gameplay.');
     }
 
     fetch('/api/app-links')
         .then(function (r) { return r.json(); })
         .then(wire)
         .catch(function () {
-            // Reveal every fallback: a failed request is not evidence a platform
-            // is unavailable, so the page offers the routes that work without a
-            // store URL rather than claiming the game cannot be had.
-            show('pending');
-            show('android-missing');
+            // A failed request is not evidence a platform is unavailable: Google Play
+            // is already linked, and the iOS form works without a store URL.
             show('ios-fallback');
-            setNote('Download links temporarily unavailable. Please check back soon.');
+            setNote('Free to play. Works fully offline. No ads in gameplay.');
         });
 }());
 
