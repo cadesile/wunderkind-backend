@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\PublicDirectory\ClubShareImageService;
 use App\Service\PublicDirectory\PublicDirectoryService;
 use App\Service\Share\ShareRewardService;
 use App\Twig\PublicDirectoryExtension;
@@ -29,6 +30,7 @@ class PublicDirectoryController extends AbstractController
     public function __construct(
         private readonly PublicDirectoryService $directory,
         private readonly ShareRewardService $shares,
+        private readonly ClubShareImageService $clubImages,
     ) {}
 
     #[Route('/owners', name: 'public_owners', methods: ['GET'])]
@@ -84,7 +86,38 @@ class PublicDirectoryController extends AbstractController
             return $this->redirectToRoute('public_club', ['id' => $id, 'slug' => $canonical] + $this->shareParam($request), Response::HTTP_MOVED_PERMANENTLY);
         }
 
-        return $this->render('landing/directory/club.html.twig', ['club' => $club, 'share_code' => $this->shareCode($request)]);
+        return $this->render('landing/directory/club.html.twig', [
+            'club'          => $club,
+            'club_short_id' => $id,
+            'image_version' => $this->clubImages->version($club),
+            'share_code'    => $this->shareCode($request),
+        ]);
+    }
+
+    /**
+     * The club's link-preview picture (og:image). `v` only makes the address change with the
+     * picture, so social sites that keep a copy per address fetch the new one; it never picks
+     * what is drawn.
+     */
+    #[Route('/clubs/{id}/share.png', name: 'public_club_image', methods: ['GET'], requirements: ['id' => '[1-9A-HJ-NP-Za-km-z]{20,24}'])]
+    public function clubImage(string $id): Response
+    {
+        $uuid = PublicDirectoryExtension::longId($id) ?? throw new NotFoundHttpException();
+        $club = $this->directory->getClub($uuid) ?? throw new NotFoundHttpException();
+
+        $png = $this->clubImages->png($club);
+        if ($png === null) {
+            $response = $this->redirect('/logo-512.png');
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        }
+
+        $response = new Response($png, Response::HTTP_OK, ['Content-Type' => 'image/png']);
+        $response->setPublic();
+        $response->setMaxAge(PublicDirectoryService::TTL);
+
+        return $response;
     }
 
     /**

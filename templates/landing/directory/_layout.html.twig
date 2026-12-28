@@ -3,18 +3,26 @@
 {#
    Shell for the public owners directory (owners hub, owner profile, club page). Adds the
    directory stylesheet and script on top of the landing shell, and lets each page set its
-   own link preview through `og_title`, `og_description` and `og_url`.
+   own link preview through `og_title`, `og_description` and `og_url`. A page with its own
+   1200x630 picture also sets `og_picture` {url, alt}; the rest preview with the crest.
 #}
 
 {% block og %}
-    {% set og_image = absolute_url(asset('logo-512.png')) %}
+    {% set og_image = og_picture is defined ? og_picture.url : absolute_url(asset('logo-512.png')) %}
     <meta property="og:title" content="{{ block('title') }}">
     <meta property="og:description" content="{{ block('description')|striptags|trim }}">
     <meta property="og:type" content="profile">
     <meta property="og:site_name" content="Build My Club">
     {% if og_url is defined %}<meta property="og:url" content="{{ og_url }}"><link rel="canonical" href="{{ og_url }}">{% endif %}
     <meta property="og:image" content="{{ og_image }}">
-    <meta name="twitter:card" content="summary">
+    {% if og_picture is defined %}
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ og_picture.alt }}">
+    <meta name="twitter:image:alt" content="{{ og_picture.alt }}">
+    {% endif %}
+    <meta name="twitter:card" content="{{ og_picture is defined ? 'summary_large_image' : 'summary' }}">
     <meta name="twitter:title" content="{{ block('title') }}">
     <meta name="twitter:description" content="{{ block('description')|striptags|trim }}">
     <meta name="twitter:image" content="{{ og_image }}">
