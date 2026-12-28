@@ -1,0 +1,23 @@
+{# "Buy the land": the app's plot map (PlotMapCard) in its own colours, cropped to the card,
+   with one random plot of a random LIVE country in gold. Data: RandomPlotMapService. #}
+{% set u = map.unit %}
+{# The label takes the half the plot is not in, so it never covers the marker. #}
+{% set box = map.viewBox|split(' ') %}
+{% set label_top = map.plot and map.plot.y > box[1] + box[3] / 2 %}
+<div class="scene loop-scene loop-map" role="img" aria-label="Map of {{ map.country }}{% if map.town %} with a plot of land marked in {{ map.town }}{% endif %}">
+    <svg viewBox="{{ map.viewBox }}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+        <g fill="#1a2240" stroke="#080d1a" stroke-width="{{ u * 0.6 }}" fill-rule="evenodd">
+            {% for d in map.neighbours %}<path d="{{ d }}"/>{% endfor %}
+        </g>
+        <g stroke="#080d1a" stroke-width="{{ u * 0.6 }}" fill-rule="evenodd">
+            {% for d in map.regions %}<path fill="{{ cycle(['#2d3568', '#222951', '#1e2a50'], loop.index0) }}" d="{{ d }}"/>{% endfor %}
+        </g>
+        <path d="{{ map.outline }}" fill="none" stroke="#9bb0c4" stroke-width="{{ u * 1.2 }}"/>
+        {% if map.plot %}
+            {% set s = u * 10 %}
+            <rect class="loop-map-ring" x="{{ map.plot.x - s }}" y="{{ map.plot.y - s }}" width="{{ s * 2 }}" height="{{ s * 2 }}" fill="none" stroke="#E8CF59" stroke-width="{{ u * 2 }}"/>
+            <rect x="{{ map.plot.x - s / 2 }}" y="{{ map.plot.y - s / 2 }}" width="{{ s }}" height="{{ s }}" fill="#E8CF59" stroke="#080d1a" stroke-width="{{ u * 2 }}"/>
+        {% endif %}
+    </svg>
+    <span class="loop-map-label{{ label_top ? ' loop-map-label--top' }} vt" aria-hidden="true"><img src="{{ asset('assets/flags/' ~ map.code|lower ~ '.svg') }}" width="18" height="13" alt="">{{ map.town ? map.town ~ ', ' ~ map.country : map.country }}</span>
+</div>
