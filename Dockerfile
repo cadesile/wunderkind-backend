@@ -5,7 +5,8 @@
 # Bump this deliberately when a new patch ships; `.lando.yml` tracks the same branch.
 FROM php:8.5.12-fpm-alpine
 
-# Install system dependencies
+# Install system dependencies. nodejs runs resources/share-image/render-club.mjs, which draws
+# the club pages' link-preview pictures; there is no npm step.
 RUN apk add --no-cache \
     nginx \
     postgresql-dev \
@@ -14,6 +15,7 @@ RUN apk add --no-cache \
     oniguruma-dev \
     supervisor \
     su-exec \
+    nodejs \
     && docker-php-ext-install \
         pdo \
         pdo_pgsql \
