@@ -12,6 +12,10 @@
 #}
 
 {% set og_url = club_url(club.id, club.name, true) %}
+{% set og_picture = {
+    url: url('public_club_image', {id: club_short_id, v: image_version}),
+    alt: club.name ~ ': badge, ground, kits and club figures',
+} %}
 {% set s = club.thisSeason %}
 
 {% block title %}{{ club.name }} — {{ club.league ?? 'Build My Club' }}{% endblock %}
