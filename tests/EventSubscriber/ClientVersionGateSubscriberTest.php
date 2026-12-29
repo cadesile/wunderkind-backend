@@ -82,6 +82,16 @@ class ClientVersionGateSubscriberTest extends TestCase
         self::assertNull($this->gate(2, '/api/sync', null, 'OPTIONS'));
     }
 
+    public function testTheWebsitesOwnCallsAreNeverGated(): void
+    {
+        foreach (['/api/app-links' => 'GET', '/api/beta-request' => 'POST', '/api/beta-request/verify' => 'POST', '/api/account/delete-request' => 'POST'] as $path => $method) {
+            self::assertNull($this->gate(2, $path, null, $method, '1.3.5'), $path);
+        }
+
+        // The app's own deletion endpoint stays gated.
+        self::assertSame(426, $this->gate(2, '/api/account/delete', null, 'POST')['status']);
+    }
+
     public function testADatabaseErrorFailsOpen(): void
     {
         $connection = $this->createStub(Connection::class);
