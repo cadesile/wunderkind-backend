@@ -26,7 +26,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * release: bump CLIENT_API_VERSION in the app, ship it, then raise this.
  *
  * Runs ahead of the firewall (priority 16 > 8), so it also covers login and token refresh: an
- * old build cannot sign in and then sync either. Only `/api/` paths; the admin is untouched.
+ * old build cannot sign in and then sync either. Only `/api/` paths; the admin is untouched,
+ * and so are the few endpoints the public website calls (WEBSITE_PATHS).
  *
  * A second, release-based gate sits beside it (Courtney, 2026-12-18): when
  * `game_config.min_app_version` is set ("1.3.2"), a request whose `X-App-Version` is older, or
@@ -42,6 +43,19 @@ final class ClientVersionGateSubscriber implements EventSubscriberInterface
     public const HEADER         = 'X-Client-Api-Version';
     public const LEGACY_VERSION = 1;
     private const CACHE_SECONDS = 30;
+
+    /**
+     * Endpoints the public website calls from a browser, which has no app version to send. Gated,
+     * they answered 426 to every visitor: the page lost its store and social links, and the
+     * TestFlight request and account deletion forms could not be submitted (2026-12-28).
+     * Exact paths, none of which touches a save.
+     */
+    private const WEBSITE_PATHS = [
+        '/api/app-links',
+        '/api/beta-request',
+        '/api/beta-request/verify',
+        '/api/account/delete-request',
+    ];
 
     private ?int $cachedMinimum = null;
     private ?string $cachedMinAppVersion = null;
@@ -62,6 +76,10 @@ final class ClientVersionGateSubscriber implements EventSubscriberInterface
 
         $request = $event->getRequest();
         if (!str_starts_with($request->getPathInfo(), '/api/') || $request->isMethod('OPTIONS')) {
+            return;
+        }
+
+        if (in_array($request->getPathInfo(), self::WEBSITE_PATHS, true)) {
             return;
         }
 
