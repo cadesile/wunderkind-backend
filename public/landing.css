@@ -3737,7 +3737,6 @@ button:focus-visible,
     border-top: 4px solid var(--border);
     border-bottom: 4px solid var(--border);
 }
-.testers-pending { font-size: 13px; color: var(--text-muted); }
 
 .cta-title {
     font-family: 'Press Start 2P', monospace;
@@ -4615,6 +4614,25 @@ button:focus-visible,
 }
 .loop-scene { aspect-ratio: 260 / 200; border-bottom: 4px solid var(--border); }
 .loop-scene img { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.loop-map { position: relative; overflow: hidden; background: #0d1418; }
+.loop-map svg { display: block; width: 100%; height: 100%; }
+.loop-map-label {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    max-width: calc(100% - 12px);
+    padding: 2px 6px;
+    background: #0d1418;
+    border: 2px solid #080d1a;
+    color: #e8f0f4;
+    font-size: 17px;
+    line-height: 1.1;
+}
+.loop-map-label--top { top: 6px; bottom: auto; }
+.loop-map-label img { display: inline-block; width: 18px; height: 13px; margin-right: 6px; vertical-align: -1px; }
+.loop-map-ring { animation: loop-map-pulse 1.6s steps(2, jump-none) infinite; }
+@keyframes loop-map-pulse { from { opacity: 0.8; } to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .loop-map-ring { animation: none; } }
 .loop-back { margin-top: 18px; text-align: right; font-size: 20px; color: var(--gold); }
 @media (max-width: 1000px) {
     .loop-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

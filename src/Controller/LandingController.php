@@ -18,6 +18,7 @@ use App\Service\Location\OwnedPlotsMapService;
 use App\Service\OwnerSpotlightService;
 use App\Service\WorldOverviewService;
 use App\Service\Location\PlotMarketService;
+use App\Service\Location\RandomPlotMapService;
 use App\Service\TournamentCard\CardShowcaseService;
 use App\Service\YouTubeFeedService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -56,6 +57,7 @@ class LandingController extends AbstractController
         private readonly CountryClubShowcaseService $countryClubShowcase,
         private readonly CardShowcaseService $cardShowcaseService,
         private readonly PlotMarketService $plotMarketService,
+        private readonly RandomPlotMapService $randomPlotMapService,
     ) {}
 
     #[Route('/', name: 'landing_home', methods: ['GET'])]
@@ -118,6 +120,8 @@ class LandingController extends AbstractController
             'countryClubs' => $this->countryClubShowcase->sample(array_column($liveCountries['countries'], 'code')),
             // "Ground for sale" per LIVE country: towns open, sold out, plots free.
             'plotMarket' => $this->plotMarketService->getMarket(),
+            // "Buy the land": a random plot on a random LIVE country's map, new every request.
+            'landMap' => $this->randomPlotMapService->pick(),
             // The festive hero ribbon follows the app's own Christmas theme switch + dates.
             'christmas' => self::isChristmas($config->isChristmasThemeEnabled(), $config->getChristmasThemeFrom(), $config->getChristmasThemeTo(), new \DateTimeImmutable()),
         ]);

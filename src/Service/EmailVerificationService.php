@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\EmailVerification;
+use App\Entity\GameConfig;
 use App\Entity\User;
 use App\Enum\VerificationPurpose;
 use App\Repository\EmailVerificationRepository;
@@ -139,7 +140,7 @@ class EmailVerificationService
                 "Thanks for putting your hand up to test Build My Club. We're officially opening up the beta and would love to have you on board.\n\n" .
                 "Before we get your build sorted, let us know what device you'll be testing on:\n\n" .
                 "- iOS (TestFlight)\n" .
-                "- Android (Google Play closed test)\n\n" .
+                "- Android (live now on Google Play, no invite needed: " . GameConfig::ANDROID_STORE_URL . ")\n\n" .
                 "Simply reply directly to this email with:\n\n" .
                 "- Your device platform (iOS or Android)\n" .
                 "- The email address tied to your Apple ID or Google Play account (if different from this one)\n\n" .
@@ -260,7 +261,7 @@ class EmailVerificationService
             <p style='color:#e8f0f4;font-size:9px;line-height:2;margin:0 0 8px'>Before we get your build sorted, let us know what device you'll be testing on:</p>
             <ul style='color:#e8f0f4;font-size:9px;line-height:2;margin:0 0 12px;padding-left:18px'>
                 <li>iOS (TestFlight)</li>
-                <li>Android (Google Play closed test)</li>
+                <li>Android (live now on <a href='" . GameConfig::ANDROID_STORE_URL . "' style='color:#E8CF59'>Google Play</a>, no invite needed)</li>
             </ul>
             <p style='color:#e8f0f4;font-size:9px;line-height:2;margin:0 0 8px'>Simply reply directly to this email with:</p>
             <ul style='color:#e8f0f4;font-size:9px;line-height:2;margin:0 0 12px;padding-left:18px'>
