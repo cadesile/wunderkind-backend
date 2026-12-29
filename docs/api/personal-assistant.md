@@ -67,18 +67,20 @@ Sign-in is required (`IS_AUTHENTICATED_FULLY`). The request is owner-scoped, so 
 | `findings[].severity` | `low`, `medium` or `high`. Anything else becomes `medium`. The list is sorted highest severity first and capped at 6. |
 | `findings[].facts` | Keys are camelCase identifiers, up to 40 characters. Values are numbers, booleans, ISO dates, or lowercase tokens `[a-z0-9_-]{1,24}`. Anything else is dropped, and each finding keeps at most 10 facts. **Money is in minor units** of `context.currency`. |
 | `question` | Optional (added 2026-12-02). The question the owner tapped, as the app showed it. Markup, quotes, backslashes and control characters become spaces, whitespace collapses, and it is cut to 120 characters. Without it the prompt names the topic instead. Not sent for `welcome` or `sponsor_pitch`. |
-| `context` | `clubName` (control characters and brackets are stripped, then it's cut to 60 characters), `tier` (1 to 20), `gameDate` (ISO date), `currency` (ISO 4217). |
+| `context` | `clubName` (control characters and brackets are stripped, then it's cut to 60 characters), `tier` (1 to 20), `gameDate` (ISO date), `currency` (ISO 4217), `timeOfDay` (added 2026-12-28; `welcome` only, dropped for every other topic: `morning`, `afternoon`, `evening` or `night` on the owner's own clock). |
 | Body | Up to 8 KB. Anything larger returns 413. |
 
 **The `welcome` request** carries one finding. `form` is a lowercase token of `w`/`d`/`l`, oldest result first and
 most recent last, and is left out early in a season. `context.gameDate` is the in-save date the greeting may mention.
+`context.timeOfDay` is the owner's real local time of day, so the PA says "evening" in the evening. Without it (older
+apps) the PA is told to use a greeting that fits any hour. Every other topic is told never to mention the time of day.
 
 ```json
 {
   "personalityId": "pa-marcus",
   "topic": "welcome",
   "locale": "en",
-  "context": { "clubName": "Harbour Town", "tier": 4, "gameDate": "2027-03-14", "currency": "GBP" },
+  "context": { "clubName": "Harbour Town", "tier": 4, "gameDate": "2027-03-14", "currency": "GBP", "timeOfDay": "evening" },
   "findings": [
     { "code": "WELCOME_SUMMARY", "severity": "low",
       "facts": { "matchesPlayed": 12, "leaguePosition": 4, "leagueSize": 20, "form": "wwdlw", "currentBalance": 120000000, "weekNumber": 13 } }
@@ -120,7 +122,7 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
   edit to its personality prompt, or a rule change in code, starts fresh), and the sanitised request: slug, topic,
   locale, context, findings and (when sent) the question, with object keys sorted. `context.gameDate` is left out, so the same figures a week
   later reuse the reply. The app keeps its own on-device cache with the same rule. The exception is `welcome`: its
-  greeting may say the date, so its `gameDate` stays in the key.
+  greeting may say the date, so its `gameDate` stays in the key, and so does its `timeOfDay`.
 - **The owner is part of the key (added 2026-12-01).** Replies now address the owner by name, so the key also takes
   the owner's sanitised first name, last name and gender. Two owners with different names never share a reply; owners
   with the same name and gender (or none) still do. The name is only ever inside the hash, never readable from the

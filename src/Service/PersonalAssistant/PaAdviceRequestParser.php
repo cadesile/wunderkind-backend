@@ -48,6 +48,12 @@ final class PaAdviceRequestParser
      */
     public const FREE_TOPICS = ['welcome', 'promises'];
 
+    /**
+     * The owner's own local time of day (2026-12-28), so the greeting fits the clock on their
+     * phone. Only `welcome` keeps it: every other reply is reused at any hour.
+     */
+    public const TIMES_OF_DAY = ['morning', 'afternoon', 'evening', 'night'];
+
     public const SEVERITIES = ['low', 'medium', 'high'];
 
     public const FINDING_CODES = [
@@ -115,7 +121,7 @@ final class PaAdviceRequestParser
             personalityId: $personalityId,
             topic: $topic,
             locale: $locale,
-            context: self::context($data['context'] ?? []),
+            context: self::context($data['context'] ?? [], $topic),
             findings: self::findings($data['findings'] ?? []),
             question: self::question($data['question'] ?? null),
         );
@@ -140,7 +146,7 @@ final class PaAdviceRequestParser
     }
 
     /** @return array<string, scalar> */
-    private static function context(mixed $raw): array
+    private static function context(mixed $raw, string $topic): array
     {
         if (!\is_array($raw)) {
             return [];
@@ -163,6 +169,9 @@ final class PaAdviceRequestParser
         }
         if (\is_string($raw['currency'] ?? null) && preg_match('/^[A-Z]{3}$/', $raw['currency']) === 1) {
             $out['currency'] = $raw['currency'];
+        }
+        if ($topic === 'welcome' && \in_array($raw['timeOfDay'] ?? null, self::TIMES_OF_DAY, true)) {
+            $out['timeOfDay'] = $raw['timeOfDay'];
         }
 
         return $out;

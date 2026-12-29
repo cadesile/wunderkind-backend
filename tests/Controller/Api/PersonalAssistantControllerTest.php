@@ -228,6 +228,18 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertCount(2, $this->generator->calls);
     }
 
+    public function testAMorningGreetingIsNeverServedInTheEvening(): void
+    {
+        $at = static fn (string $time) => self::welcome() + ['context' => ['clubName' => 'Harbour Town', 'tier' => 4, 'gameDate' => '2027-03-14', 'currency' => 'GBP', 'timeOfDay' => $time]];
+        $this->advise($at('morning'));
+        $this->advise($at('morning'));
+        self::assertCount(1, $this->generator->calls);
+
+        $this->advise($at('evening'));
+        self::assertCount(2, $this->generator->calls);
+        self::assertStringContainsString('"timeOfDay": "evening"', $this->generator->calls[1]['user']);
+    }
+
     // ── The hidden promises topic (2026-12-05) ────────────────────────────
 
     public function testThePromisesTopicGetsTheReminderFramingAndThePersonPlaceholder(): void

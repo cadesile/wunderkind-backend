@@ -109,7 +109,7 @@
         // Sample payloads shaped like the app's own (wunderkind-app src/engine/AssistantAdvice.ts,
         // AssistantEngine.ts memo facts, AssistantPitch.ts). The label is the chip the owner taps,
         // sent as `question` since 2026-12-02.
-        const context = { currency: 'GBP', clubName: 'Harbour Town', tier: 5, gameDate: '2027-02-12' };
+        const context = { currency: 'GBP', clubName: 'Harbour Town', tier: 5, gameDate: '2027-02-12', timeOfDay: 'evening' };
         const PRESETS = [
             { key: 'finances', label: 'Any advice on our finances?', findings: [
                 { code: 'FINANCIAL_BLEED', severity: 'high', facts: { currentBalance: 4250000, projectedBalanceInFourWeeks: -1180000 } },
