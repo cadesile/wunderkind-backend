@@ -19,7 +19,8 @@ use Psr\Log\LoggerInterface;
  *   - the sanitised request: PA slug, topic, locale, context and findings, with object keys
  *     sorted so the device's key order never splits the cache. `context.gameDate` is left out,
  *     matching the app's own cache: the same figures a week later are the same advice. The one
- *     exception is the `welcome` topic, whose greeting may say the date, so its date stays in;
+ *     exception is the `welcome` topic, whose greeting may say the date, so its date stays in
+ *     (as does its `context.timeOfDay`, so a morning greeting is never served in the evening);
  *   - the owner's sanitised first name, last name and gender (PaAdviceOwner, 2026-12-01). The
  *     PA now addresses the owner by name, so a reply worded for one owner must never be served
  *     to an owner with a different name. Owners with the same name and gender still share. The
