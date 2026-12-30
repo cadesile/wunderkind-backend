@@ -2120,6 +2120,25 @@ var Scenes = (function () {
                 { svg: FacilitySites.heroSvg('stadium', cfg, 3), h: 160, x: 130, y: 190 }
             ], 260, 200);
         },
+        // The domestic league: five clubs' badges down a table, the leader in gold, and the
+        // league trophy. No logo beside it: that pairing belongs to tournament trophies.
+        'loop-league': function () {
+            var r = rng('lg');
+            var rows = '';
+            var items = [];
+            [58, 47, 41, 33, 26].forEach(function (bar, i) {
+                var y = 8 + i * 28;
+                rows += '<rect x="4" y="' + y + '" width="132" height="24" fill="' + (i ? '#24483f' : '#e8cf59') + '"/>'
+                    + '<rect x="38" y="' + (y + 9) + '" width="' + bar + '" height="6" fill="' + (i ? '#8fb3a5' : '#0d1418') + '"/>'
+                    + '<rect x="112" y="' + (y + 9) + '" width="' + (18 - i * 3) + '" height="6" fill="' + (i ? '#e8f0f4' : '#0d1418') + '"/>';
+                items.push({ svg: badge(club(r), 8), h: 20, x: 32, y: 54 + i * 28 });
+            });
+            var table = '<svg viewBox="0 0 140 152"><rect width="140" height="152" fill="#0d1418"/>' + rows + '</svg>';
+            var cup = window.composeTrophySvg({
+                style: 'league', finish: 'gold', ribbons: true, ribbonPrimary: '#c8202f', ribbonSecondary: '#f4f3ee'
+            }, 6);
+            return compose([{ svg: table, h: 152, x: 84, y: 176 }].concat(items, [{ svg: cup, h: 140, x: 206 }]), 260, 200);
+        },
         // Logo and trophy, always together (Courtney, 2026-12-18).
         'loop-cups': function () {
             var r = rng('lc');
