@@ -60,7 +60,7 @@ class CloudSaveControllerTest extends WebTestCase
         $this->assertSame('week 10', Storage::$files[substr($pull['url'], 4)]['body']);
         $this->assertSame(md5('week 10'), $pull['save']['md5']);
 
-        // Looking at the download does not move the club; installing it does.
+        // Asking for the download does not move the club; claiming it does.
         $this->assertSame('phone-a', $this->send('GET', '')['saves'][0]['holder']['deviceId']);
         $claimed = $this->claim('phone-b', 1);
         $this->assertSame('phone-b', $claimed['save']['holder']['deviceId']);

@@ -154,7 +154,7 @@ class CloudSaveService
     }
 
     /**
-     * The pulled copy is installed on this phone, so this phone plays the club from here on.
+     * This phone has downloaded the current copy, so it plays the club from here on.
      * Refused when a newer copy was pushed meanwhile: this phone has the wrong one.
      *
      * @return array<string, mixed> the save

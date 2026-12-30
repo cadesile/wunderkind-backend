@@ -60,9 +60,9 @@ A save:
 
 1. `GET /api/cloud-saves/{clubId}/download` answers `{ "url", "save" }`. An app whose database is
    older than `dbVersion` must not install the file: ask the player to update.
-2. Download, check the MD5, install.
+2. Download and check the MD5.
 3. `POST /api/cloud-saves/{clubId}/claim` with `deviceId`, `deviceName`, `revision`. This phone now
-   plays the club; the other phone stops at its next sync.
+   plays the club; the other phone stops at its next sync. Then install the file.
 
 Pulling, claiming and deleting do not need the account switch, so nobody loses a club when their
 access ends.
