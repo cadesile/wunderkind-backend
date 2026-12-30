@@ -40,6 +40,17 @@ class EmailVerification
     #[ORM\Column(type: 'datetimetz_immutable')]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * EMAIL_CHANGE only: the address to switch to. Held here, not on the User, so the current
+     * login keeps working untouched until the code proves the address is theirs.
+     */
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $pendingEmail = null;
+
+    /** EMAIL_CHANGE only: a guest's new hashed password; null keeps the current one. Cleared once used. */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $pendingPasswordHash = null;
+
     public function __construct(User $user, string $code, VerificationPurpose $purpose = VerificationPurpose::REGISTRATION)
     {
         $this->id        = new UuidV7();
@@ -59,6 +70,17 @@ class EmailVerification
     public function getAttempts(): int { return $this->attempts; }
     public function getVerifiedAt(): ?\DateTimeImmutable { return $this->verifiedAt; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
+
+    public function getPendingEmail(): ?string { return $this->pendingEmail; }
+    public function getPendingPasswordHash(): ?string { return $this->pendingPasswordHash; }
+
+    public function setPendingLogin(string $email, ?string $passwordHash): void
+    {
+        $this->pendingEmail        = $email;
+        $this->pendingPasswordHash = $passwordHash;
+    }
+
+    public function clearPendingPassword(): void { $this->pendingPasswordHash = null; }
 
     public function isExpired(): bool
     {
