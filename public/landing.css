@@ -4586,7 +4586,7 @@ button:focus-visible,
     margin: 40px 0 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
     counter-reset: loop;
 }
@@ -4612,6 +4612,8 @@ button:focus-visible,
     color: var(--gold);
     z-index: 1;
 }
+/* Six steps in two rows of three: no arrow pointing off the end of the first row. */
+.loop-step:nth-child(3)::after { display: none; }
 .loop-scene { aspect-ratio: 260 / 200; border-bottom: 4px solid var(--border); }
 .loop-scene img { width: 100%; height: auto; display: block; image-rendering: pixelated; }
 .loop-map { position: relative; overflow: hidden; background: #0d1418; }
@@ -4636,7 +4638,6 @@ button:focus-visible,
 .loop-back { margin-top: 18px; text-align: right; font-size: 20px; color: var(--gold); }
 @media (max-width: 1000px) {
     .loop-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .loop-step:last-child { grid-column: 1 / -1; }
     .loop-step::after { display: none; }
 }
 @media (max-width: 560px) {
