@@ -51,6 +51,68 @@ class EmailVerificationService
         );
     }
 
+    /**
+     * Code for a guest registering, or a player changing their email. Goes to the address they
+     * typed, not the one on the account, and carries the login to switch to. A null password
+     * hash keeps the current password.
+     */
+    public function sendEmailChangeCode(User $user, string $newEmail, ?string $passwordHash): void
+    {
+        $this->softExpireActive($user, VerificationPurpose::EMAIL_CHANGE);
+
+        $code         = $this->generateCode();
+        $verification = new EmailVerification($user, $code, VerificationPurpose::EMAIL_CHANGE);
+        $verification->setPendingLogin($newEmail, $passwordHash);
+        $this->em->persist($verification);
+        $this->em->flush();
+
+        $isGuest = User::isGuestEmail($user->getEmail());
+        $lead    = $isGuest
+            ? 'Enter this code in the game to finish registering. Your clubs, money and plots stay exactly as they are.'
+            : 'Enter this code in the game to change the email address on your account.';
+
+        $this->mailer->send(
+            (new Email())
+                ->from(new Address($this->mailerFrom, $this->mailerFromName))
+                ->to($newEmail)
+                ->subject('Your Build My Club verification code')
+                ->html($this->renderHtml(
+                    $isGuest ? 'Register Your Account' : 'Change Your Email',
+                    $this->verificationBlock($code),
+                    "{$lead}<br><br>" .
+                    "This code expires in <strong style='color:#E8CF59'>15 minutes</strong>.<br><br>" .
+                    "<span style='color:#9bb0c4;font-size:8px'>If you didn't register for Build My Club, you can safely ignore this email.</span>"
+                ))
+                ->text(
+                    "Your verification code is: {$code}\n\n" .
+                    "{$lead}\n\n" .
+                    "This code expires in 15 minutes.\n\n" .
+                    "If you didn't register for Build My Club, you can safely ignore this email."
+                )
+        );
+    }
+
+    /** Tells the OLD address that the account's email changed, in case the owner didn't do it. */
+    public function sendEmailChangedNotice(string $oldEmail): void
+    {
+        $this->mailer->send(
+            (new Email())
+                ->from(new Address($this->mailerFrom, $this->mailerFromName))
+                ->to($oldEmail)
+                ->subject('Your Build My Club email address has been changed')
+                ->html($this->renderHtml(
+                    'Email Address Changed',
+                    '',
+                    "The email address on your account has been changed. Use the new one to log in from now on.<br><br>" .
+                    "<span style='color:#C44747;font-size:8px'>If you didn't make this change, please contact support immediately.</span>"
+                ))
+                ->text(
+                    "The email address on your account has been changed. Use the new one to log in from now on.\n\n" .
+                    "If you didn't make this change, please contact support immediately."
+                )
+        );
+    }
+
     public function sendPasswordResetEmail(User $user): void
     {
         $this->softExpireActive($user, VerificationPurpose::PASSWORD_RESET);
@@ -176,6 +238,17 @@ class EmailVerificationService
     public function verifyPasswordResetCode(User $user, string $code): string
     {
         return $this->verifyForPurpose($user, $code, VerificationPurpose::PASSWORD_RESET);
+    }
+
+    /**
+     * Validate an email-change code. $onSuccess applies the pending login.
+     *
+     * @param callable(EmailVerification, User): void $onSuccess
+     * @return 'ok'|'invalid'|'expired'|'max_attempts'
+     */
+    public function verifyEmailChangeCode(User $user, string $code, callable $onSuccess): string
+    {
+        return $this->verifyForPurpose($user, $code, VerificationPurpose::EMAIL_CHANGE, $onSuccess);
     }
 
     // -------------------------------------------------------------------------
