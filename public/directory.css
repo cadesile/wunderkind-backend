@@ -36,6 +36,8 @@
 
 /* Two columns that stack on phones */
 .dir-split { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.dir-split--wide { margin-top: 36px; }
+.dir-split--wide .dir-main > section:first-child > .dir-h2 { margin-top: 0; }
 .dir-filters { flex: 1 1 240px; max-width: 290px; display: flex; flex-direction: column; gap: 22px; }
 .dir-results { flex: 999 1 560px; min-width: 0; }
 .dir-main { flex: 999 1 560px; min-width: 0; }
