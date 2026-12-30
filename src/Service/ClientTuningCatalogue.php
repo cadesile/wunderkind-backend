@@ -44,6 +44,7 @@ final class ClientTuningCatalogue
         'pa-memos'            => 'Personal Assistant Memos',
         'new-players'         => 'New Players',
         'exchange'            => 'Transfer Exchange',
+        'cloud-saves'         => 'Cloud saves',
         'wages'               => 'Wages',
         'staff-requests'      => 'Key Staff Requests',
         'tournament-cards'    => 'Tournament Cards',
@@ -101,6 +102,8 @@ final class ClientTuningCatalogue
         'exchangeLateBidWindowSeconds' => ['group' => 'exchange', 'type' => 'int', 'default' => 120, 'label' => 'LATE BID WINDOW (SECONDS)', 'help' => 'A bid in the last N seconds puts the clock back to N seconds. Default 120.'],
         'exchangeDurationsHours' => ['group' => 'exchange', 'type' => 'json', 'default' => [12, 24, 48, 72], 'label' => 'AUCTION LENGTHS (HOURS)', 'help' => 'Real-world auction lengths the seller can pick, as a JSON list of hours. Default [12, 24, 48, 72].'],
         'exchangeWebsiteMinSales' => ['group' => 'exchange', 'type' => 'int', 'default' => 50, 'label' => 'WEBSITE SHOWS AFTER N SALES', 'help' => 'The website\'s Transfers section (and its menu link) stays hidden until this many Exchange sales have completed. Default 50.'],
+        // Cloud saves (Courtney, 2026-12-30). Read by the server only (CloudSaveService).
+        'cloudSaveLimit' => ['group' => 'cloud-saves', 'type' => 'int', 'default' => 2, 'label' => 'CLOUD SAVES PER ACCOUNT', 'help' => 'Clubs one account can keep in the cloud at once. Accounts get cloud saves from the user page. A club already in the cloud can still be pushed after this is lowered. Default 2.'],
         // PA weekly memos (Courtney, 2026-12-08). The app reads both; absent = these same defaults.
         'paTacticalFitCooldownWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 52, 'label' => 'TACTICAL FIT MEMO COOLDOWN (WEEKS)', 'help' => 'Weeks before the PA\'s "Tactical Analysis: System Incompatibility" memo may repeat while the playing style and manager are unchanged. A new style or manager brings it back after 5 weeks. Minimum 5. Default 52 (one season).'],
         'paSquadReviewGraceWeeks' => ['group' => 'pa-memos', 'type' => 'int', 'default' => 16, 'label' => 'SQUAD REVIEW GRACE (WEEKS)', 'help' => 'First week of a save the PA\'s squad reviews (dressing room, staff morale, academy, system fit) may appear. Default 16.'],

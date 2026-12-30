@@ -914,6 +914,20 @@ class UserCrudController extends AbstractCrudController
             ->setFormTypeOptions(['person_type' => 'staff'])
             ->onlyOnForms();
 
+        // ── Panel: Cloud saves ───────────────────────────────────────────────
+        yield FormField::addFieldset('Cloud saves', 'fa fa-cloud')->hideOnIndex();
+        yield BooleanField::new('cloudSavesEnabled', 'Cloud saves')
+            ->renderAsSwitch(false)
+            ->hideOnIndex()
+            ->setHelp(
+                'Lets this account push its clubs to the cloud and pull them onto another phone. '
+                . 'Turning it off stops new pushes only: clubs already in the cloud can still be pulled.'
+            );
+        yield DateTimeField::new('cloudSavesUntil', 'Cloud saves until')
+            ->setRequired(false)
+            ->hideOnIndex()
+            ->setHelp('When pushing stops. Leave empty for no end date.');
+
         // ── Panel: Developer / Debug ─────────────────────────────────────────
         yield FormField::addFieldset('Developer / Debug', 'fa fa-bug')->hideOnIndex();
 

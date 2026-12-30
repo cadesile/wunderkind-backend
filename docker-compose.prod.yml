@@ -54,6 +54,14 @@ services:
       SENTRY_DSN: ${SENTRY_DSN}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT}
       SENTRY_LOG_LEVEL: ${SENTRY_LOG_LEVEL}
+      # Cloud saves. The prefix is fixed here, not a secret: it keeps dev and prod files apart in
+      # the one bucket they share.
+      CLOUD_SAVES_ENDPOINT: ${CLOUD_SAVES_ENDPOINT}
+      CLOUD_SAVES_REGION: ${CLOUD_SAVES_REGION}
+      CLOUD_SAVES_BUCKET: ${CLOUD_SAVES_BUCKET}
+      CLOUD_SAVES_KEY: ${CLOUD_SAVES_KEY}
+      CLOUD_SAVES_SECRET: ${CLOUD_SAVES_SECRET}
+      CLOUD_SAVES_PREFIX: prod
     networks:
       - web
       - default

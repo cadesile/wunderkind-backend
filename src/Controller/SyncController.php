@@ -5,6 +5,8 @@ namespace App\Controller;
 use App\Dto\SyncRequest;
 use App\Entity\User;
 use App\Repository\EmailVerificationRepository;
+use App\Service\CloudSave\CloudSaveGuard;
+use App\Service\ClubResolver;
 use App\Service\EmailVerificationService;
 use App\Service\SyncService;
 use Doctrine\ORM\EntityManagerInterface;
@@ -288,9 +290,16 @@ class SyncController extends AbstractController
     public function sync(
         #[MapRequestPayload] SyncRequest $syncRequest,
         SyncService $syncService,
+        ClubResolver $clubResolver,
+        CloudSaveGuard $cloudSaveGuard,
     ): JsonResponse {
         /** @var User $user */
         $user = $this->getUser();
+
+        $club = $clubResolver->resolve($user, $syncRequest->clubId);
+        if ($club !== null && $cloudSaveGuard->heldElsewhere($club) !== null) {
+            return $this->json(['accepted' => false, 'error' => CloudSaveGuard::REFUSAL], Response::HTTP_CONFLICT);
+        }
 
         $result = $syncService->process($user, $syncRequest);
 
