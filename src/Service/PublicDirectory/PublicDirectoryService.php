@@ -191,7 +191,7 @@ class PublicDirectoryService
             return null;
         }
 
-        return $this->cache->get('public_directory_owner_v1_' . $userId, function (ItemInterface $item) use ($userId): ?array {
+        return $this->cache->get('public_directory_owner_v2_' . $userId, function (ItemInterface $item) use ($userId): ?array {
             $item->expiresAfter(self::TTL);
 
             return $this->buildOwner($userId);
@@ -324,6 +324,9 @@ class PublicDirectoryService
 
         $id = (string) $user->getId();
 
+        // The ground on the share image: the best supported club's.
+        $mainClub = array_reduce($clubs, static fn (?Club $best, Club $c): Club => $best === null || $c->getFanCount() > $best->getFanCount() ? $c : $best);
+
         return [
             'id'          => $id,
             'name'        => self::ownerName($user->getName()),
@@ -338,6 +341,10 @@ class PublicDirectoryService
             'cupWins'     => $cups,
             'trophyCount' => array_sum(array_column($titles, 'titles')) + count($cups),
             'cardCount'   => $this->cardCount($id),
+            'stadiumConfig' => $this->facilityConfigBuilder->buildStadium(
+                $mainClub,
+                $this->matchResultRepository->findRecentByClub($mainClub, self::RECENT_RESULTS),
+            ),
         ];
     }
 

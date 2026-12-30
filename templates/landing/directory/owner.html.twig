@@ -7,6 +7,10 @@
 #}
 
 {% set og_url = owner_url(owner.id, owner.name, true) %}
+{% set og_picture = {
+    url: url('public_owner_image', {id: owner_short_id, v: image_version}),
+    alt: owner.name ~ ': avatar, clubs, ground and owner figures',
+} %}
 {% set club_names = owner.clubs|map(c => c.name)|join(', ') %}
 
 {% block title %}{{ owner.name }} — Owner — Build My Club{% endblock %}
