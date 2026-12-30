@@ -179,6 +179,7 @@ class SyncService
                     'category'    => $e->category,
                     'amount'      => $e->amount,
                     'description' => $e->description,
+                    ...($e->week !== null ? ['week' => $e->week] : []),
                 ], $request->ledger),
                 'attendance'          => $request->attendance,
                 // Archival only — no structured storage/processing yet (see SyncRequest).

@@ -61,6 +61,11 @@ POST /api/sync
 | `category` | `string` | Must be exactly `"dividend_draw"` (case-sensitive) for this to be picked up. |
 | `amount` | `int` | **Real pence — see the units note below.** `25000` = £250.00. |
 | `description` | `string` | Optional free text, shown verbatim on the admin audit trail. |
+| `week` | `int` | Optional. The game week the draw was booked in. Older apps leave it out and the server uses `weekNumber + 1`. |
+
+**Each season end pays once.** A draw whose week is not later than the newest one already paid for
+that club (`club.last_dividend_week`) is ignored: the player went back to an older save and played
+the same season end again. The first payout stands, whatever the replay's amount.
 
 The draw is attributed to whichever club the sync payload itself targets (the same
 `clubId` field / `X-Club-Id` resolution every other sync-time field already uses) — send it

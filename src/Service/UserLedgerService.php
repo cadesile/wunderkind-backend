@@ -38,7 +38,7 @@ class UserLedgerService
     ) {}
 
     /**
-     * @param  array<int, array{category?: string, amount?: int, description?: string}|object{category: string, amount: int, description: string}> $ledgerEntries
+     * @param  array<int, array{category?: string, amount?: int, description?: string, week?: int}|object{category: string, amount: int, description: string, week: ?int}> $ledgerEntries
      * @param  int|null $knownBalanceBefore Skip the DB lookup and chain from this balance instead —
      *         used by the backfill command, which keeps its own in-memory running balance per user
      *         across many SyncRecord rows processed in one pass (a fresh query per row would miss
@@ -56,6 +56,9 @@ class UserLedgerService
     ): array {
         $created = [];
         $balance = $knownBalanceBefore;
+        // Read once, so two draws booked in the same payload are both compared with what was
+        // paid BEFORE it.
+        $paidUpTo = $club->getLastDividendWeek();
 
         foreach ($ledgerEntries as $index => $entry) {
             $category    = is_array($entry) ? ($entry['category'] ?? '') : $entry->category;
@@ -71,6 +74,18 @@ class UserLedgerService
             if ($this->userLedgerRepository->existsForSource($sourceSyncRecord, $index)) {
                 continue;
             }
+
+            // One payout per season end, however many times it is played. Going back to an
+            // older save sends the same week again on a NEW sync record, which the check above
+            // cannot see. The first payout stands; a replay's amount is ignored.
+            // An entry with no week comes from an older app: the draw is booked in the week
+            // after the one being synced, so that is the week used.
+            $week = (is_array($entry) ? ($entry['week'] ?? null) : $entry->week)
+                ?? $sourceSyncRecord->getClientWeekNumber() + 1;
+            if ((int) $week <= $paidUpTo) {
+                continue;
+            }
+            $club->setLastDividendWeek((int) $week);
 
             $balance ??= $this->userLedgerRepository->getCurrentBalance($user);
 

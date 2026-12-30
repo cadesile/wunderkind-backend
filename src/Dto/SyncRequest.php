@@ -129,6 +129,7 @@ class SyncRequest
             $dto->category    = $item['category'] ?? '';
             $dto->amount      = (int) ($item['amount'] ?? 0);
             $dto->description = $item['description'] ?? '';
+            $dto->week        = isset($item['week']) && is_numeric($item['week']) ? (int) $item['week'] : null;
             return $dto;
         }, $ledger);
     }
