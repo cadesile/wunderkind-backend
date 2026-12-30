@@ -107,6 +107,16 @@ class Club
     private ?\DateTimeImmutable $lastSyncedAt = null;
 
     /**
+     * Game week of the newest dividend draw paid to the owner from this club (0 = none yet).
+     *
+     * Only ever moves forward. A player can go back to an older save (REVERT, or a cloud save)
+     * and play the same season end again, and the owner's balance lives here, not in the save,
+     * so without this the same season paid out twice. See UserLedgerService.
+     */
+    #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => 0])]
+    private int $lastDividendWeek = 0;
+
+    /**
      * How far dormancy-based reputation decay has already been applied for this club.
      *
      * Exists purely to make app:reputation:decay idempotent and catch-up-safe: the
@@ -376,6 +386,9 @@ class Club
 
     public function getLastSyncedWeek(): int { return $this->lastSyncedWeek; }
     public function setLastSyncedWeek(int $week): void { $this->lastSyncedWeek = $week; }
+
+    public function getLastDividendWeek(): int { return $this->lastDividendWeek; }
+    public function setLastDividendWeek(int $week): void { $this->lastDividendWeek = max($this->lastDividendWeek, $week); }
 
     public function getLastSyncedAt(): ?\DateTimeImmutable { return $this->lastSyncedAt; }
 

@@ -239,3 +239,9 @@ services:
     App\Service\Notification\FirebaseConnectionValidator:
         arguments:
             $serviceAccountJson: '%env(FIREBASE_SERVICE_ACCOUNT_JSON)%'
+
+when@test:
+    services:
+        App\Service\CloudSave\CloudSaveStorage:
+            class: App\Tests\Double\InMemoryCloudSaveStorage
+            public: true

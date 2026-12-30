@@ -47,6 +47,12 @@
                                         <i class="fa fa-bug me-1" aria-hidden="true"></i>Debug panel
                                     </span>
                                 {% endif %}
+                                {% if user.hasCloudSaves %}
+                                    <span class="badge bg-info-subtle text-info border border-info-subtle"
+                                          title="This account can push its clubs to the cloud">
+                                        <i class="fa fa-cloud me-1" aria-hidden="true"></i>Cloud saves{% if user.cloudSavesUntil %} until {{ user.cloudSavesUntil|date('d M Y') }}{% endif %}
+                                    </span>
+                                {% endif %}
                                 <span class="text-muted small">
                                     <i class="fa fa-calendar me-1" aria-hidden="true"></i>
                                     Joined {{ user.createdAt|date('d M Y') }}

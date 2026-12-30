@@ -107,6 +107,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'boolean', options: ['default' => false])]
     private bool $debugLoggingEnabled = false;
 
+    /**
+     * Whether this account may push its clubs to the cloud, and until when (null = no end date).
+     * Set by an admin for now; a subscription is meant to set the same two fields later.
+     * Read through hasCloudSaves().
+     */
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $cloudSavesEnabled = false;
+
+    #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
+    private ?\DateTimeImmutable $cloudSavesUntil = null;
+
     #[ORM\Column(type: 'datetimetz_immutable', nullable: true)]
     private ?\DateTimeImmutable $verifiedAt = null;
 
@@ -290,6 +301,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isDebugLoggingEnabled(): bool { return $this->debugLoggingEnabled; }
     public function setDebugLoggingEnabled(bool $debugLoggingEnabled): void { $this->debugLoggingEnabled = $debugLoggingEnabled; }
+
+    public function isCloudSavesEnabled(): bool { return $this->cloudSavesEnabled; }
+    public function setCloudSavesEnabled(bool $enabled): void { $this->cloudSavesEnabled = $enabled; }
+    public function getCloudSavesUntil(): ?\DateTimeImmutable { return $this->cloudSavesUntil; }
+    public function setCloudSavesUntil(?\DateTimeImmutable $until): void { $this->cloudSavesUntil = $until; }
+
+    public function hasCloudSaves(): bool
+    {
+        return $this->cloudSavesEnabled
+            && ($this->cloudSavesUntil === null || $this->cloudSavesUntil > new \DateTimeImmutable());
+    }
 
     public function getVerifiedAt(): ?\DateTimeImmutable { return $this->verifiedAt; }
     public function setVerifiedAt(?\DateTimeImmutable $verifiedAt): void { $this->verifiedAt = $verifiedAt; }

@@ -101,6 +101,11 @@ jobs:
             SENTRY_DSN="${{ secrets.SENTRY_DSN }}"
             SENTRY_ENVIRONMENT=production
             SENTRY_LOG_LEVEL=error
+            CLOUD_SAVES_ENDPOINT="https://${{ secrets.CLOUD_SAVES_REGION }}.your-objectstorage.com"
+            CLOUD_SAVES_REGION="${{ secrets.CLOUD_SAVES_REGION }}"
+            CLOUD_SAVES_BUCKET="${{ secrets.CLOUD_SAVES_BUCKET }}"
+            CLOUD_SAVES_KEY="${{ secrets.CLOUD_SAVES_KEY }}"
+            CLOUD_SAVES_SECRET="${{ secrets.CLOUD_SAVES_SECRET }}"
             EOF
             sed -i 's/^[[:space:]]*//' .env
 

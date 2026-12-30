@@ -152,6 +152,45 @@ class UserLedgerServiceTest extends KernelTestCase
         $this->assertCount(1, $rows);
     }
 
+    /**
+     * Going back to an older save (REVERT, or pulling a cloud save) and playing the same season
+     * end again sends the same draw on a new sync record. The owner is paid for it once.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testASeasonEndReplayedFromAnOlderSavePaysOnce(bool $appSendsWeek): void
+    {
+        [$user, $club] = $this->persistUserAndClub();
+
+        $sync = function (int $week, string $at, ?int $draw) use ($user, $club, $appSendsWeek): void {
+            $request                  = new SyncRequest();
+            $request->clubId          = (string) $club->getId();
+            $request->weekNumber      = $week;
+            $request->clientTimestamp = $at;
+            $request->setLedger($draw === null ? [] : [[
+                'category' => 'dividend_draw', 'amount' => $draw, 'description' => 'draw',
+                ...($appSendsWeek ? ['week' => $week + 1] : []),
+            ]]);
+            self::getContainer()->get(SyncService::class)->process($user, $request);
+        };
+
+        $sync(52, '2026-10-01T00:00:00+00:00', 10000);
+        $sync(40, '2026-10-02T00:00:00+00:00', null);   // back to an older save
+        $sync(52, '2026-10-03T00:00:00+00:00', 12000);  // the same season end again
+        $sync(104, '2026-10-04T00:00:00+00:00', 5000);  // the next one still pays
+
+        $this->cleanup = array_merge($this->cleanup, $this->em->getRepository(SyncRecord::class)->findBy(['club' => $club]));
+        $this->cleanupLeaderboardEntriesFor($club);
+        $rows = $this->userLedgerRepository->findByUser($user);
+        $this->cleanup = array_merge($this->cleanup, $rows);
+
+        $amounts = array_map(static fn (UserLedger $l): int => $l->getAmountPence(), $rows);
+        sort($amounts);
+        $this->assertSame([5000, 10000], $amounts);
+        $this->assertSame(15000, $this->userLedgerRepository->getCurrentBalance($user));
+        $this->assertSame(105, $club->getLastDividendWeek());
+    }
+
     private function ledgerEntry(string $category, int $amount, string $description): LedgerEntrySyncDto
     {
         $dto              = new LedgerEntrySyncDto();

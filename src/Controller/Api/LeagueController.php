@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Service\ClubResolver;
 use App\Repository\SeasonRecordRepository;
 use App\Repository\SeasonSnapshotRepository;
+use App\Service\CloudSave\CloudSaveGuard;
 use App\Service\ClubWriteLock;
 use App\Service\LeagueService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -25,6 +26,7 @@ class LeagueController extends AbstractController
         private readonly SeasonSnapshotRepository $seasonSnapshotRepository,
         private readonly SeasonRecordRepository   $seasonRecordRepository,
         private readonly ClubWriteLock            $clubWriteLock,
+        private readonly CloudSaveGuard           $cloudSaveGuard,
     ) {}
 
     #[Route('/conclude-season', name: 'api_league_conclude_season', methods: ['POST'])]
@@ -39,6 +41,9 @@ class LeagueController extends AbstractController
         $club = $this->clubResolver->resolve($user, $dto->clubId);
         if ($club === null) {
             return $this->json(['error' => 'Club not found.'], 404);
+        }
+        if ($this->cloudSaveGuard->heldElsewhere($club) !== null) {
+            return $this->json(['error' => CloudSaveGuard::REFUSAL], 409);
         }
 
         try {

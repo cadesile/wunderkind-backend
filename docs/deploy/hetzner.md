@@ -90,7 +90,13 @@ same warning applies as to `FIREBASE_SERVICE_ACCOUNT_JSON` below: **a secret on 
 `.env` is not injected into the container unless it is also listed in that service's
 `environment:` block.** See `docs/world-generation/location-enrichment.md`.
 
-Shared: `HETZNER_IP`, `HETZNER_SSH_KEY`.
+Shared: `HETZNER_IP`, `HETZNER_SSH_KEY`, and for cloud saves `CLOUD_SAVES_REGION` (the
+bucket's Hetzner location, e.g. `fsn1`), `CLOUD_SAVES_BUCKET`, `CLOUD_SAVES_KEY` and
+`CLOUD_SAVES_SECRET`.
+
+Cloud saves stay unavailable until those four are set and the environment is deployed again.
+Dev and prod use the same private bucket; `CLOUD_SAVES_PREFIX` in each compose file keeps their
+files apart, so never change it on a running environment. See `docs/api/cloud-saves.md`.
 
 Four traps:
 
