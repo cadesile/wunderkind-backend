@@ -61,6 +61,10 @@ class NotificationDebugController extends AbstractController
             'title' => '[TEST] New tournament open',
             'data'  => ['type' => 'NEW_COMPETITION_OPEN', 'competitionId' => 'debug-test'],
         ],
+        'LAST_PLACES' => [
+            'title' => '[TEST] Last place left',
+            'data'  => ['type' => 'LAST_PLACES', 'competitionId' => 'debug-test', 'placesLeft' => '1'],
+        ],
         'ROUND_RESOLVING_SOON' => [
             'title' => '[TEST] Results incoming',
             'data'  => ['type' => 'ROUND_RESOLVING_SOON', 'competitionId' => 'debug-test', 'roundId' => 'debug-test'],
@@ -152,7 +156,7 @@ class NotificationDebugController extends AbstractController
         return $this->redirect($this->generateUrl('admin', ['routeName' => 'admin_notification_debug']));
     }
 
-    #[Route('/admin/notifications/debug/trigger/{type}/{club}', name: 'admin_notification_trigger', methods: ['POST'], requirements: ['type' => 'ROUND_DRAWN|NEW_REGISTRANT|MATCH_RESULT|COMPETITION_COMPLETED|NEW_COMPETITION_OPEN|ROUND_RESOLVING_SOON|ADMIN_MESSAGE'])]
+    #[Route('/admin/notifications/debug/trigger/{type}/{club}', name: 'admin_notification_trigger', methods: ['POST'], requirements: ['type' => 'ROUND_DRAWN|NEW_REGISTRANT|MATCH_RESULT|COMPETITION_COMPLETED|NEW_COMPETITION_OPEN|LAST_PLACES|ROUND_RESOLVING_SOON|ADMIN_MESSAGE'])]
     public function trigger(Request $request, string $type, Club $club): Response
     {
         if (!$this->isCsrfTokenValid('notification_trigger', $request->request->get('_csrf_token'))) {

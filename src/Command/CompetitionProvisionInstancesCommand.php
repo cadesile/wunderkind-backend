@@ -6,6 +6,7 @@ use App\Message\ResolveNewCompetitionAudienceForPushMessage;
 use App\Entity\Competition\ActiveCompetition;
 use App\Repository\Competition\CompetitionTemplateRepository;
 use App\Repository\GameConfigRepository;
+use App\Service\Competition\LastPlacesNudgeService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -22,6 +23,8 @@ use Symfony\Component\Uid\UuidV7;
  * CompetitionRegistrationService), so this command's only job is replenishing the slot
  * that leaves behind.
  *
+ * The same tick queues the "last places" push for a cup that is nearly full (LastPlacesNudgeService).
+ *
  * Same idiom as registration's idempotency: raw INSERT ... ON CONFLICT DO NOTHING against
  * the partial unique index (uq_active_competition_one_open_per_template), not flush+catch.
  */
@@ -36,6 +39,7 @@ class CompetitionProvisionInstancesCommand extends Command
         private readonly EntityManagerInterface $em,
         private readonly MessageBusInterface $messageBus,
         private readonly GameConfigRepository $gameConfigRepository,
+        private readonly LastPlacesNudgeService $lastPlacesNudgeService,
     ) {
         parent::__construct();
     }
@@ -73,6 +77,11 @@ class CompetitionProvisionInstancesCommand extends Command
                 $io->writeln("Provisioned instance for template: {$template->getName()}");
                 $this->messageBus->dispatch(new ResolveNewCompetitionAudienceForPushMessage($id->toRfc4122()));
             }
+        }
+
+        $nudged = $this->lastPlacesNudgeService->nudgeDue(new \DateTimeImmutable());
+        if ($nudged !== null) {
+            $io->writeln("Queued the last-places push for cup {$nudged}");
         }
 
         $io->success("Provisioned {$provisioned} new instance(s).");
