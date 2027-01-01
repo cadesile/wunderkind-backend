@@ -27,7 +27,7 @@ final class Version20270101013000 extends AbstractMigration
              WHERE NOT EXISTS (SELECT 1 FROM feature_tip WHERE slug = ?)",
             [
                 'player-scout-ratings',
-                'You will find two opinions here, boss. The star rating you see on players all through the game is your manager\'s opinion. How accurate it is depends on your manager\'s ability and your scouting facilities. The rating in the Scout\'s Report is your scouting team\'s opinion, and you will only see it on this page. Do not be surprised if the two disagree.',
+                'You will find two opinions here, boss. The star rating you see on players all through the game is your manager\'s opinion. How accurate it is depends on your manager\'s ability and your scouting facilities. The rating in the Scout\'s Report is your scouting team\'s opinion, and you will only see it on this page. Do not be surprised if the two disagree. Once a player signs for you, that rating is spot on.',
                 'player-scout-ratings',
             ],
         );
