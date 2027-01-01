@@ -134,8 +134,16 @@ class LastPlacesNudgeTest extends KernelTestCase
 
         $this->assertSame((string) $one->getId(), $this->service->nudgeDue($now), 'Fewest places first.');
         $this->assertNull($this->service->nudgeDue($now->modify('+10 minutes')), 'The second cup waits its turn.');
-        $this->assertSame((string) $two->getId(), $this->service->nudgeDue($now->modify('+21 hours')));
+        $this->assertSame((string) $two->getId(), $this->service->nudgeDue($now->modify('+22 hours')));
         $this->assertNull($this->service->nudgeDue($now->modify('+3 days')), 'Neither is sent twice.');
+    }
+
+    public function testNothingIsSentAtNight(): void
+    {
+        $cup = $this->cup(4, 3);
+        $this->assertNull($this->service->nudgeDue(new \DateTimeImmutable('2027-01-01 01:00:00')));
+        $this->assertNull($this->service->nudgeDue(new \DateTimeImmutable('2027-01-01 20:00:00')));
+        $this->assertSame((string) $cup->getId(), $this->service->nudgeDue(new \DateTimeImmutable('2027-01-02 10:00:00')));
     }
 
     public function testOnlyOwnersWhoCouldStillEnterAreTold(): void
