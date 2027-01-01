@@ -83,6 +83,10 @@ class ActiveCompetition
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $cancellationReason = null;
 
+    /** When this cup's one "last places" push went out (LastPlacesNudgeService); null = not sent. */
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $lastPlacesPushAt = null;
+
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $createdAt;
 
@@ -139,6 +143,8 @@ class ActiveCompetition
 
     public function getCancellationReason(): ?string { return $this->cancellationReason; }
     public function setCancellationReason(?string $cancellationReason): static { $this->cancellationReason = $cancellationReason; return $this; }
+
+    public function getLastPlacesPushAt(): ?\DateTimeImmutable { return $this->lastPlacesPushAt; }
 
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 
