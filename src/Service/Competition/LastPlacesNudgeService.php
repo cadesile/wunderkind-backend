@@ -25,6 +25,10 @@ class LastPlacesNudgeService
     /** At most one of these pushes in this time, across all cups, so nobody gets several in a day. */
     public const HOURS_BETWEEN_PUSHES = 20;
 
+    /** Sent only in the daytime, London time: from this hour, and before the second. */
+    private const SEND_FROM_HOUR = 10;
+    private const SEND_UNTIL_HOUR = 20;
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly MessageBusInterface $messageBus,
@@ -33,6 +37,11 @@ class LastPlacesNudgeService
     /** @return string|null Id of the cup a push was queued for, if any. */
     public function nudgeDue(\DateTimeImmutable $now): ?string
     {
+        $hour = (int) $now->setTimezone(new \DateTimeZone('Europe/London'))->format('G');
+        if ($hour < self::SEND_FROM_HOUR || $hour >= self::SEND_UNTIL_HOUR) {
+            return null; // Nothing is claimed, so the cup is picked up in the morning.
+        }
+
         $connection = $this->em->getConnection();
 
         // Fewest places left first, then the cup that has waited longest.
