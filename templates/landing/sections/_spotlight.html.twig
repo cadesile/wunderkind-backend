@@ -36,6 +36,12 @@
    be a different fact.
 #}
 {% if spotlight.isLive %}
+{% import 'landing/_links.html.twig' as links %}
+
+{# Null when the featured club has no page any more (deleted or sold mid-cycle): no links then. #}
+{% set page = clubLinks[spotlight.clubId ?? '']|default(null) %}
+{% set club_page = page ? club_url(page.id, page.name) : null %}
+{% set owner_page = page ? owner_url(page.ownerId, page.ownerName) : null %}
 
 {#
    "N of 23 built", server-rendered so the count is text rather than something
@@ -78,16 +84,16 @@
 
             <div class="spotlight-header">
                 <h2 class="pixel spotlight-eyebrow" id="spotlight-title">FEATURED THIS CYCLE</h2>
-                <div class="spotlight-badge-kit">
+                {% if club_page %}<a class="spotlight-badge-kit" href="{{ club_page }}">{% else %}<div class="spotlight-badge-kit">{% endif %}
                     <span class="spotlight-badge-slot" aria-hidden="true"></span>
                     <span class="spotlight-club-name vt">{{ spotlight.clubName }}</span>
-                </div>
+                {% if club_page %}</a>{% else %}</div>{% endif %}
             </div>
 
             <div class="spotlight-pitch">
                 <figure class="spotlight-figure">
-                    <span class="spotlight-owner-slot" aria-hidden="true"></span>
-                    <figcaption class="spotlight-pitch-label vt">Owner</figcaption>
+                    {{ links.sprite(owner_page, '<span class="spotlight-owner-slot" aria-hidden="true"></span>') }}
+                    <figcaption class="spotlight-pitch-label vt">{% if owner_page %}<a class="name-link" href="{{ owner_page }}">Owner</a>{% else %}Owner{% endif %}</figcaption>
                 </figure>
                 <figure class="spotlight-figure spotlight-figure--stadium">
                     <span class="spotlight-stadium-slot" aria-hidden="true"></span>
@@ -103,7 +109,7 @@
             <dl class="spotlight-facts">
                 <div class="spotlight-fact">
                     <dt class="vt">Owner</dt>
-                    <dd class="pixel">{{ spotlight.ownerName ?? 'Anonymous' }}</dd>
+                    <dd class="pixel">{% if owner_page %}<a class="name-link" href="{{ owner_page }}">{{ spotlight.ownerName ?? 'Anonymous' }}</a>{% else %}{{ spotlight.ownerName ?? 'Anonymous' }}{% endif %}</dd>
                 </div>
                 {% if spotlight.establishedAt %}
                     <div class="spotlight-fact">

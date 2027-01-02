@@ -45,6 +45,7 @@
 {%- endmacro %}
 {% macro money(pence) -%}£{{ (pence / 100)|round(0, 'floor')|number_format }}{%- endmacro %}
 {% import _self as c %}
+{% import 'landing/_links.html.twig' as links %}
 {% if cupResults is not null %}
 {% set latest = cupResults.latest %}
 <section class="cupr-section" id="cup-results" aria-labelledby="cupr-title">
@@ -71,9 +72,9 @@
             <div class="cupr-score">
                 {% for side in [latest.winner, latest.runnerUp] %}
                     <div class="cupr-side{{ loop.first ? ' cupr-side--won' : ' cupr-side--lost' }}" {{ c.badge(side) }}>
-                        <span class="cupr-badge" aria-hidden="true"></span>
+                        {{ links.badge(clubLinks, side.clubId, '<span class="cupr-badge" aria-hidden="true"></span>') }}
                         <div class="cupr-side-text">
-                            <div class="cupr-club pixel">{{ side.name|upper }}</div>
+                            <div class="cupr-club pixel">{{ links.club(clubLinks, side.clubId, side.name|upper) }}</div>
                             <div class="cupr-side-sub vt">
                                 {{ c.flag(side.countryCode, landing_v) }}
                                 {% if loop.first %}<span class="cupr-chip pixel">CHAMPIONS</span>{% else %}<span>RUNNERS-UP</span>{% endif %}
@@ -132,19 +133,19 @@
                 <ol class="cupr-steps">
                     {% for leg in latest.road %}
                         <li {{ c.badge(leg.opponent) }}>
-                            <span class="cupr-badge" aria-hidden="true"></span>
+                            {{ links.badge(clubLinks, leg.opponent.clubId, '<span class="cupr-badge" aria-hidden="true"></span>') }}
                             <div>
                                 <div class="cupr-round pixel">{{ round_names[leg.round]|default(leg.round) }}</div>
-                                <div class="cupr-opponent">{{ leg.opponent.name }}</div>
+                                <div class="cupr-opponent">{{ links.club(clubLinks, leg.opponent.clubId, leg.opponent.name) }}</div>
                             </div>
                             <span class="cupr-leg-score vt">{{ leg.for }}–{{ leg.against }}{% if leg.pens %} <abbr title="Won on penalties">P</abbr>{% endif %}</span>
                         </li>
                     {% endfor %}
                     <li {{ c.badge(latest.runnerUp) }}>
-                        <span class="cupr-badge" aria-hidden="true"></span>
+                        {{ links.badge(clubLinks, latest.runnerUp.clubId, '<span class="cupr-badge" aria-hidden="true"></span>') }}
                         <div>
                             <div class="cupr-round pixel">FINAL</div>
-                            <div class="cupr-opponent">{{ latest.runnerUp.name }}</div>
+                            <div class="cupr-opponent">{{ links.club(clubLinks, latest.runnerUp.clubId, latest.runnerUp.name) }}</div>
                         </div>
                         <span class="cupr-leg-score vt">{{ latest.winner.score }}–{{ latest.runnerUp.score }}{% if latest.wentToPenalties %} <abbr title="Won on penalties">P</abbr>{% endif %}</span>
                     </li>
@@ -176,8 +177,8 @@
                         <div class="cupr-card-rows">
                             {% for side in [cup.winner, cup.runnerUp] %}
                                 <div class="cupr-card-row{{ loop.first ? ' cupr-card-row--won' : '' }}" {{ c.badge(side) }}>
-                                    <span class="cupr-badge" aria-hidden="true"></span>
-                                    <span class="cupr-card-club"><span class="visually-hidden">{{ loop.first ? 'Winner:' : 'Runner-up:' }}</span> {{ side.name }} {{ c.flag(side.countryCode, landing_v) }}</span>
+                                    {{ links.badge(clubLinks, side.clubId, '<span class="cupr-badge" aria-hidden="true"></span>') }}
+                                    <span class="cupr-card-club"><span class="visually-hidden">{{ loop.first ? 'Winner:' : 'Runner-up:' }}</span> {{ links.club(clubLinks, side.clubId, side.name) }} {{ c.flag(side.countryCode, landing_v) }}</span>
                                     <span class="cupr-card-score pixel">{{ side.score }}</span>
                                 </div>
                             {% endfor %}

@@ -239,6 +239,8 @@ final class CupResultsBoardService
     private function clubView(array $club, int $score): array
     {
         return [
+            // For the link to the club's public page; the club may be gone, see clubLinks().
+            'clubId'      => $club['clubId'] ?? $club['id'] ?? null,
             'name'        => (string) ($club['name'] ?? $club['clubName'] ?? 'Unknown FC'),
             'countryCode' => is_string($club['country'] ?? null) ? $club['country'] : null,
             'score'       => $score,
