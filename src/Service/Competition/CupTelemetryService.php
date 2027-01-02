@@ -161,6 +161,7 @@ final class CupTelemetryService
         }
 
         return [
+            'clubId'   => $settled['clubId'],
             'clubName' => $settled['clubName'],
             'badge'    => $settled['clubBadge'],
             'trophy'   => $c->getTemplate()->getTrophy(),
@@ -310,6 +311,7 @@ final class CupTelemetryService
     private function side(array $club): array
     {
         return [
+            'clubId' => $club['clubId'] ?? $club['id'] ?? null,
             'name'  => (string) ($club['name'] ?? $club['clubName'] ?? 'Unknown FC'),
             'abbr'  => (string) ($club['abbreviation'] ?? ''),
             'badge' => $this->badge($club),

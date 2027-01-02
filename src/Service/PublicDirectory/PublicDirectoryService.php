@@ -18,6 +18,7 @@ use App\Repository\Location\PlotClaimRepository;
 use App\Repository\MatchResultRepository;
 use App\Repository\SeasonRecordRepository;
 use App\Service\Facility\FacilityConfigBuilder;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -215,6 +216,50 @@ class PublicDirectoryService
 
             return $this->buildClub($clubId);
         });
+    }
+
+    /**
+     * The clubs among $clubIds that have a public page (same rule as getClub()), for linking
+     * the homepage's boards. Those draw frozen copies, so an id may belong to a club that is
+     * gone, or not be a uuid at all; such ids are left out. One query, uncached.
+     *
+     * @param list<mixed> $clubIds
+     *
+     * @return array<string, array{id: string, name: string, ownerId: string, ownerName: string}> keyed by club id
+     */
+    public function clubLinks(array $clubIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            $clubIds,
+            static fn (mixed $id): bool => is_string($id) && Uuid::isValid($id, Uuid::FORMAT_RFC_4122),
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT c.id, c.name, u.id AS owner_id, u.name AS owner_name
+               FROM club c
+               JOIN "user" u ON u.id = c.user_id
+              WHERE c.id IN (:ids)
+                AND c.is_spoof = false
+                AND c.liquidated_at IS NULL
+                AND u.email NOT LIKE :spoof',
+            ['ids' => $ids, 'spoof' => '%' . User::SPOOF_EMAIL_DOMAIN],
+            ['ids' => ArrayParameterType::STRING],
+        );
+
+        $links = [];
+        foreach ($rows as $row) {
+            $links[(string) $row['id']] = [
+                'id'        => (string) $row['id'],
+                'name'      => (string) $row['name'],
+                'ownerId'   => (string) $row['owner_id'],
+                'ownerName' => self::ownerName($row['owner_name']),
+            ];
+        }
+
+        return $links;
     }
 
     // ── Builders ────────────────────────────────────────────────────────────────

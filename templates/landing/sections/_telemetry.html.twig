@@ -64,6 +64,7 @@
    the entity carries no staleness accessor. Keep the two numbers in step, or
    the page and the endpoint will disagree about the same snapshot.
 #}
+{% import 'landing/_links.html.twig' as links %}
 {% set telemetry_generated = telemetry.id is not null %}
 {% set telemetry_age = 'now'|date('U') - telemetry.generatedAt|date('U') %}
 {% set telemetry_stale = telemetry_generated and telemetry_age > 1800 %}
@@ -171,8 +172,8 @@
                                     {% set fx = cup.fixtures|first %}
                                     <div class="tcup-final-match">
                                         <div class="tcup-final-side" data-club-badge="{{ fx.home.badge|json_encode|e('html_attr') }}">
-                                            <span class="tcup-badge" aria-hidden="true"></span>
-                                            <span class="tcup-final-club">{{ fx.home.name }}</span>
+                                            {{ links.badge(clubLinks, fx.home.clubId, '<span class="tcup-badge" aria-hidden="true"></span>') }}
+                                            <span class="tcup-final-club">{{ links.club(clubLinks, fx.home.clubId, fx.home.name) }}</span>
                                         </div>
                                         <div class="tcup-final-centre">
                                             <span class="cup-pair"><span class="tcup-logo" data-tournament-logo="{{ {logo: cup.branding.logo|default(null), name: cup.name}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy" data-trophy="{{ cup.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
@@ -182,8 +183,8 @@
                                             {% endif %}
                                         </div>
                                         <div class="tcup-final-side" data-club-badge="{{ fx.away.badge|json_encode|e('html_attr') }}">
-                                            <span class="tcup-badge" aria-hidden="true"></span>
-                                            <span class="tcup-final-club">{{ fx.away.name }}</span>
+                                            {{ links.badge(clubLinks, fx.away.clubId, '<span class="tcup-badge" aria-hidden="true"></span>') }}
+                                            <span class="tcup-final-club">{{ links.club(clubLinks, fx.away.clubId, fx.away.name) }}</span>
                                         </div>
                                     </div>
                                     <div class="tcup-foot vt">
@@ -203,11 +204,11 @@
                                     </div>
                                     {% for fx in cup.fixtures %}
                                         <div class="tcup-fx">
-                                            <span class="tcup-badge tcup-badge--only" data-club-badge="{{ fx.home.badge|json_encode|e('html_attr') }}" aria-hidden="true"></span>
-                                            <span class="tcup-fx-abbr pixel" title="{{ fx.home.name }}">{{ fx.home.abbr }}</span>
+                                            {% set slot %}<span class="tcup-badge tcup-badge--only" data-club-badge="{{ fx.home.badge|json_encode|e('html_attr') }}" aria-hidden="true"></span>{% endset %}{{ links.badge(clubLinks, fx.home.clubId, slot) }}
+                                            <span class="tcup-fx-abbr pixel" title="{{ fx.home.name }}">{{ links.club(clubLinks, fx.home.clubId, fx.home.abbr) }}</span>
                                             <span class="tcup-fx-v vt">v</span>
-                                            <span class="tcup-fx-abbr tcup-fx-abbr--away pixel" title="{{ fx.away.name }}">{{ fx.away.abbr }}</span>
-                                            <span class="tcup-badge tcup-badge--only" data-club-badge="{{ fx.away.badge|json_encode|e('html_attr') }}" aria-hidden="true"></span>
+                                            <span class="tcup-fx-abbr tcup-fx-abbr--away pixel" title="{{ fx.away.name }}">{{ links.club(clubLinks, fx.away.clubId, fx.away.abbr) }}</span>
+                                            {% set slot %}<span class="tcup-badge tcup-badge--only" data-club-badge="{{ fx.away.badge|json_encode|e('html_attr') }}" aria-hidden="true"></span>{% endset %}{{ links.badge(clubLinks, fx.away.clubId, slot) }}
                                         </div>
                                     {% endfor %}
                                     {% if cup.timerAt %}
@@ -254,9 +255,9 @@
                                 {% for w in cups.winners %}
                                     <li class="tcup-winner" data-club-badge="{{ w.badge|json_encode|e('html_attr') }}">
                                         <span class="cup-pair cup-pair--sm"><span class="tcup-logo tcup-logo--sm" data-tournament-logo="{{ {logo: w.branding.logo|default(null), name: w.cupName}|json_encode|e('html_attr') }}" aria-hidden="true"></span><span class="tcup-trophy tcup-trophy--sm" data-trophy="{{ w.trophy|json_encode|e('html_attr') }}" aria-hidden="true"></span></span>
-                                        <span class="tcup-badge tcup-badge--only" aria-hidden="true"></span>
+                                        {{ links.badge(clubLinks, w.clubId, '<span class="tcup-badge tcup-badge--only" aria-hidden="true"></span>') }}
                                         <span class="tcup-winner-text">
-                                            <span class="tcup-winner-club">{{ w.clubName }}</span>
+                                            <span class="tcup-winner-club">{{ links.club(clubLinks, w.clubId, w.clubName) }}</span>
                                             <span class="tcup-winner-line vt">{{ w.cupName|upper }} · {{ w.ago }}</span>
                                         </span>
                                     </li>
@@ -276,6 +277,7 @@
                                     class="terminal-feed-item{{ loop.first ? ' active' }} vt cat-{{ event.category|lower }}"
                                     data-category-label="{{ event.categoryLabel }}"
                                     data-club="{{ event.club }}"
+                                    {% set page = clubLinks[event.clubId|default('')]|default(null) %}{% if page %}data-club-url="{{ club_url(page.id, page.name) }}"{% endif %}
                                     data-detail="{{ event.detail }}"
                                     data-amount="{{ event.amountExact }}"
                                     data-timestamp="{{ event.timestampIso }}"

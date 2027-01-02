@@ -36,6 +36,7 @@
    jump link on the same emptiness check, exactly as .nav-spotlight-cta is gated
    on spotlight.isLive.
 #}
+{% import 'landing/_links.html.twig' as links %}
 {% if periodAwards is not empty %}
 <section class="lbaw-section" id="period-awards" aria-labelledby="lbaw-title">
     <div class="wrap">
@@ -67,10 +68,10 @@
                                     <span class="visually-hidden">Rank </span>{{ '%02d'|format(entry.rank) }}
                                 </span>
 
-                                <span class="lbaw-club-badge" aria-hidden="true"></span>
+                                {{ links.badge(clubLinks, entry.clubId, '<span class="lbaw-club-badge" aria-hidden="true"></span>') }}
 
                                 <span class="lbaw-club">
-                                    <span class="lbaw-club-name">{{ entry.clubName }}</span>
+                                    <span class="lbaw-club-name">{{ links.club(clubLinks, entry.clubId, entry.clubName) }}</span>
                                     {% if entry.displayLabel %}
                                         {# The performer who scored IN THAT PERIOD, frozen —
                                            the live row overwrites it next week, which is the

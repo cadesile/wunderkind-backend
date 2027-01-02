@@ -111,6 +111,8 @@ class PeriodAwardsBoardService
     {
         return [
             'rank'          => $entry->getRank(),
+            // For the link to the club's public page; the club may be gone, see clubLinks().
+            'clubId'        => $entry->getClubId(),
             'clubName'      => $entry->getClubName(),
             'score'         => $entry->getScore(),
             'displayLabel'  => $entry->getDisplayLabel(),
