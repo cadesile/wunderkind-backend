@@ -591,6 +591,56 @@ final class PersonalAssistantControllerTest extends WebTestCase
         self::assertSame(1, (int) $conn->fetchOne('SELECT requests FROM pa_advice_usage WHERE user_id = ?', [$this->userId]));
     }
 
+    public function testAFailedCallGivesTheRequestBack(): void
+    {
+        $this->setLimit(2);
+        $this->advise(self::runway(1));
+        self::assertSame(1, $this->json()['remaining'] ?? null);
+
+        // More failures than the allowance holds, one of each kind.
+        foreach ([PaAdviceUnavailableException::PROVIDER_ERROR, PaAdviceUnavailableException::TIMEOUT] as $reason) {
+            $this->generator->failWith = $reason;
+            $this->advise(self::runway(2));
+            self::assertSame($reason, $this->json()['reason'] ?? null);
+        }
+        $this->generator->failWith = null;
+        $this->generator->reply    = '   ';
+        $this->advise(self::runway(2));
+        self::assertSame('provider_error', $this->json()['reason'] ?? null);
+
+        // Only the answered request was charged, so the second is still there, and is the last.
+        $this->generator->reply = 'Boss, two weeks of runway.';
+        $this->advise(self::runway(2));
+        $body = $this->json();
+        self::assertSame('ok', $body['status'] ?? null);
+        self::assertSame(0, $body['remaining'] ?? null);
+        $this->advise(self::runway(3));
+        self::assertSame('rate_limited', $this->json()['reason'] ?? null);
+    }
+
+    public function testAFailedFreeGreetingGivesNothingBack(): void
+    {
+        $this->setLimit(2);
+        $this->advise(self::runway(1));
+
+        // The greeting was never charged, so its failure must not hand back the paid request.
+        $this->generator->failWith = PaAdviceUnavailableException::PROVIDER_ERROR;
+        $this->advise(self::welcome());
+        self::assertSame('provider_error', $this->json()['reason'] ?? null);
+
+        self::assertSame(1, $this->requestsUsed());
+    }
+
+    public function testARequestStoppedByTheGlobalCapIsGivenBack(): void
+    {
+        $this->setColumn('pa_advice_global_daily_call_limit', 1);
+        $this->advise(self::runway(1));
+        $this->advise(self::runway(2));
+        self::assertSame('rate_limited', $this->json()['reason'] ?? null);
+
+        self::assertSame(1, $this->requestsUsed());
+    }
+
     public function testTheRequestCapCountsCachedRepliesToo(): void
     {
         $this->setColumn('pa_advice_daily_request_limit', 3);
@@ -867,6 +917,13 @@ final class PersonalAssistantControllerTest extends WebTestCase
         $em->flush();
 
         return (string) $user->getId();
+    }
+
+    /** What today's row in pa_advice_usage says setUp()'s owner has spent. */
+    private function requestsUsed(): int
+    {
+        return (int) self::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT requests FROM pa_advice_usage WHERE user_id = ? AND usage_date = ?', [$this->userId, gmdate('Y-m-d')]);
     }
 
     /** @return array<string, mixed> */

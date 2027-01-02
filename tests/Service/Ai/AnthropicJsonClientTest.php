@@ -7,6 +7,7 @@ namespace App\Tests\Service\Ai;
 use App\Service\Ai\AiUnavailableException;
 use App\Service\Ai\AnthropicJsonClient;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -155,6 +156,31 @@ class AnthropicJsonClientTest extends TestCase
         $this->expectExceptionMessageMatches('/HTTP 529/');
 
         $client->sendJson('hello', self::SCHEMA, 100, 'a test');
+    }
+
+    public function testARefusedKeyRaisesItsOwnCriticalAlert(): void
+    {
+        // Sentry groups log events by message, so the 401 needs one of its own to raise a new alert.
+        foreach ([401 => ['critical', AnthropicJsonClient::KEY_REFUSED_MESSAGE], 529 => ['error', 'Claude API call failed']] as $status => $expected) {
+            $logger = new class extends AbstractLogger {
+                /** @var list<array{mixed, string}> */
+                public array $lines = [];
+
+                public function log($level, string|\Stringable $message, array $context = []): void
+                {
+                    $this->lines[] = [$level, (string) $message];
+                }
+            };
+            $http   = new MockHttpClient(new MockResponse('{"type":"error"}', ['http_code' => $status]));
+            $client = new AnthropicJsonClient($http, $logger, 'sk-ant-test', 'claude-test');
+
+            try {
+                $client->sendJson('hello', self::SCHEMA, 100, 'a test');
+                $this->fail('Expected AiUnavailableException.');
+            } catch (AiUnavailableException) {
+                $this->assertSame([$expected], $logger->lines);
+            }
+        }
     }
 
     public function testAHugeErrorBodyIsTruncated(): void

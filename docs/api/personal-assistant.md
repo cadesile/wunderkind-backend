@@ -144,8 +144,8 @@ kept 30 days). An identical request from **any** owner gets the stored reply wit
   one row per account per day), so a deploy, a cache clear or an app restart never hands it back. There is no reset
   job: a new UTC day has no row, so the count starts from zero at 00:00 UTC. The value is read on every request, so
   an admin change applies at once. `0` turns AI wording off. A 4xx, an unknown PA, an unsupported locale,
-  `not_configured` and a request refused for being over the allowance cost nothing; a request that reaches the
-  provider and fails is still counted. The app never receives the limit, only `remaining` and `resetsAt`.
+  `not_configured` and a request refused for being over the allowance cost nothing; a request that gets no
+  AI answer (provider error, timeout, unusable reply, or the global cap) is given back (2027-01-02). The app never receives the limit, only `remaining` and `resetsAt`.
 - **`paAdviceGlobalDailyCallLimit`** (default 500): paid AI calls across every account per day, the spend ceiling.
   Still a rolling one-day window held in the app cache. `0` turns AI wording off.
 - **`paAdviceDailyCallLimit`**: retired 2026-12-01 and no longer read. A paid call is always a request, so the
