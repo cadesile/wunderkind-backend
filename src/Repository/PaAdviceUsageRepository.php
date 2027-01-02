@@ -53,6 +53,20 @@ class PaAdviceUsageRepository extends ServiceEntityRepository
         return $count === false ? null : (int) $count;
     }
 
+    /**
+     * Give back one request spent by consume() for `$day`, because the owner got no answer for it.
+     *
+     * Pass the same `$day` that was spent, so a call that fails just after midnight is returned
+     * to the day it came from. Never goes below zero.
+     */
+    public function refund(User $user, \DateTimeImmutable $day): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE pa_advice_usage SET requests = requests - 1 WHERE user_id = :user AND usage_date = :day AND requests > 0',
+            ['user' => $user->getId()->toRfc4122(), 'day' => $day->format('Y-m-d')],
+        );
+    }
+
     /** How many requests the account has made on `$day`. */
     public function used(User $user, \DateTimeImmutable $day): int
     {

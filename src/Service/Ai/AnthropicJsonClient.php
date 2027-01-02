@@ -38,6 +38,9 @@ final class AnthropicJsonClient
 
     private const DEFAULT_TIMEOUT_SECONDS = 45;
 
+    /** Logged at CRITICAL on a 401. Sentry groups by this text, so changing it starts a new issue. */
+    public const KEY_REFUSED_MESSAGE = 'Claude API key refused (401): all AI features are down until LOCATION_ENRICHER_API_KEY is replaced';
+
     /**
      * Sent as the system prompt on EVERY content call (Courtney, 2026-12-02).
      *
@@ -240,12 +243,21 @@ final class AnthropicJsonClient
         }
 
         if ($status !== 200) {
-            $this->logger->error('Claude API call failed', [
+            $context = [
                 'status' => $status,
                 // Truncated: an error body can be large and this lands in a varchar(255) column
                 // downstream. The status code is the part that identifies the problem.
                 'body'   => substr($raw, 0, 500),
-            ]);
+            ];
+
+            // A refused key is an outage, not a blip: every AI feature stays down until someone
+            // replaces it. Its own message makes it its own Sentry issue, so it raises a new alert
+            // instead of adding to the long-running "call failed" one, as it did on 2027-01-02.
+            if ($status === 401) {
+                $this->logger->critical(self::KEY_REFUSED_MESSAGE, $context);
+            } else {
+                $this->logger->error('Claude API call failed', $context);
+            }
 
             throw new AiUnavailableException(
                 \sprintf('Claude API returned HTTP %d: %s', $status, substr($raw, 0, 200)),
