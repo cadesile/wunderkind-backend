@@ -1,0 +1,24 @@
+{#
+   Homepage links into the owners directory (Courtney, 2027-01-02): a club's name and badge
+   open its page, an owner's name and avatar open theirs.
+
+   `content` and `slot` are markup written in the templates, never user text, hence the raw.
+
+   `links` is clubLinks from LandingController (PublicDirectoryService::clubLinks()): only
+   clubs that have a page today. Most boards draw FROZEN club copies, so a club that has since
+   been deleted or sold is simply not in the map and its name stays plain text.
+
+   The badge link repeats the name link beside it, so it is hidden from assistive tech and the
+   tab order. `.sprite-link` is display:contents: it adds no box, so the layouts are untouched.
+#}
+{% macro club(links, id, text) -%}
+    {% set club = links[id ?? '']|default(null) %}{% if club %}<a class="name-link" href="{{ club_url(club.id, club.name) }}">{{ text }}</a>{% else %}{{ text }}{% endif %}
+{%- endmacro %}
+
+{% macro sprite(url, content) -%}
+    {% if url %}<a class="sprite-link" href="{{ url }}" tabindex="-1" aria-hidden="true">{{ content|raw }}</a>{% else %}{{ content|raw }}{% endif %}
+{%- endmacro %}
+
+{% macro badge(links, id, slot) -%}
+    {% set club = links[id ?? '']|default(null) %}{{ _self.sprite(club ? club_url(club.id, club.name) : null, slot) }}
+{%- endmacro %}

@@ -16,6 +16,7 @@ use App\Service\Location\CountryClubShowcaseService;
 use App\Service\Location\LiveCountriesMapService;
 use App\Service\Location\OwnedPlotsMapService;
 use App\Service\OwnerSpotlightService;
+use App\Service\PublicDirectory\PublicDirectoryService;
 use App\Service\WorldOverviewService;
 use App\Service\Location\PlotMarketService;
 use App\Service\Location\RandomPlotMapService;
@@ -58,6 +59,7 @@ class LandingController extends AbstractController
         private readonly CardShowcaseService $cardShowcaseService,
         private readonly PlotMarketService $plotMarketService,
         private readonly RandomPlotMapService $randomPlotMapService,
+        private readonly PublicDirectoryService $publicDirectory,
     ) {}
 
     #[Route('/', name: 'landing_home', methods: ['GET'])]
@@ -73,6 +75,19 @@ class LandingController extends AbstractController
         $plotMap = $this->ownedPlotsMapService->getMap();
         $liveCountries = $this->liveCountriesMapService->getMap();
         $cups = $this->cupTelemetryService->getBand();
+        $telemetry = $this->liveTelemetryService->getSnapshot();
+        $spotlight = $this->clubSpotlightService->getCurrent();
+        $periodAwards = $this->periodAwardsBoardService->getBoards();
+        $cupResults = $this->cupResultsBoardService->getBoard();
+
+        // Every club id those boards carry, wherever it sits in the payload.
+        $clubIds = [$spotlight->getClubId()];
+        $boards = [$cups, $periodAwards, $cupResults, $telemetry->getRecentEvents()];
+        array_walk_recursive($boards, static function (mixed $value, int|string $key) use (&$clubIds): void {
+            if ($key === 'clubId') {
+                $clubIds[] = $value;
+            }
+        });
 
         return $this->render('landing/index.html.twig', [
             'world'      => $this->worldOverviewService->getOverview(),
@@ -81,9 +96,9 @@ class LandingController extends AbstractController
             // Re-sampled every request, so the shop window rotates between visits.
             'archetypes' => $this->archetypeShowcase->sample(),
             // Cached aggregate, refreshed by app:telemetry:generate — never computed live here.
-            'telemetry'  => $this->liveTelemetryService->getSnapshot(),
+            'telemetry'  => $telemetry,
             // Cached aggregate, refreshed by app:spotlight:generate — never computed live here.
-            'spotlight'  => $this->clubSpotlightService->getCurrent(),
+            'spotlight'  => $spotlight,
             // Live query behind a short cache, unlike the two cron-fed aggregates
             // above — see OwnerSpotlightService for why it isn't a snapshot row.
             'ownerSpotlight' => $this->ownerSpotlightService->getTopOwners(),
@@ -92,17 +107,19 @@ class LandingController extends AbstractController
             // country. See PeriodAwardsBoardService for why that beats both of the patterns
             // above rather than copying either. Empty until a definition is enabled and a
             // period ends, which hides both the section and its nav link.
-            'periodAwards' => $this->periodAwardsBoardService->getBoards(),
+            'periodAwards' => $periodAwards,
             // Frozen club copies off competition_result, like periodAwards above — and like
             // it, uncached: the reads are indexed and bounded by EARLIER_LIMIT. Null until a
             // cup's final has been played, which hides both the section and its nav link.
-            'cupResults' => $this->cupResultsBoardService->getBoard(),
+            'cupResults' => $cupResults,
             // Read LIVE, unlike `telemetry` right above it, which is a cron-written
             // snapshot: the band's countdowns are only honest if the round times are
             // current, and a 15-minute-old "RESULTS IN" is 15 minutes wrong. Bounded
             // reads — see CupTelemetryService for the limits and for why a short cache
             // would still be safe if traffic ever warrants one.
             'cups' => $cups,
+            // Which of the clubs on those boards have a public page, for the name/badge links.
+            'clubLinks' => $this->publicDirectory->clubLinks($clubIds),
             // #cups: the prize ladder for a real cup (the first open one, else the first live
             // one, else an 8-club £2m example) and the prize money ties awarded this week.
             'cupShowcase' => $this->cupShowcase($cups),

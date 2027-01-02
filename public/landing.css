@@ -4999,3 +4999,15 @@ a.pmap-owner-name:hover, .pmap-club a:hover { color: var(--gold); text-decoratio
 .ospot-owner-name a, .ospot-club-name a { color: inherit; }
 .ospot-owner-name a:hover, .ospot-club-name a:hover { color: var(--gold); text-decoration: underline; }
 .ospot-all { margin: 24px 0 0; text-align: center; }
+
+/* Homepage boards → club and owner pages (2027-01-02), see landing/_links.html.twig.
+   .sprite-link wraps a badge or avatar slot without adding a box of its own. */
+.sprite-link { display: contents; }
+.sprite-link svg { cursor: pointer; }
+.name-link { color: inherit; text-decoration: none; }
+.name-link:hover,
+.sprite-link:hover + * .name-link,
+a.spotlight-badge-kit:hover .spotlight-club-name { color: var(--gold); text-decoration: underline; }
+.spotlight-pitch-label .name-link:hover,
+.spotlight-figure .sprite-link:hover + .spotlight-pitch-label .name-link { color: var(--border); }
+a.spotlight-badge-kit { text-decoration: none; }
