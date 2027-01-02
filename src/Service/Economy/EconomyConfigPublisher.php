@@ -316,6 +316,12 @@ final class EconomyConfigPublisher
             'sponsorBandsPence'   => $this->sponsorBands->bandsFor((string) $code, $config),
             'wageModel'           => $config->getEconomyWageModel()->value,
             'weeksPerSeason'      => $config->getEconomyWeeksPerSeason(),
+            // THE TWO SHARES THE WAGE SCALE WAS SOLVED FROM (2027-01-02). The app shows the
+            // player the ideal wage bill for their division (turnover x ratio, then the staff
+            // share), so it must read the operator's figures rather than a copy of them.
+            // Display only: every `wageScaleMicroPence` above already carries both.
+            'wageToTurnoverRatioBp' => $config->getEconomyWageToTurnoverRatioBp(),
+            'staffWageShareBp'    => $config->getEconomyStaffWageShareBp(),
             'wageCurveExponentBp' => $config->getEconomyWageCurveExponentBp(),
             'reputationSpreadBp'  => $config->getEconomyReputationSpreadBp(),
             'wageScaleUnit'       => EconomyScaleResolver::WAGE_SCALE_UNIT,

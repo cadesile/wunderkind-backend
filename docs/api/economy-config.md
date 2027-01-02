@@ -36,6 +36,8 @@ actually worth).
   "tierCount": 8,
   "wageModel": "legacy",
   "weeksPerSeason": 46,
+  "wageToTurnoverRatioBp": 6000,
+  "staffWageShareBp": 2500,
   "wageCurveExponentBp": 25000,
   "reputationSpreadBp": 0,
   "wageScaleUnit": 1000000,
