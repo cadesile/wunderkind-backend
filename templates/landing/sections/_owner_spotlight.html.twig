@@ -62,6 +62,7 @@
    layouts — keep the class on whatever element wraps a single owner.
 #}
 {% import _self as ui %}
+{% import 'landing/_links.html.twig' as links %}
 
 {% if ownerSpotlight is not empty %}
 {% set leader = ownerSpotlight|first %}
@@ -106,13 +107,13 @@
                                 <span class="ospot-stadium-slot" aria-hidden="true"></span>
                                 <div class="ospot-plate">
                                     <span class="ospot-plate-role vt">HOME GROUND</span>
-                                    <span class="ospot-plate-name pixel">{{ top.name|upper }}</span>
+                                    <span class="ospot-plate-name pixel">{% if top.id|default(null) %}<a class="name-link" href="{{ club_url(top.id, top.name) }}">{{ top.name|upper }}</a>{% else %}{{ top.name|upper }}{% endif %}</span>
                                 </div>
                             </div>
                         {% endif %}
                         <div class="ospot-step ospot-step--owner">
-                            <span class="ospot-avatar-slot" aria-hidden="true"></span>
-                            <div class="ospot-block"><span class="ospot-mark" aria-hidden="true"></span></div>
+                            {{ links.sprite(owner_url(leader.userId, leader.ownerName), '<span class="ospot-avatar-slot" aria-hidden="true"></span>') }}
+                            <div class="ospot-block">{{ links.sprite(top.id|default(null) ? club_url(top.id, top.name) : null, '<span class="ospot-mark" aria-hidden="true"></span>') }}</div>
                         </div>
                         {% if top %}
                             <div class="ospot-step ospot-step--kit">
@@ -162,7 +163,7 @@
 
                         <div class="ospot-band">
                             <span class="ospot-rank pixel"><span class="visually-hidden">Rank </span>{{ '%02d'|format(owner.rank) }}</span>
-                            <span class="ospot-avatar-slot" aria-hidden="true"></span>
+                            {{ links.sprite(owner_url(owner.userId, owner.ownerName), '<span class="ospot-avatar-slot" aria-hidden="true"></span>') }}
                             {{ ui.identity(owner, landing_v) }}
                         </div>
 
@@ -240,11 +241,12 @@
    both.
 #}
 {% macro clubList(clubs, landing_v) %}
+    {% import 'landing/_links.html.twig' as links %}
     <ul class="ospot-clubs">
         {% for club in clubs %}
             <li class="ospot-club"
                 data-club-badge="{{ {home: club.homeKitConfig, away: club.awayKitConfig, badge: club.badgeConfig}|json_encode|e('html_attr') }}">
-                <span class="ospot-club-badge" aria-hidden="true"></span>
+                {{ links.sprite(club.id|default(null) ? club_url(club.id, club.name) : null, '<span class="ospot-club-badge" aria-hidden="true"></span>') }}
                 <span class="ospot-club-name">
                     {% if club.id is defined and club.id %}<a href="{{ club_url(club.id, club.name) }}">{{ club.name }}</a>{% else %}{{ club.name }}{% endif %}
                     {% if club.countryCode %}

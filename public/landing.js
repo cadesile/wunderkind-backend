@@ -1127,6 +1127,15 @@ var FacilitySites = (function () {
 
         categoryEl.textContent = item.getAttribute('data-category-label') || "OWNER'S DISPATCH";
         clubEl.textContent = item.getAttribute('data-club') || '—';
+        // Only clubs with a public page carry a URL (see _links.html.twig).
+        var clubUrl = item.getAttribute('data-club-url');
+        if (clubUrl) {
+            var clubLink = document.createElement('a');
+            clubLink.className = 'name-link';
+            clubLink.href = clubUrl;
+            clubLink.textContent = clubEl.textContent;
+            clubEl.replaceChildren(clubLink);
+        }
         timestampEl.textContent = formatTimestamp(item.getAttribute('data-timestamp'));
 
         var amount = item.getAttribute('data-amount');
