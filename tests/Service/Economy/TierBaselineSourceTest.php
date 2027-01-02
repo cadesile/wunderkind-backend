@@ -114,6 +114,18 @@ class TierBaselineSourceTest extends TestCase
 
     // ───────────────────────────── plumbing ─────────────────────────────
 
+    /** The app draws the ideal wage bill from these, so they must be the operator's own figures. */
+    public function testTheWageSharesAreTheAuthoredOnes(): void
+    {
+        $config = (new GameConfig())->setEconomyWageToTurnoverRatioBp(5500)->setEconomyStaffWageShareBp(2000);
+
+        foreach ([null, 'EN'] as $country) {
+            $block = $this->publisher()->clientBlock($config, $country)['economyTierBaseline'];
+            self::assertSame(5500, $block['wageToTurnoverRatioBp']);
+            self::assertSame(2000, $block['staffWageShareBp']);
+        }
+    }
+
     private function publisher(): EconomyConfigPublisher
     {
         $gameConfigRepo = $this->createStub(GameConfigRepository::class);
